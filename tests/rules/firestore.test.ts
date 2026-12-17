@@ -1032,3 +1032,70 @@ describe('notification settings: weekly digest', () => {
     await assertSucceeds(setDoc(doc(as(ALICE), 'users', ALICE, 'settings', 'notifications'), { digest: false }));
   });
 });
+
+describe('tabs', () => {
+  const tabData = (overrides: Record<string, unknown> = {}) => ({
+    name: 'Dorm restaurant',
+    createdBy: ALICE,
+    status: 'open',
+    days: [],
+    paidPaise: null,
+    createdAt: Timestamp.now(),
+    updatedAt: Timestamp.now(),
+    settledAt: null,
+    ...overrides,
+  });
+  const tabRef = (uid: string) => doc(as(uid), 'groups', GROUP_ID, 'tabs', 'tab-1');
+  const seedTab = (overrides: Record<string, unknown> = {}) =>
+    env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'groups', GROUP_ID, 'tabs', 'tab-1'), tabData(overrides));
+    });
+  const day = { date: '2026-12-01', items: 'thali, chai', pricePaise: null };
+
+  it('lets a member open a tab and log days', async () => {
+    await assertSucceeds(setDoc(tabRef(ALICE), tabData()));
+    await assertSucceeds(updateDoc(tabRef(BOB), { days: [day], updatedAt: Timestamp.now() }));
+  });
+
+  it.each([
+    ['a stranger', STRANGER, tabData({ createdBy: STRANGER })],
+    ['someone else as creator', ALICE, tabData({ createdBy: BOB })],
+    ['an already settled tab', ALICE, tabData({ status: 'settled' })],
+    ['an extra field', ALICE, tabData({ balances: {} })],
+  ])('refuses creating %s', async (_label, uid, data) => {
+    await assertFails(setDoc(tabRef(uid), data));
+  });
+
+  it('settles: one expense per day and the tab closed, in one batch', async () => {
+    const days = Array.from({ length: 31 }, (_, i) => ({ ...day, date: `2026-12-${String(i + 1).padStart(2, '0')}` }));
+    await seedTab({ days });
+    const db = as(ALICE);
+    const batch = writeBatch(db);
+    for (const d of days) {
+      batch.set(doc(collection(db, 'groups', GROUP_ID, 'expenses')), expenseData({ date: d.date }));
+    }
+    batch.update(doc(db, 'groups', GROUP_ID, 'tabs', 'tab-1'), {
+      status: 'settled', paidPaise: 930000, settledAt: Timestamp.now(), updatedAt: Timestamp.now(),
+    });
+    await assertSucceeds(batch.commit());
+  });
+
+  it('keeps a settled tab read-only', async () => {
+    await seedTab({ status: 'settled', paidPaise: 100 });
+    await assertFails(updateDoc(tabRef(ALICE), { days: [day] }));
+    await assertFails(deleteDoc(tabRef(ALICE)));
+    await assertSucceeds(getDoc(tabRef(BOB)));
+  });
+
+  it('lets only whoever opened it delete an open tab', async () => {
+    await seedTab();
+    await assertFails(deleteDoc(tabRef(BOB)));
+    await assertSucceeds(deleteDoc(tabRef(ALICE)));
+  });
+
+  it('freezes tabs once the group closes', async () => {
+    await seedGroup(env, { status: 'closed', balancesZero: true });
+    await seedTab();
+    await assertFails(updateDoc(tabRef(ALICE), { days: [day] }));
+  });
+});

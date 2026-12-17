@@ -13,6 +13,8 @@ import { SettleUpPage } from '../features/expense/SettleUpPage.js';
 import { DeletedPage } from '../features/expense/DeletedPage.js';
 import { InsightsPage } from '../features/insights/InsightsPage.js';
 import { SettingsPage } from '../features/settings/SettingsPage.js';
+import { TabsPage } from '../features/tab/TabsPage.js';
+import { TabPage } from '../features/tab/TabPage.js';
 import { LandingPage } from '../features/landing/LandingPage.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { FullPageSpinner } from '../components/ui.js';
@@ -40,6 +42,8 @@ export const router = createBrowserRouter([
   { path: '/group/:id/add', element: protect(<AddExpensePage />) },
   { path: '/group/:id/settle', element: protect(<SettleUpPage />) },
   { path: '/group/:id/deleted', element: protect(<DeletedPage />) },
+  { path: '/group/:id/tabs', element: protect(<TabsPage />) },
+  { path: '/group/:id/tabs/:tabId', element: protect(<TabPage />) },
   { path: '/group/:id/insights', element: protect(<InsightsPage />) },
   { path: '/group/:id/expense/:expenseId', element: protect(<EditExpensePage />) },
   { path: '*', element: <Navigate to="/" replace /> },

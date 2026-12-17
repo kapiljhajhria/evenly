@@ -61,11 +61,17 @@ function pendingReceipts(receipts: PendingReceipt[] | undefined) {
 }
 
 export async function addExpense(input: NewExpenseInput): Promise<string> {
+  const ref = await addDoc(expensesCol(input.groupId), newExpenseData(input));
+  return ref.id;
+}
+
+/** The stored document for a new expense. Shared with batch writers such as settling a tab. */
+export function newExpenseData(input: NewExpenseInput) {
   const splits = computeSplits(input.amountPaise, input.splitType, input.splitInputs);
   assertSplitsValid(input.amountPaise, splits);
   const category = normalizeCategory(input.category);
 
-  const ref = await addDoc(expensesCol(input.groupId), {
+  return {
     type: input.type ?? 'expense',
     description: input.description.trim(),
     note: input.note?.trim() || null,
@@ -86,8 +92,7 @@ export async function addExpense(input: NewExpenseInput): Promise<string> {
     ...(input.unconfirmed ? { unconfirmed: true } : {}),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
-  });
-  return ref.id;
+  };
 }
 
 /**

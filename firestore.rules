@@ -367,6 +367,47 @@ service cloud.firestore {
       }
     }
 
+    // ----------------------------------------------------------------- tabs
+
+    // A running bill logged day by day (shared/src/tab.ts). Not money until
+    // settled: settling writes ordinary expenses, which their own rules check,
+    // in the same batch that marks the tab settled. Days are shape-checked
+    // only, like receipts; the app validates each one.
+    match /groups/{groupId}/tabs/{tabId} {
+      function validTab(data) {
+        return data.keys().hasOnly(['name', 'createdBy', 'status', 'days', 'paidPaise', 'createdAt', 'updatedAt', 'settledAt'])
+          && data.name is string
+          && data.name.size() > 0
+          && data.name.size() <= 60
+          && data.days is list
+          && data.days.size() <= 62
+          && data.status in ['open', 'settled']
+          && (data.paidPaise == null || (data.paidPaise is int && data.paidPaise > 0));
+      }
+
+      allow read: if isMember(groupId);
+
+      allow create: if isMember(groupId)
+        && isActive(groupId)
+        && request.resource.data.createdBy == uid()
+        && request.resource.data.status == 'open'
+        && request.resource.data.days.size() == 0
+        && validTab(request.resource.data);
+
+      // Settled tabs are read-only: the expenses they produced are the record.
+      allow update: if isMember(groupId)
+        && isActive(groupId)
+        && resource.data.status == 'open'
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['name', 'days', 'status', 'paidPaise', 'settledAt', 'updatedAt'])
+        && validTab(request.resource.data);
+
+      allow delete: if isMember(groupId)
+        && isActive(groupId)
+        && resource.data.status == 'open'
+        && resource.data.createdBy == uid();
+    }
+
     // ------------------------------------------------------------- comments
 
     // Discussion on an expense. Stored flat per group, keyed by expenseId,

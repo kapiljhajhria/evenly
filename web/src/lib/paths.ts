@@ -9,6 +9,8 @@ export const memberDoc = (groupId: string, memberId: string) =>
 export const expensesCol = (groupId: string) => collection(db, 'groups', groupId, 'expenses');
 export const expenseDoc = (groupId: string, expenseId: string) =>
   doc(db, 'groups', groupId, 'expenses', expenseId);
+export const tabsCol = (groupId: string) => collection(db, 'groups', groupId, 'tabs');
+export const tabDoc = (groupId: string, tabId: string) => doc(db, 'groups', groupId, 'tabs', tabId);
 export const historyCol = (groupId: string, expenseId: string) =>
   collection(db, 'groups', groupId, 'expenses', expenseId, 'history');
 export const userDoc = (uid: string) => doc(db, 'users', uid);

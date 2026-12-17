@@ -11,3 +11,4 @@ export * from './insights.js';
 export * from './places.js';
 export * from './mapLinks.js';
 export * from './upi.js';
+export * from './tab.js';
