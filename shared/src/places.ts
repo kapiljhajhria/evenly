@@ -8,6 +8,7 @@
 import { categoryInfo } from './category.js';
 import { isDeleted, isValidLocation, locationName } from './expense.js';
 import type { InsightExpense, InsightScope } from './insights.js';
+import type { ExpenseLocation } from './types.js';
 
 export interface PlaceExpense extends InsightExpense {
   description?: string;
@@ -269,4 +270,39 @@ export function journeyStops(days: readonly PlaceDay[]): JourneyStop[] {
     });
   }
   return stops.map(({ top: _top, ...stop }) => stop);
+}
+
+export interface RecentPlace {
+  lat: number;
+  lng: number;
+  name: string | null;
+  uses: number;
+  lastDate: string;
+}
+
+/**
+ * Places used before, to pick from again: most used first, then most recent.
+ * Pins within PLACE_RADIUS_METRES are one place, kept at its latest pin and
+ * named after its latest named use.
+ */
+export function recentPlaces(
+  expenses: readonly { location?: unknown; date: string; deletedAt?: unknown }[],
+  limit = 6,
+): RecentPlace[] {
+  const places: RecentPlace[] = [];
+  const newestFirst = [...expenses].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  for (const expense of newestFirst) {
+    if (isDeleted(expense) || !isValidLocation(expense.location)) continue;
+    const name = locationName(expense.location);
+    const same = places.find((p) => distanceMetres(p, expense.location as ExpenseLocation) <= PLACE_RADIUS_METRES);
+    if (same) {
+      same.uses += 1;
+      same.name ??= name;
+    } else {
+      places.push({ lat: expense.location.lat, lng: expense.location.lng, name, uses: 1, lastDate: expense.date });
+    }
+  }
+  return places
+    .sort((a, b) => b.uses - a.uses || (a.lastDate < b.lastDate ? 1 : a.lastDate > b.lastDate ? -1 : 0))
+    .slice(0, limit);
 }

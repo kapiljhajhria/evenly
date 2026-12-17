@@ -11,6 +11,7 @@ import { readLocal, writeLocal } from '../lib/storage.js';
  */
 const DISPLAY_KEY = 'evenly.dateFormat.display';
 const INPUT_KEY = 'evenly.dateFormat.input';
+const AUTO_LOCATION_KEY = 'evenly.autoLocation';
 
 const load = (key: string, fallback: DateFormat): DateFormat => {
   const saved = readLocal(key);
@@ -24,6 +25,9 @@ interface PreferencesState {
   inputDateFormat: DateFormat;
   setDisplayDateFormat: (format: DateFormat) => void;
   setInputDateFormat: (format: DateFormat) => void;
+  /** Attach the current location to new expenses without a tap. On unless turned off. */
+  autoLocation: boolean;
+  setAutoLocation: (on: boolean) => void;
 }
 
 export const usePreferences = create<PreferencesState>((set) => ({
@@ -36,6 +40,11 @@ export const usePreferences = create<PreferencesState>((set) => ({
   setInputDateFormat: (format) => {
     writeLocal(INPUT_KEY, format);
     set({ inputDateFormat: format });
+  },
+  autoLocation: readLocal(AUTO_LOCATION_KEY) !== 'off',
+  setAutoLocation: (on) => {
+    writeLocal(AUTO_LOCATION_KEY, on ? 'on' : 'off');
+    set({ autoLocation: on });
   },
 }));
 

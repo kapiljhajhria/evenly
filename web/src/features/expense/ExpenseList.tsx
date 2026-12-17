@@ -271,7 +271,7 @@ export function ExpenseList({
                       <div className="flex items-center gap-4 text-xs">
                         {canEdit && (
                           <Link
-                            to={`/group/${groupId}/expense/${expense.id}`}
+                            to={`/group/${groupId}/expense/${expense.id}?edit=1`}
                             className="font-medium text-brand-600 hover:underline"
                           >
                             Edit

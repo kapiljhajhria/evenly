@@ -11,12 +11,32 @@ import { InstallSettings } from '../install/InstallCard.js';
 const SAMPLE = '2026-08-15';
 
 export function SettingsPage() {
-  const { displayDateFormat, inputDateFormat, setDisplayDateFormat, setInputDateFormat } = usePreferences();
+  const {
+    displayDateFormat, inputDateFormat, setDisplayDateFormat, setInputDateFormat, autoLocation, setAutoLocation,
+  } = usePreferences();
 
   return (
     <AppShell title="Settings" back="/">
       <InstallSettings />
       <NotificationsCard />
+
+      <Card>
+        <label className="flex cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            checked={autoLocation}
+            onChange={(e) => setAutoLocation(e.target.checked)}
+            className="mt-1.5 size-4 accent-brand-600"
+          />
+          <span>
+            <span className="font-display block text-lg font-semibold">Attach location automatically</span>
+            <span className="block text-sm text-slate-500">
+              When you add an expense, your current location is found and attached, getting more precise while the
+              form is open. You can still change or remove it before saving. This device only.
+            </span>
+          </span>
+        </label>
+      </Card>
 
       <Card className="space-y-4">
         <div>

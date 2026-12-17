@@ -1,8 +1,10 @@
 import { useEffect, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { FirebaseError } from 'firebase/app';
-import type { ExpenseLocation, ParsedLocation } from '@app/shared';
+import type { ExpenseLocation, ParsedLocation, RecentPlace } from '@app/shared';
 import {
   appleMapsUrl,
+  distanceMetres,
+  PLACE_RADIUS_METRES,
   formatCoords,
   geoUri,
   locationName,
@@ -52,8 +54,17 @@ const BOOKED_FROM_ELSEWHERE = new Set(['stay']);
  * location" is nearly always wrong — the hotel was booked from the lunch
  * table or the sofa — so the map comes first and a GPS fix gets a warning.
  */
-export function LocationField({ capture: control, category = null }: { capture: LocationCapture; category?: string | null }) {
-  const { location, status, error, capture, set, rename, clear } = control;
+export function LocationField({
+  capture: control,
+  category = null,
+  recent = [],
+}: {
+  capture: LocationCapture;
+  category?: string | null;
+  /** Places used before in this group, most used first. */
+  recent?: readonly RecentPlace[];
+}) {
+  const { location, status, error, capture, set, rename, clear, watching } = control;
   const [mode, setMode] = useState<'buttons' | 'paste' | 'pick'>('buttons');
   const booked = category !== null && BOOKED_FROM_ELSEWHERE.has(category);
 
@@ -72,8 +83,11 @@ export function LocationField({ capture: control, category = null }: { capture: 
     );
   }
 
+  const chips = <RecentChips recent={recent} current={location} onPick={set} />;
+
   if (location) {
     return (
+      <div className="space-y-2">
       <div className="space-y-2 rounded-xl bg-white p-3 ring-1 ring-slate-200">
         <div className="flex items-center gap-2">
           <PinIcon />
@@ -99,6 +113,7 @@ export function LocationField({ capture: control, category = null }: { capture: 
         <p className="tabular text-xs text-slate-500">
           {formatCoords(location)}
           {location.accuracy !== null ? ` · ±${location.accuracy}m` : ' · entered by hand'}
+          {watching && ' · getting more precise…'}
         </p>
         {booked && location.accuracy !== null && (
           <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-pretty text-amber-900 ring-1 ring-amber-200">
@@ -112,6 +127,8 @@ export function LocationField({ capture: control, category = null }: { capture: 
           </button>
           <MapLinks location={location} />
         </span>
+      </div>
+      {chips}
       </div>
     );
   }
@@ -145,6 +162,42 @@ export function LocationField({ capture: control, category = null }: { capture: 
         </p>
       )}
       {!error && !booked && <p className="text-xs text-slate-500">Optional. Only asked for when you tap it.</p>}
+      {chips}
+    </div>
+  );
+}
+
+/** One tap to reuse a place, for when you go back to the same café. */
+function RecentChips({
+  recent,
+  current,
+  onPick,
+}: {
+  recent: readonly RecentPlace[];
+  current: ExpenseLocation | null;
+  onPick: (location: ExpenseLocation) => void;
+}) {
+  if (recent.length === 0) return null;
+  return (
+    <div className="space-y-1">
+      <p className="text-xs font-medium text-slate-500">Recent places</p>
+      <div className="flex flex-wrap gap-1.5">
+        {recent.map((place) => {
+          const here = current !== null && distanceMetres(place, current) <= PLACE_RADIUS_METRES;
+          return (
+            <button
+              key={`${place.lat},${place.lng}`}
+              type="button"
+              aria-pressed={here}
+              onClick={() => onPick({ lat: place.lat, lng: place.lng, accuracy: null, name: place.name })}
+              className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full bg-white px-3 text-sm ring-1 ring-slate-300 hover:ring-slate-400 aria-pressed:bg-brand-50 aria-pressed:ring-brand-500"
+            >
+              <span className="truncate">{place.name ?? formatCoords({ ...place, accuracy: null, name: null })}</span>
+              {place.uses > 1 && <span className="text-xs text-slate-400">×{place.uses}</span>}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -1,6 +1,12 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
-import { customCategoriesIn, formatDateTimeOf, formatPaise, isDeleted, usableParts } from '@app/shared';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import type { Expense, Member, WithId } from '@app/shared';
+import type { Timestamp } from 'firebase/firestore';
+import {
+  categoryInfo, customCategoriesIn, formatDate, formatDateTimeOf, formatPaise, formatTime, isDeleted, recentPlaces,
+  usableParts,
+} from '@app/shared';
+import { LocationSummary } from './LocationField.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { useGroup, useMembers } from '../../hooks/useGroup.js';
@@ -25,6 +31,7 @@ export function EditExpensePage() {
   const dateFormat = useDisplayDateFormat();
   const commentsByExpense = useComments(groupId);
   const { expenses: recent } = useExpenses(groupId);
+  const [params] = useSearchParams();
 
   if (groupLoading || membersLoading || expenseLoading) return <FullPageSpinner />;
   if (!group || !groupId || !expenseId || !user) return null;
@@ -77,21 +84,37 @@ export function EditExpensePage() {
           canRestore={canRestore}
           summary={`${expense.description} · ${formatPaise(expense.amountPaise)} · ${byId[expense.paidBy]?.name ?? 'Someone'} paid`}
         />
-        {discussion}
         <ExpenseHistory groupId={groupId} expense={expense} membersById={byId} />
+        {discussion}
       </AppShell>
     );
   }
 
-  if (!canEdit) {
+  const isSettlement = expense.type === 'settlement';
+
+  // Opening an expense shows it; editing is a deliberate step (`?edit=1`).
+  if (!canEdit || params.get('edit') !== '1') {
     return (
-      <AppShell title="Edit" back={back}>
-        <ErrorNote>
-          {group.status === 'active'
-            ? `Only ${byId[expense.paidBy]?.name ?? 'the person who paid'} or the group creator can edit this. Ask them to fix it.`
-            : 'This group is closed, so it is read-only.'}
-        </ErrorNote>
-        {canCategorize && (
+      <AppShell
+        title={isSettlement ? 'Payment' : 'Expense'}
+        back={back}
+        action={
+          canEdit && (
+            <Link to="?edit=1" replace>
+              <Button variant="secondary">Edit</Button>
+            </Link>
+          )
+        }
+      >
+        <ExpenseSummary expense={expense} byId={byId} />
+        {!canEdit && (
+          <p className="text-xs text-slate-500">
+            {group.status === 'active'
+              ? `Only ${byId[expense.paidBy]?.name ?? 'the person who paid'} or the group creator can edit this. Comment below if something is wrong.`
+              : 'This group is closed, so it is read-only.'}
+          </p>
+        )}
+        {!canEdit && canCategorize && (
           <CategoryCard
             groupId={groupId}
             expenseId={expenseId}
@@ -108,20 +131,28 @@ export function EditExpensePage() {
             recordedByMe={expense.createdBy === user.uid}
           />
         )}
-        {discussion}
         <ReceiptSection groupId={groupId} expense={expense} canManage={canManageReceipt} />
         <ExpenseHistory groupId={groupId} expense={expense} membersById={byId} />
+        {discussion}
       </AppShell>
     );
   }
 
-  const isSettlement = expense.type === 'settlement';
   // The creator may fix anyone's entry; say so, so it is a deliberate act.
   const payerUid = byId[expense.paidBy]?.uid ?? null;
   const someoneElses = payerUid !== user.uid && !(payerUid === null && expense.createdBy === user.uid);
 
   return (
-    <AppShell title={isSettlement ? 'Edit settlement' : 'Edit expense'} back={back} width={isSettlement ? 'narrow' : 'medium'}>
+    <AppShell
+      title={isSettlement ? 'Edit settlement' : 'Edit expense'}
+      back={back}
+      width={isSettlement ? 'narrow' : 'medium'}
+      action={
+        <Link to="." replace>
+          <Button variant="ghost">Cancel</Button>
+        </Link>
+      }
+    >
       {someoneElses && (
         <p className="mb-5 rounded-xl bg-accent-100/70 px-3 py-2.5 text-sm text-slate-800 ring-1 ring-accent-300">
           You're editing {byId[expense.paidBy]?.name ?? 'someone else'}'s {isSettlement ? 'payment' : 'expense'} as
@@ -134,6 +165,7 @@ export function EditExpensePage() {
         submitLabel="Save changes"
         settlementMode={isSettlement}
         customCategories={customCategoriesIn(recent)}
+        recentPlaces={recentPlaces(recent)}
         initial={{
           description: expense.description,
           note: expense.note ?? '',
@@ -177,11 +209,61 @@ export function EditExpensePage() {
           navigate(back, { replace: true });
         }}
       />
-
-      {discussion}
-      <ReceiptSection groupId={groupId} expense={expense} canManage={canManageReceipt} />
-      <ExpenseHistory groupId={groupId} expense={expense} membersById={byId} />
     </AppShell>
+  );
+}
+
+/** The expense as it stands, read-only. */
+function ExpenseSummary({
+  expense,
+  byId,
+}: {
+  expense: WithId<Expense<Timestamp>>;
+  byId: Record<string, WithId<Member<Timestamp>>>;
+}) {
+  const dateFormat = useDisplayDateFormat();
+  const nameOf = (id: string) => byId[id]?.name ?? 'Removed member';
+  const category = categoryInfo(expense.category);
+  const time = formatTime(expense.time);
+  return (
+    <Card className="space-y-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-display text-xl font-semibold break-words">
+            {expense.type === 'settlement'
+              ? `${nameOf(expense.paidBy)} paid ${nameOf(expense.splits[0]?.memberId ?? '')}`
+              : expense.description}
+          </p>
+          <p className="text-sm text-slate-500">
+            {formatDate(expense.date, dateFormat)}
+            {time && ` · ${time}`}
+            {expense.type === 'expense' && ` · ${category.emoji} ${category.label}`}
+          </p>
+        </div>
+        <span className="tabular shrink-0 text-xl font-semibold">{formatPaise(expense.amountPaise)}</span>
+      </div>
+      {expense.type === 'expense' && (
+        <>
+          <p className="text-sm">
+            <span className="text-slate-500">Paid by</span> {nameOf(expense.paidBy)}
+          </p>
+          <ul className="space-y-1 rounded-xl bg-slate-50 p-3 text-sm">
+            {expense.splits.map((split) => (
+              <li key={split.memberId} className="flex justify-between gap-3">
+                <span>{nameOf(split.memberId)}</span>
+                <span className="tabular text-slate-600">{formatPaise(split.owedPaise)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {expense.note && <p className="text-sm whitespace-pre-line text-slate-700">{expense.note}</p>}
+      {expense.location && (
+        <p className="text-sm">
+          <LocationSummary location={expense.location} />
+        </p>
+      )}
+    </Card>
   );
 }
 
