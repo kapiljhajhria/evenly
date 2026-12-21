@@ -17,7 +17,7 @@ const SCREEN = { width: 390, height: 844 } as const;
 const STEPS = [
   { title: 'Start a group', body: 'Name it, type in everyone’s names. No one needs an account yet.' },
   { title: 'Share one link', body: 'Drop the invite in WhatsApp. Each friend taps it and claims their own name.' },
-  { title: 'Add as you go', body: 'Whoever paid adds it — split equally, by amount, percent or portions.' },
+  { title: 'Add as you go', body: 'Whoever paid adds it — split equally, by amount, percent or portions. Or run a tab and settle it at checkout.' },
   { title: 'Settle over UPI', body: 'Evenly works out who pays whom. Pay as usual, record it in a tap.' },
 ];
 
@@ -37,8 +37,11 @@ const FEATURES: { heading: string; items: [string, string][] }[] = [
     items: [
       ['Four ways to split', 'Equally, exact amounts, percentages, or portions for couples and kids.'],
       ['Any subset of people', 'Leave out whoever wasn’t at dinner — per expense.'],
-      ['Notes, time & place', 'Attach a note, the time, and a map pin to any entry.'],
+      ['Place, found for you', 'New expenses pick up where you are, with a notice you can undo. Or paste a Google Maps link, drop a pin, or tap a recent place.'],
+      ['Notes and the exact time', 'Attach a note and the time to any entry.'],
+      ['Categories', 'Tag what each expense was for, and add your group’s own as you go.'],
       ['Remembers how you split', 'New expenses start from your last split in that group.'],
+      ['Personal entries', 'Something only one person was part of is marked Personal — it never moves a balance.'],
       ['“Not confirmed” flag', 'Record a guess now; the group confirms or fixes it later.'],
       ['Comments on every entry', 'Ask “was this with the tip?” right where the expense is.'],
     ],
@@ -48,9 +51,33 @@ const FEATURES: { heading: string; items: [string, string][] }[] = [
     items: [
       ['Live balances', 'Everyone sees the same numbers the moment anything changes.'],
       ['Suggested settlements', 'A short list of transfers that clears the whole group.'],
+      ['Who owes whom, directly', 'Each person’s debts traced back to who paid for what.'],
+      ['Fewest payments, if you want', 'The group creator can let Settle up route debts through fewer transfers.'],
+      ['Pay via UPI in a tap', 'Add your UPI ID, and people who owe you get a pay button with the amount filled in.'],
+      ['“Everyone’s expenses in?”', 'Each person ticks it once their bills are added, so nobody pays too early.'],
       ['Record payments', 'Any payment between any two people, including part-payments.'],
       ['Transfer breakdowns', 'Paid in 11 UPI transfers? Record them as one payment with every part listed.'],
       ['Exact to the paisa', 'Integer paise everywhere; leftover paise are shared out by a fixed rule.'],
+    ],
+  },
+  {
+    heading: 'Tabs',
+    items: [
+      ['Running tabs', 'For the hotel restaurant or bar you pay at checkout: log each bill as it comes, item by item.'],
+      ['Price of one, times quantity', 'Enter what the menu says; items you ordered before are suggested with a tap.'],
+      ['Recheck against the slips', 'Tick each line off against the paper bills; fix or add whatever doesn’t match.'],
+      ['Tax shared fairly', 'Enter the total you paid; tax and service charge spread over the items in proportion.'],
+      ['Turns into expenses', 'Each day’s food, drinks and so on become expenses, each linked back to its tab.'],
+      ['Undo or correct later', 'The payer or group creator can reopen a settled tab or fix a bill, and the expenses follow.'],
+    ],
+  },
+  {
+    heading: 'Insights & places',
+    items: [
+      ['Who spent what', 'What each person paid against their share, by category and day by day.'],
+      ['From anyone’s side', 'Tap a name to see where their share went, by day and by place.'],
+      ['Any stretch of time', 'Narrow everything to the dates and times you choose.'],
+      ['A map of the trip', 'Every place on a map, with each day’s route and where you stayed.'],
     ],
   },
   {
@@ -59,8 +86,8 @@ const FEATURES: { heading: string; items: [string, string][] }[] = [
       ['Full edit history', 'Every change shown as old → new, with who made it and when.'],
       ['Undoable deletes', 'Deleted entries stay visible with who deleted them — and can be restored.'],
       ['Receipts, up to 10 per entry', 'Photos (cropped and compressed) or PDF bills; upload in the background.'],
-      ['PDF export', 'Ledger and balances first, every receipt appended — fonts that print ₹ properly.'],
-      ['ZIP of everything', 'The report plus every receipt as its original file, neatly named.'],
+      ['PDF export', 'Ledger and balances first, receipts appended if you want them — for the whole group or just your part.'],
+      ['ZIP of everything', 'The PDF, every receipt as its original file, an Excel sheet of every expense and tab item, and JSON for scripts or AI tools.'],
     ],
   },
   {
@@ -77,9 +104,11 @@ const FEATURES: { heading: string; items: [string, string][] }[] = [
     items: [
       ['Installs like an app', 'Home-screen icon on Android, iPhone and desktop — no app store.'],
       ['Opens offline', 'The app loads without a connection and says plainly what needs one.'],
-      ['Notifications that matter', 'Only for entries and payments that involve you.'],
+      ['Notifications that matter', 'Only for entries and payments that involve you — each kind can be turned off on its own.'],
+      ['Weekly summary', 'Monday morning: what was added last week, and where you stand.'],
       ['What’s new since last time', 'A per-group digest of everything others added, plus an icon badge.'],
       ['Your date format', 'Pick how dates look on your device; everyone else is unaffected.'],
+      ['Light, dark, iOS or Material', 'Matches your phone on its own, or pick a look. Dark mode is one tap from any page.'],
     ],
   },
 ];
@@ -193,15 +222,15 @@ export function LandingPage() {
           flip
           eyebrow="Settling up"
           title="Who pays whom, worked out. Pay however you like."
-          body="Evenly nets everything out and suggests a short list of transfers that clears the group. Pay over UPI as you normally would, then record it — even if it went out in a dozen pieces."
-          points={['Suggested transfers for the whole group', 'Part-payments and multi-transfer breakdowns', 'Closes itself a week after everyone is square']}
+          body="Evenly nets everything out and suggests a short list of transfers that clears the group. Pay over UPI straight from the app or however you normally would, then record it — even if it went out in a dozen pieces."
+          points={['Suggested transfers — or the fewest payments', 'Pay via UPI with the amount filled in', 'Part-payments and multi-transfer breakdowns']}
           screen={{ src: '/screens/settle.webp', alt: 'The settle up screen with suggested payments' }}
         />
         <Spotlight
           eyebrow="Records you can trust"
           title="Every change, on the record."
           body="Only the person who paid (or the group creator) can edit an expense, and every edit is kept as old → new with a name and a time. Deletes can be undone. Receipts sit right on the entry, and the whole thing exports to a tidy PDF."
-          points={['Edit history on every expense', 'Up to 10 receipts — photos or PDF bills', 'PDF report and a ZIP of every original file']}
+          points={['Edit history on every expense', 'Up to 10 receipts — photos or PDF bills', 'PDF, Excel, and a ZIP of every original file']}
           screen={{ src: '/screens/history.webp', alt: 'An expense with its edit history' }}
         />
       </div>
