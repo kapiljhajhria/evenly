@@ -1,5 +1,6 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import './map-theme.css';
 
 /**
  * Raster tiles, chosen at build time. The default is OpenStreetMap's own
@@ -17,5 +18,5 @@ const ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 export function addTiles(map: L.Map): L.TileLayer {
-  return L.tileLayer(TILES, { attribution: ATTRIBUTION, maxZoom: 19 }).addTo(map);
+  return L.tileLayer(TILES, { attribution: ATTRIBUTION, maxZoom: 19, className: 'themed-tiles' }).addTo(map);
 }

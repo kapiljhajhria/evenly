@@ -113,9 +113,20 @@ export function GroupPage() {
         <Link to={`/group/${groupId}/members`}>
           {/* Everyone in the group, joined or not — the old "Members (1 open)"
               showed only the unclaimed slots, which read as the member count. */}
-          <Button variant="ghost" aria-label={`${members.length} members, ${openSlots} not joined yet`}>
-            {members.length} {members.length === 1 ? 'member' : 'members'}
-            {openSlots > 0 && <span className="font-normal text-slate-400"> · {openSlots} to join</span>}
+          <Button variant="ghost" aria-label={`${members.length} members, ${openSlots} not joined yet`} className="px-3 sm:px-5">
+            {/* A phone's top bar also carries the theme and account buttons:
+                icon and count there, so the group's name keeps its room. */}
+            <span className="flex items-center gap-1.5 sm:hidden" aria-hidden>
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M16 21a6 6 0 0 0-12 0M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21a5 5 0 0 0-4-4.9M16 4.1a4 4 0 0 1 0 7.8" strokeLinecap="round" />
+              </svg>
+              <span className="tabular">{members.length}</span>
+              {openSlots > 0 && <span className="tabular font-normal text-slate-400">+{openSlots}</span>}
+            </span>
+            <span className="hidden sm:inline">
+              {members.length} {members.length === 1 ? 'member' : 'members'}
+              {openSlots > 0 && <span className="font-normal text-slate-400"> · {openSlots} to join</span>}
+            </span>
           </Button>
         </Link>
       }

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { formatDateTimeOf } from '@app/shared';
+import { AccountControls } from './AccountControls.js';
 
 /** The mark keeps its own colours in every theme — it is the app icon. */
 const LOGO_INK = 'oklch(0.23 0.01 60)';
@@ -75,6 +76,7 @@ export function AppShell({
             {typeof title === 'string' ? <span className="truncate">{title}</span> : title}
           </h1>
           {action}
+          <AccountControls />
         </div>
       </header>
       <main className={`${container} flex-1 space-y-4 py-4 sm:py-6 lg:py-8`}>{children}</main>

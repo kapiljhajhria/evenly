@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, CSSProperties, InputHTMLAttributes, ReactNode } from 'react';
 import { formatPaise } from '@app/shared';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -79,7 +79,8 @@ export function Avatar({ name, photoURL, className = 'size-9' }: { name: string;
   }
   return (
     <span
-      className={`${className} grid shrink-0 place-items-center rounded-full text-xs font-semibold ${avatarTone(name)}`}
+      className={`${className} avatar-fallback grid shrink-0 place-items-center rounded-full text-xs font-semibold`}
+      style={{ '--avatar-h': avatarHue(name) } as CSSProperties}
       aria-hidden
     >
       {name.slice(0, 2).toUpperCase()}
@@ -87,21 +88,17 @@ export function Avatar({ name, photoURL, className = 'size-9' }: { name: string;
   );
 }
 
-/** Warm, quiet tints — enough to tell people apart at a glance, never louder than an amount. */
-const AVATAR_TONES = [
-  'bg-amber-100 text-amber-900',
-  'bg-rose-100 text-rose-900',
-  'bg-sky-100 text-sky-900',
-  'bg-lime-100 text-lime-900',
-  'bg-violet-100 text-violet-900',
-  'bg-teal-100 text-teal-900',
-  'bg-orange-100 text-orange-900',
-];
+/**
+ * One hue per person — enough to tell people apart at a glance, never louder
+ * than an amount. How the hue is painted (tint, solid, iOS grey) is the
+ * theme's call: see .avatar-fallback in themes.css.
+ */
+const AVATAR_HUES = [75, 15, 235, 130, 300, 185, 50];
 
-function avatarTone(name: string): string {
+function avatarHue(name: string): number {
   let hash = 0;
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) | 0;
-  return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length]!;
+  return AVATAR_HUES[Math.abs(hash) % AVATAR_HUES.length]!;
 }
 
 /** Positive = they are owed. Colour and sign always agree with that. */

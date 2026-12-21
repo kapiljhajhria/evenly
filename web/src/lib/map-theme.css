@@ -1,0 +1,55 @@
+/*
+ * Leaflet in the app's theme. Tiles are raster images from one provider for
+ * every theme, so dark mode is a filter, not a second tile set: invert, then
+ * turn the hues back so water stays blue and parks stay green, and calm it
+ * so markers lead. Leaflet's own chrome (zoom, tooltips, popups,
+ * attribution) takes the theme's surface and text colours.
+ */
+:root[data-mode='dark'] .themed-tiles {
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.55);
+}
+
+.leaflet-container {
+  background: var(--color-slate-100);
+  font-family: var(--font-sans);
+}
+
+.leaflet-bar {
+  border: 0 !important;
+  box-shadow: 0 0 0 1px var(--color-slate-200), 0 2px 8px rgb(0 0 0 / 0.12) !important;
+}
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  background: var(--color-white);
+  color: var(--color-slate-800);
+  border-bottom-color: var(--color-slate-200);
+}
+.leaflet-bar a:hover {
+  background: var(--color-slate-50);
+}
+.leaflet-bar a.leaflet-disabled {
+  background: var(--color-slate-100);
+  color: var(--color-slate-400);
+}
+
+.leaflet-control-attribution.leaflet-control {
+  background: color-mix(in oklab, var(--color-white) 82%, transparent);
+  color: var(--color-slate-500);
+}
+.leaflet-control-attribution a {
+  color: var(--color-slate-700);
+}
+
+.leaflet-tooltip,
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--color-white);
+  color: var(--color-slate-900);
+}
+.leaflet-tooltip {
+  border-color: var(--color-slate-200);
+}
+.leaflet-tooltip-top::before { border-top-color: var(--color-white); }
+.leaflet-tooltip-bottom::before { border-bottom-color: var(--color-white); }
+.leaflet-tooltip-left::before { border-left-color: var(--color-white); }
+.leaflet-tooltip-right::before { border-right-color: var(--color-white); }

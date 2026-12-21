@@ -278,3 +278,33 @@
   --color-slate-950: oklch(0.16 0.006 60);
   color-scheme: dark;
 }
+
+/*
+ * Initials avatars (no photo). Each person has a hue (--avatar-h, set by
+ * <Avatar>); each theme decides how to paint it.
+ */
+.avatar-fallback {
+  background: oklch(0.94 0.045 var(--avatar-h));
+  color: oklch(0.37 0.09 var(--avatar-h));
+}
+:root[data-mode='dark'] .avatar-fallback {
+  background: oklch(0.33 0.06 var(--avatar-h));
+  color: oklch(0.9 0.06 var(--avatar-h));
+}
+/* Material: Google's own fallback — a solid circle, white letter. */
+:root[data-theme='material'] .avatar-fallback {
+  background: oklch(0.56 0.12 var(--avatar-h));
+  color: #ffffff;
+}
+:root[data-theme='material'][data-mode='dark'] .avatar-fallback {
+  background: oklch(0.74 0.1 var(--avatar-h));
+  color: oklch(0.22 0.04 var(--avatar-h));
+}
+/* iOS: Contacts' gradient monogram, tinted per person so faces stay apart. */
+:root[data-theme='ios'] .avatar-fallback {
+  background: linear-gradient(oklch(0.76 0.07 var(--avatar-h)), oklch(0.62 0.08 var(--avatar-h)));
+  color: #ffffff;
+}
+:root[data-theme='ios'][data-mode='dark'] .avatar-fallback {
+  background: linear-gradient(oklch(0.6 0.07 var(--avatar-h)), oklch(0.47 0.07 var(--avatar-h)));
+}
