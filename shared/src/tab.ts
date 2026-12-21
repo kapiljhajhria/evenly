@@ -19,13 +19,20 @@ const MAX_NOTE_LENGTH = 500;
 /** What an item is filed under when nothing was picked: most tabs are a restaurant. */
 export const DEFAULT_TAB_CATEGORY = 'food';
 
+export const MAX_TAB_ITEM_QTY = 999;
+
 export interface TabItem {
   name: string;
   /** A preset id or custom name, as on an expense. */
   category: string;
-  /** null = unknown; takes a share of whatever is left at settle time. */
+  /** The line's amount: quantity × price each. null = unknown; takes a share of whatever is left at settle time. */
   pricePaise: Paise | null;
+  /** How many. Absent means one; items saved before quantities existed have none. */
+  qty?: number;
 }
+
+/** How many of an item, 1 when not stated. */
+export const itemQty = (item: Pick<TabItem, 'qty'>): number => item.qty ?? 1;
 
 /** One slip from the counter. */
 export interface TabBill {
@@ -145,13 +152,23 @@ export function cleanTabBill(bill: TabBill, tab: Pick<Tab, 'startDate'>): TabBil
       if (item.pricePaise !== null && (!isInt(item.pricePaise) || item.pricePaise <= 0)) {
         throw new TabError(`The price of ${item.name} must be above zero, or left empty.`);
       }
+      const qty = itemQty(item);
+      if (!isInt(qty) || qty < 1 || qty > MAX_TAB_ITEM_QTY) {
+        throw new TabError(`The quantity of ${item.name} must be a whole number from 1 to ${MAX_TAB_ITEM_QTY}.`);
+      }
       let category: string | null;
       try {
         category = normalizeCategory(item.category);
       } catch (err) {
         throw new TabError((err as Error).message);
       }
-      return { name: item.name, category: category ?? DEFAULT_TAB_CATEGORY, pricePaise: item.pricePaise };
+      return {
+        name: item.name,
+        category: category ?? DEFAULT_TAB_CATEGORY,
+        pricePaise: item.pricePaise,
+        // Stored only when it says something, so a single item reads as it always did.
+        ...(qty > 1 ? { qty } : {}),
+      };
     }),
   };
 }
@@ -239,12 +256,52 @@ export function tabExpenses(totalPaise: Paise, bills: readonly TabBill[]): TabEx
     const group = groups.get(key) ?? { date: bill.date, category: item.category, amountPaise: 0, lines: [] };
     group.amountPaise += amounts[i]!;
     const price = item.pricePaise !== null ? ` ${formatPaise(item.pricePaise)}` : '';
-    group.lines.push(`${bill.label ? `${bill.label}: ` : ''}${item.name}${price}`);
+    const qty = itemQty(item) > 1 ? `${itemQty(item)}× ` : '';
+    group.lines.push(`${bill.label ? `${bill.label}: ` : ''}${qty}${item.name}${price}`);
     groups.set(key, group);
   });
   return [...groups.values()]
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
     .map(({ lines, ...rest }) => ({ ...rest, note: fitNote(lines) }));
+}
+
+/** Something ordered before, offered again so a daily coffee is one tap. */
+export interface TabSuggestion {
+  name: string;
+  category: string;
+  /** Price of one, from the latest time it was priced; null if it never was. */
+  unitPaise: Paise | null;
+  /** Times it was logged. */
+  count: number;
+}
+
+/**
+ * Items already logged, most ordered first (latest first on a tie). Names
+ * match ignoring case and spacing; the latest spelling, category and price
+ * win, so a menu price change carries forward.
+ */
+export function tabSuggestions(bills: readonly TabBill[], limit = 50): TabSuggestion[] {
+  const seen = new Map<string, TabSuggestion & { latest: string }>();
+  for (const { bill, item } of tabItems(bills)) {
+    // A day logged before items existed is a whole list in one name: nothing to offer again.
+    if (!item.name || item.name.length > MAX_TAB_ITEM_NAME_LENGTH) continue;
+    const key = item.name.toLowerCase().replace(/\s+/g, ' ');
+    const when = `${bill.date} ${bill.time ?? ''}`;
+    const prev = seen.get(key);
+    const newer = !prev || when >= prev.latest;
+    const unitPaise = item.pricePaise !== null ? Math.round(item.pricePaise / itemQty(item)) : null;
+    seen.set(key, {
+      name: newer ? item.name : prev.name,
+      category: newer ? item.category : prev.category,
+      unitPaise: newer && unitPaise !== null ? unitPaise : (prev?.unitPaise ?? unitPaise),
+      count: (prev?.count ?? 0) + 1,
+      latest: newer ? when : prev.latest,
+    });
+  }
+  return [...seen.values()]
+    .sort((a, b) => b.count - a.count || (a.latest < b.latest ? 1 : a.latest > b.latest ? -1 : 0))
+    .slice(0, limit)
+    .map(({ latest: _latest, ...s }) => s);
 }
 
 function fitNote(lines: string[]): string {

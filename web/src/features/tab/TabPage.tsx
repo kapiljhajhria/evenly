@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
-  categoryInfo, cleanTabBill, DEFAULT_TAB_CATEGORY, formatDate, formatPaise, formatTime, localDateString,
-  MAX_TAB_BILL_ITEMS, MAX_TAB_BILL_LABEL_LENGTH, MAX_TAB_BILLS, MAX_TAB_ITEM_NAME_LENGTH, paiseToDecimalString,
-  parseRupeesToPaise, PRESET_CATEGORIES, pricedTotal, spreadTab, tabExpenses, tabItems, upsertTabBill,
-  type TabBill, type TabItem,
+  categoryInfo, cleanTabBill, DEFAULT_TAB_CATEGORY, formatDate, formatPaise, formatTime, itemQty, localDateString,
+  MAX_TAB_BILL_ITEMS, MAX_TAB_BILL_LABEL_LENGTH, MAX_TAB_BILLS, MAX_TAB_ITEM_NAME_LENGTH, MAX_TAB_ITEM_QTY,
+  paiseToDecimalString, parseRupeesToPaise, PRESET_CATEGORIES, pricedTotal, spreadTab, tabExpenses, tabItems,
+  tabSuggestions, upsertTabBill, type TabBill, type TabItem, type TabSuggestion,
 } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useGroup, useMembers } from '../../hooks/useGroup.js';
@@ -25,6 +25,9 @@ export function TabPage() {
   const { tabs, loading: tabsLoading } = useTabs(groupId);
   const [editingId, setEditingId] = useState<string | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
+  // From every tab in the group, already in memory and kept live by the listener: the same café
+  // across two tabs still offers its menu, and a bill a friend adds shows up as a suggestion at once.
+  const suggestions = useMemo(() => tabSuggestions(tabs.flatMap((t) => t.bills)), [tabs]);
 
   if (loading || tabsLoading) return <FullPageSpinner />;
   const tab = tabs.find((t) => t.id === tabId);
@@ -56,6 +59,7 @@ export function TabPage() {
             groupId={groupId}
             tab={tab}
             bill={editing}
+            suggestions={suggestions}
             onDone={() => setEditingId(null)}
           />
         </div>
@@ -144,6 +148,9 @@ interface DraftItem {
   key: number;
   name: string;
   category: string;
+  /** Empty means one. */
+  qtyRaw: string;
+  /** Price of one. */
   priceRaw: string;
 }
 
@@ -152,13 +159,22 @@ const draftItem = (item?: TabItem): DraftItem => ({
   key: ++draftKey,
   name: item?.name ?? '',
   category: item?.category ?? DEFAULT_TAB_CATEGORY,
-  priceRaw: item?.pricePaise ? paiseToDecimalString(item.pricePaise) : '',
+  qtyRaw: item && itemQty(item) > 1 ? String(itemQty(item)) : '',
+  priceRaw: item?.pricePaise ? paiseToDecimalString(Math.round(item.pricePaise / itemQty(item))) : '',
 });
+
+const nameKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');
+/** null when what was typed is not a whole number from 1 up. */
+const parseQty = (raw: string): number | null => {
+  if (!raw.trim()) return 1;
+  const qty = Number(raw);
+  return Number.isInteger(qty) && qty >= 1 && qty <= MAX_TAB_ITEM_QTY ? qty : null;
+};
 
 /** Adds a bill, or edits `bill` when given. */
 function BillForm({
-  groupId, tab, bill, onDone,
-}: { groupId: string; tab: TabWithId; bill: TabBill | null; onDone: () => void }) {
+  groupId, tab, bill, suggestions, onDone,
+}: { groupId: string; tab: TabWithId; bill: TabBill | null; suggestions: TabSuggestion[]; onDone: () => void }) {
   const [date, setDate] = useState(bill?.date ?? maxDate(localDateString(), tab.startDate));
   const [time, setTime] = useState(bill?.time ?? '');
   const [label, setLabel] = useState(bill?.label ?? '');
@@ -172,13 +188,48 @@ function BillForm({
   const addItem = () => setItems((rows) => [...rows, { ...draftItem(), category: rows.at(-1)?.category ?? DEFAULT_TAB_CATEGORY }]);
   const removeItem = (key: number) => setItems((rows) => (rows.length > 1 ? rows.filter((r) => r.key !== key) : rows));
 
-  const prices = items.map((row) => (row.priceRaw.trim() ? parseRupeesToPaise(row.priceRaw) : null));
-  const billTotal = prices.reduce<number>((sum, p) => sum + (p && p > 0 ? p : 0), 0);
+  const byName = useMemo(() => new Map(suggestions.map((s) => [nameKey(s.name), s])), [suggestions]);
+  const lines = items.map((row) => {
+    const each = row.priceRaw.trim() ? parseRupeesToPaise(row.priceRaw) : null;
+    const qty = parseQty(row.qtyRaw);
+    return { each, qty, amount: each !== null && each > 0 && qty !== null ? each * qty : null };
+  });
+  const billTotal = lines.reduce((sum, line) => sum + (line.amount ?? 0), 0);
+
+  /** Typing a name ordered before brings its category and price along, unless a price is already in. */
+  const typeName = (row: DraftItem, name: string) => {
+    const known = byName.get(nameKey(name));
+    setItem(row.key, {
+      name,
+      ...(known && !row.priceRaw.trim()
+        ? { category: known.category, priceRaw: known.unitPaise ? paiseToDecimalString(known.unitPaise) : '' }
+        : {}),
+    });
+  };
+
+  /** One tap per order: a second tap on the same thing makes it two. */
+  const addSuggestion = (s: TabSuggestion) =>
+    setItems((rows) => {
+      const same = rows.find((row) => nameKey(row.name) === nameKey(s.name));
+      if (same) {
+        return rows.map((row) => (row === same ? { ...row, qtyRaw: String((parseQty(row.qtyRaw) ?? 1) + 1) } : row));
+      }
+      const filled = {
+        ...draftItem(),
+        name: s.name,
+        category: s.category,
+        priceRaw: s.unitPaise ? paiseToDecimalString(s.unitPaise) : '',
+      };
+      const last = rows.at(-1);
+      return last && !last.name.trim() && !last.priceRaw.trim() ? [...rows.slice(0, -1), filled] : [...rows, filled];
+    });
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const bad = items.find((row, i) => row.priceRaw.trim() && prices[i] === null);
-    if (bad) return setError(`The price of ${bad.name || 'an item'} is not a valid amount.`);
+    const badPrice = items.find((row, i) => row.priceRaw.trim() && lines[i]!.each === null);
+    if (badPrice) return setError(`The price of ${badPrice.name || 'an item'} is not a valid amount.`);
+    const badQty = items.find((_, i) => lines[i]!.qty === null);
+    if (badQty) return setError(`The quantity of ${badQty.name || 'an item'} must be a whole number from 1 to ${MAX_TAB_ITEM_QTY}.`);
     if (!bill && tab.bills.length >= MAX_TAB_BILLS) return setError(`A tab holds at most ${MAX_TAB_BILLS} bills.`);
     let cleaned: TabBill;
     try {
@@ -188,7 +239,12 @@ function BillForm({
           date,
           time: time || null,
           label,
-          items: items.map((row, i) => ({ name: row.name, category: row.category, pricePaise: prices[i] ?? null })),
+          items: items.map((row, i) => ({
+            name: row.name,
+            category: row.category,
+            pricePaise: lines[i]!.each === null ? null : lines[i]!.each! * lines[i]!.qty!,
+            qty: lines[i]!.qty!,
+          })),
         },
         tab,
       );
@@ -249,15 +305,41 @@ function BillForm({
 
         <fieldset className="space-y-2">
           <legend className="mb-1.5 text-sm font-medium text-slate-700">Items</legend>
+          {suggestions.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs text-slate-500">Ordered before — tap to add</p>
+              <ul className="flex flex-wrap gap-1.5">
+                {suggestions.slice(0, 8).map((s) => (
+                  <li key={nameKey(s.name)}>
+                    <button
+                      type="button"
+                      onClick={() => addSuggestion(s)}
+                      className="min-h-11 rounded-full bg-white px-3 text-sm ring-1 ring-slate-300 hover:ring-brand-600"
+                    >
+                      {s.name}
+                      {s.unitPaise !== null && <span className="tabular text-slate-500"> {formatPaise(s.unitPaise)}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <datalist id={`tab-items-${tab.id}`}>
+            {suggestions.map((s) => (
+              <option key={nameKey(s.name)} value={s.name} />
+            ))}
+          </datalist>
           {items.map((row, i) => (
             <div key={row.key} className="space-y-2 rounded-xl bg-slate-50 p-2 ring-1 ring-slate-200">
               <div className="flex gap-2">
                 <Input
                   aria-label={`Item ${i + 1}`}
                   value={row.name}
-                  onChange={(e) => setItem(row.key, { name: e.target.value })}
+                  onChange={(e) => typeName(row, e.target.value)}
+                  list={`tab-items-${tab.id}`}
+                  autoComplete="off"
                   maxLength={MAX_TAB_ITEM_NAME_LENGTH}
-                  placeholder={i === 0 ? '2× Beer' : 'Item'}
+                  placeholder={i === 0 ? 'Cafe Americano' : 'Item'}
                   className="min-w-0 flex-1"
                 />
                 {items.length > 1 && (
@@ -273,7 +355,7 @@ function BillForm({
                   </button>
                 )}
               </div>
-              <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_3.5rem_6.5rem] gap-2">
                 <select
                   aria-label={`Category of item ${i + 1}`}
                   value={row.category}
@@ -285,14 +367,27 @@ function BillForm({
                   ))}
                 </select>
                 <Input
-                  aria-label={`Price of item ${i + 1} in rupees`}
+                  aria-label={`Quantity of item ${i + 1}`}
+                  inputMode="numeric"
+                  value={row.qtyRaw}
+                  onChange={(e) => setItem(row.key, { qtyRaw: e.target.value })}
+                  placeholder="1×"
+                  className="tabular px-2 text-center"
+                />
+                <Input
+                  aria-label={`Price of one of item ${i + 1}, in rupees`}
                   inputMode="decimal"
                   value={row.priceRaw}
                   onChange={(e) => setItem(row.key, { priceRaw: e.target.value })}
-                  placeholder="₹ —"
+                  placeholder="₹ each"
                   className="tabular text-right"
                 />
               </div>
+              {lines[i]!.amount !== null && (lines[i]!.qty ?? 1) > 1 && (
+                <p className="tabular text-right text-xs text-slate-500">
+                  {lines[i]!.qty} × {formatPaise(lines[i]!.each!)} = {formatPaise(lines[i]!.amount!)}
+                </p>
+              )}
             </div>
           ))}
           {items.length < MAX_TAB_BILL_ITEMS && (
@@ -301,8 +396,8 @@ function BillForm({
             </Button>
           )}
           <p className="text-xs text-pretty text-slate-500">
-            Enter each line’s amount as printed, before tax. Tax and service charge are added to the items in
-            proportion when you settle. Leave a price empty if you don’t know it.
+            Enter the price of one as printed, before tax. Tax, service charge and anything else not in the item
+            prices is added to the items in proportion when you settle. Leave a price empty if you don’t know it.
           </p>
         </fieldset>
 
@@ -374,6 +469,7 @@ function BillList({
             {bill.items.map((item, i) => (
               <li key={i} className="flex gap-3 text-sm">
                 <span className="min-w-0 flex-1 whitespace-pre-line text-slate-700">
+                  {itemQty(item) > 1 && <span className="tabular">{itemQty(item)}× </span>}
                   {item.name} <span className="text-xs text-slate-400">{categoryInfo(item.category).label}</span>
                 </span>
                 {item.pricePaise !== null ? (
@@ -490,6 +586,7 @@ function SettleCard({ groupId, tab, uid }: { groupId: string; tab: TabWithId; ui
       </div>
 
       {preview?.error && <ErrorNote>{preview.error}</ErrorNote>}
+      {preview?.expenses && paidPaise && <ChargesNote paidPaise={paidPaise} tab={tab} />}
       {preview?.expenses && (
         <ul className="space-y-1 rounded-xl bg-slate-50 p-3 text-sm">
           {preview.expenses.map((e) => (
@@ -514,6 +611,27 @@ function SettleCard({ groupId, tab, uid }: { groupId: string; tab: TabWithId; ui
       </Button>
     </Card>
   );
+}
+
+/** Says where the money that is not in the item prices goes. */
+function ChargesNote({ paidPaise, tab }: { paidPaise: number; tab: TabWithId }) {
+  const items = tabItems(tab.bills).map((e) => e.item);
+  const priced = pricedTotal(items);
+  const unpriced = items.filter((i) => i.pricePaise === null).length;
+  const diff = paidPaise - priced;
+  const pct = priced > 0 ? ` (${((Math.abs(diff) / priced) * 100).toFixed(1)}%)` : '';
+
+  let text: string;
+  if (unpriced > 0) {
+    text = `${formatPaise(diff)} left after the priced items is shared by the ${unpriced} ${unpriced === 1 ? 'item' : 'items'} without a price, tax included. Price every item for an exact split.`;
+  } else if (diff > 0) {
+    text = `Tax and charges: ${formatPaise(diff)}${pct} on top of the item prices, added to each item in proportion.`;
+  } else if (diff < 0) {
+    text = `Discount: ${formatPaise(-diff)}${pct} off the item prices, taken off each item in proportion.`;
+  } else {
+    return null;
+  }
+  return <p className="text-sm text-pretty text-slate-600">{text}</p>;
 }
 
 function DeleteTab({ groupId, tabId }: { groupId: string; tabId: string }) {

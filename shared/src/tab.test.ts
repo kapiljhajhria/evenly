@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { cleanTabBill, normalizeTab, spreadTab, TabError, tabExpenses, upsertTabBill, type TabBill } from './tab.js';
+import {
+  cleanTabBill, normalizeTab, spreadTab, TabError, tabExpenses, tabSuggestions, upsertTabBill, type TabBill,
+} from './tab.js';
 
 const entry = (pricePaise: number | null) => ({ pricePaise });
 
@@ -125,6 +127,56 @@ describe('cleanTabBill', () => {
     ['an item name too long to keep whole', bill({ items: [{ name: 'thali, '.repeat(20), category: 'food', pricePaise: null }] })],
   ])('refuses a bill with %s', (_label, b) => {
     expect(() => cleanTabBill(b, tab)).toThrow(TabError);
+  });
+});
+
+describe('quantities', () => {
+  const tab = { startDate: '2026-12-01' };
+
+  it('stores a quantity only above one', () => {
+    const out = cleanTabBill(
+      bill({
+        items: [
+          { name: 'Masala Peanuts', category: 'snacks', pricePaise: 49000, qty: 2 },
+          { name: 'Tea', category: 'food', pricePaise: 2000, qty: 1 },
+        ],
+      }),
+      tab,
+    );
+    expect(out.items[0]).toEqual({ name: 'Masala Peanuts', category: 'snacks', pricePaise: 49000, qty: 2 });
+    expect('qty' in out.items[1]!).toBe(false);
+  });
+
+  it.each([0, 1.5, 1000])('refuses a quantity of %s', (qty) => {
+    expect(() => cleanTabBill(bill({ items: [{ name: 'Tea', category: 'food', pricePaise: null, qty }] }), tab)).toThrow(TabError);
+  });
+
+  it('names the quantity in the expense note', () => {
+    const items = [{ name: 'Masala Peanuts', category: 'snacks', pricePaise: 49000, qty: 2 }];
+    expect(tabExpenses(49000, [bill({ items })])[0]!.note).toBe('2× Masala Peanuts ₹490.00');
+  });
+});
+
+describe('tabSuggestions', () => {
+  const americano = (id: string, date: string, pricePaise: number | null, name = 'Cafe Americano') =>
+    bill({ id, date, items: [{ name, category: 'drinks', pricePaise }] });
+
+  it('offers the most ordered first, with the latest price of one', () => {
+    const bills = [
+      americano('a', '2026-12-01', 18000),
+      americano('b', '2026-12-02', 20000, 'cafe  americano'),
+      americano('c', '2026-12-03', null),
+      bill({ id: 'd', date: '2026-12-03', items: [{ name: 'Masala Peanuts', category: 'snacks', pricePaise: 49000, qty: 2 }] }),
+    ];
+    expect(tabSuggestions(bills)).toEqual([
+      // Latest spelling wins; the unpriced latest order keeps the last known price.
+      { name: 'Cafe Americano', category: 'drinks', unitPaise: 20000, count: 3 },
+      { name: 'Masala Peanuts', category: 'snacks', unitPaise: 24500, count: 1 },
+    ]);
+  });
+
+  it('leaves out days logged as one long list before items existed', () => {
+    expect(tabSuggestions([bill({ items: [{ name: 'thali, chai, '.repeat(10), category: 'food', pricePaise: null }] })])).toEqual([]);
   });
 });
 
