@@ -205,6 +205,13 @@ export interface Expense<TS = TimestampLike> {
    */
   deletedAt?: TS | null;
   deletedBy?: Uid | null;
+  /**
+   * Written by settling a tab (see tab.ts). The tab is its source of truth:
+   * it is changed only through the tab, never edited, deleted or restored
+   * on its own. Absent on everything else, and on expenses from tabs settled
+   * before this existed (those are recognised by name and settle time).
+   */
+  tabId?: string | null;
   amountPaise: Paise;
   /** Exactly one payer. Multi-payer is deliberately not supported. */
   paidBy: MemberId;

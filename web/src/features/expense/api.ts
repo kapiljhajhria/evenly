@@ -224,6 +224,18 @@ export function expensePermissions(args: {
     };
   }
   const owns = payerUid === uid || ((payerUid ?? null) === null && expense.createdBy === uid);
+  // A tab's expense changes only through its tab (updateExpense refuses it): no edit, delete,
+  // restore or category here. A receipt can still be attached; it moves no money.
+  if (expense.tabId) {
+    return {
+      canEdit: false,
+      canCategorize: false,
+      canDelete: false,
+      canManageReceipt: owns || expense.createdBy === uid,
+      canConfirm: false,
+      canRestore: false,
+    };
+  }
   return {
     // Mirrors updateExpense: the payer, or the group creator.
     canEdit: owns || groupCreatedBy === uid,

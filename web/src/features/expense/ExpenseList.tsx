@@ -146,6 +146,11 @@ export function ExpenseList({
                               <span aria-hidden>👤</span> Personal
                             </span>
                           )}
+                          {expense.tabId && (
+                            <span className="inline-flex items-center rounded-full bg-accent-100 px-1.5 font-medium text-slate-700">
+                              From tab
+                            </span>
+                          )}
                           {category?.value && (
                             <span className="inline-flex items-center gap-1 text-slate-500">
                               <span aria-hidden>{category.emoji}</span>
@@ -214,6 +219,8 @@ export function ExpenseList({
                           }
                         />
                       )}
+
+                      {expense.tabId && <FromTabNote groupId={groupId} tabId={expense.tabId} name={expense.description} />}
 
                       {expense.note && (
                         <p className="text-sm whitespace-pre-wrap text-slate-600">{expense.note}</p>
@@ -334,6 +341,24 @@ const PART_STYLE: Record<Exclude<Involvement['kind'], 'none' | 'theirs'>, { labe
   received: { label: 'you got', tone: 'text-emerald-600' },
   own: { label: 'just you', tone: 'text-slate-700' },
 };
+
+/** Where a tab's expense is changed: in its tab, which re-spreads into it. Exported for the expense page. */
+export function FromTabNote({ groupId, tabId, name }: { groupId: string; tabId: string; name: string }) {
+  return (
+    <Link
+      to={`/group/${groupId}/tabs/${tabId}`}
+      className="flex items-center gap-2 rounded-xl bg-accent-100/70 px-3 py-2 text-sm text-slate-700 ring-1 ring-accent-200 hover:ring-accent-300"
+    >
+      <span className="min-w-0 flex-1 text-pretty">
+        From the tab <span className="font-medium">{name}</span>. It changes only there: edit a bill in the tab and
+        this updates to match.
+      </span>
+      <span aria-hidden className="font-medium text-brand-700">
+        Open ›
+      </span>
+    </Link>
+  );
+}
 
 /** The right-hand column: what this entry means for you. */
 function YourPart({ involvement, nameOf }: { involvement: Involvement; nameOf: (memberId: string) => string }) {

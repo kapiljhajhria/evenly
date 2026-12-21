@@ -3,11 +3,10 @@ import {
   addDoc, deleteDoc, deleteField, doc, getDocs, onSnapshot, orderBy, query, serverTimestamp, updateDoc, writeBatch,
   type QueryDocumentSnapshot, type Timestamp,
 } from 'firebase/firestore';
-import { localDateString, normalizeTab, tabExpenses, type StoredTab, type Tab, type TabBill, type WithId } from '@app/shared';
+import { localDateString, normalizeTab, tabExpenseFields, tabExpenses, type StoredTab, type Tab, type TabBill, type WithId } from '@app/shared';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../lib/firebase.js';
 import { expensesCol, tabDoc, tabsCol } from '../../lib/paths.js';
-import { newExpenseData } from '../expense/api.js';
 
 export type TabWithId = WithId<Tab<Timestamp>>;
 
@@ -76,18 +75,11 @@ export async function settleTab(args: {
     expenseIds.push(ref.id);
     batch.set(
       ref,
-      newExpenseData({
-        groupId,
-        description: tab.name,
-        note: expense.note,
-        date: expense.date,
-        category: expense.category,
-        amountPaise: expense.amountPaise,
-        paidBy: args.paidBy,
-        splitType: 'equal',
-        splitInputs: args.splitWith.map((memberId) => ({ memberId, input: 1 })),
-        createdBy: args.uid,
-      }),
+      {
+        ...tabExpenseFields({ tabId: tab.id, tabName: tab.name, expense, settle: args, createdBy: args.uid }),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      },
     );
   }
   batch.update(tabDoc(groupId, tab.id), {
@@ -96,6 +88,7 @@ export async function settleTab(args: {
     status: 'settled',
     paidPaise: args.paidPaise,
     expenseIds,
+    settle: { paidBy: args.paidBy, splitWith: args.splitWith, paidPaise: args.paidPaise },
     endDate: args.endDate,
     settledAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -108,6 +101,16 @@ export async function settleTab(args: {
  * and opens the tab again, in one transaction (functions/src/reopenTab.ts).
  */
 export const reopenTab = httpsCallable<{ groupId: string; tabId: string }, { removed: number }>(functions, 'reopenTab');
+
+/**
+ * Change a settled tab's bills without undoing it: the server re-spreads the
+ * same paid total and updates the tab's expenses in place, in one
+ * transaction (functions/src/updateSettledTab.ts).
+ */
+export const updateSettledTab = httpsCallable<
+  { groupId: string; tabId: string; bills: TabBill[] },
+  { updated: number; created: number; removed: number }
+>(functions, 'updateSettledTab');
 
 export function useTabs(groupId: string | undefined): { tabs: TabWithId[]; loading: boolean; error: Error | null } {
   const [state, setState] = useState<{ tabs: TabWithId[]; loading: boolean; error: Error | null }>({

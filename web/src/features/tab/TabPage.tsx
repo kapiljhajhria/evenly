@@ -12,7 +12,9 @@ import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { AppShell } from '../../components/Layout.js';
 import { DateField } from '../../components/DateField.js';
 import { Button, Card, ErrorNote, Field, FullPageSpinner, Input } from '../../components/ui.js';
-import { deleteTab, reopenTab, saveTabBills, saveTabStartDate, settleTab, useTabs, type TabWithId } from './api.js';
+import {
+  deleteTab, reopenTab, saveTabBills, saveTabStartDate, settleTab, updateSettledTab, useTabs, type TabWithId,
+} from './api.js';
 import { tabDates } from './tabDates.js';
 import { RecheckView } from './Recheck.js';
 
@@ -24,6 +26,7 @@ export function TabPage() {
   const { user } = useAuth();
   const { group, loading } = useGroup(groupId);
   const { tabs, loading: tabsLoading } = useTabs(groupId);
+  const { members } = useMembers(groupId);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [mode, setMode] = useState<'log' | 'recheck'>('log');
   const [addingMissed, setAddingMissed] = useState(false);
@@ -43,20 +46,37 @@ export function TabPage() {
   }
 
   const open = tab.status === 'open' && group.status === 'active';
+  // A settled tab's bills are its expenses, so the people who may change those: the payer or the
+  // group creator. Tabs settled before `settle` was stored leave it to the server to decide.
+  const payerUid = tab.settle ? (members.find((m) => m.id === tab.settle!.paidBy)?.uid ?? null) : undefined;
+  const mayManageSettled = group.createdBy === user.uid || payerUid === undefined || payerUid === user.uid;
+  const editable = group.status === 'active' && (tab.status === 'open' || mayManageSettled);
+  // Open: the bills are just the tab. Settled: the server re-spreads what was paid into its expenses.
+  const save = async (bills: TabBill[]) => {
+    if (tab.status === 'open') await saveTabBills(groupId, tab.id, bills);
+    else await updateSettledTab({ groupId, tabId: tab.id, bills });
+  };
   const editing = tab.bills.find((b) => b.id === editingId) ?? null;
   // Opens in the bill's own place in the list, so fixing a line never means scrolling to the top and back.
   const editor = editing && (
     <BillForm
       key={editing.id}
-      groupId={groupId}
       tab={tab}
       bill={editing}
       suggestions={suggestions}
+      save={save}
       onDone={() => setEditingId(null)}
     />
   );
   const newBill = (onDone?: () => void) => (
-    <BillForm groupId={groupId} tab={tab} bill={null} suggestions={suggestions} onDone={onDone} />
+    <BillForm tab={tab} bill={null} suggestions={suggestions} save={save} onDone={onDone} />
+  );
+  const addMissed = addingMissed ? (
+    newBill(() => setAddingMissed(false))
+  ) : (
+    <Button variant="secondary" onClick={() => setAddingMissed(true)} className="w-full">
+      Add a slip that’s missing
+    </Button>
   );
   const switchTo = (next: 'log' | 'recheck') => {
     setMode(next);
@@ -67,7 +87,7 @@ export function TabPage() {
   return (
     <AppShell title={tab.name} back={`/group/${groupId}/tabs`}>
       {/* The server checks who may undo (the payer or the group creator); this only hides it in a closed group. */}
-      <Summary groupId={groupId} tab={tab} open={open} canReopen={group.status === 'active'} />
+      <Summary groupId={groupId} tab={tab} open={open} canReopen={group.status === 'active' && mayManageSettled} />
 
       {tab.bills.length > 0 && (
         <div role="tablist" aria-label="View" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
@@ -89,24 +109,17 @@ export function TabPage() {
       {mode === 'recheck' && tab.bills.length > 0 ? (
         <RecheckView
           tab={tab}
-          open={open}
+          open={editable}
           editingId={editingId}
           editor={editor}
           onEdit={setEditingId}
-          addMissed={
-            addingMissed ? (
-              newBill(() => setAddingMissed(false))
-            ) : (
-              <Button variant="secondary" onClick={() => setAddingMissed(true)} className="w-full">
-                Add a slip that’s missing
-              </Button>
-            )
-          }
+          addMissed={addMissed}
         />
       ) : (
         <>
           {open && newBill()}
-          <BillList tab={tab} open={open} editingId={editingId} editor={editor} onEdit={setEditingId} />
+          {!open && editable && addMissed}
+          <BillList tab={tab} open={editable} editingId={editingId} editor={editor} onEdit={setEditingId} />
           {open && tab.bills.length > 0 && <SettleCard groupId={groupId} tab={tab} uid={user.uid} />}
           {open && tab.createdBy === user.uid && <DeleteTab groupId={groupId} tabId={tab.id} />}
         </>
@@ -284,9 +297,19 @@ const parseQty = (raw: string): number | null => {
  * for the next slip.
  */
 function BillForm({
-  groupId, tab, bill, suggestions, onDone,
-}: { groupId: string; tab: TabWithId; bill: TabBill | null; suggestions: TabSuggestion[]; onDone?: () => void }) {
-  const [date, setDate] = useState(bill?.date ?? maxDate(localDateString(), tab.startDate));
+  tab, bill, suggestions, save, onDone,
+}: {
+  tab: TabWithId;
+  bill: TabBill | null;
+  suggestions: TabSuggestion[];
+  /** Stores the tab's whole bill list: directly while open, re-spread on the server once settled. */
+  save: (bills: TabBill[]) => Promise<void>;
+  onDone?: () => void;
+}) {
+  const settled = tab.status === 'settled';
+  // A missed slip on a settled tab belongs inside the stay, which ended at checkout.
+  const defaultDate = settled ? (tab.endDate ?? tab.bills.at(-1)?.date ?? tab.startDate) : maxDate(localDateString(), tab.startDate);
+  const [date, setDate] = useState(bill?.date ?? defaultDate);
   const [time, setTime] = useState(bill?.time ?? '');
   const [label, setLabel] = useState(bill?.label ?? '');
   const [items, setItems] = useState<DraftItem[]>(() => (bill ? bill.items.map(draftItem) : [draftItem()]));
@@ -372,7 +395,7 @@ function BillForm({
     setBusy(true);
     setError(null);
     try {
-      await saveTabBills(groupId, tab.id, upsertTabBill(tab.bills, cleaned));
+      await save(upsertTabBill(tab.bills, cleaned));
       if (onDone) {
         onDone();
       } else {
@@ -392,7 +415,7 @@ function BillForm({
     if (!bill || !window.confirm('Remove this bill from the tab?')) return;
     setBusy(true);
     try {
-      await saveTabBills(groupId, tab.id, tab.bills.filter((b) => b.id !== bill.id));
+      await save(tab.bills.filter((b) => b.id !== bill.id));
       onDone?.();
     } catch (err) {
       setError((err as Error).message);
@@ -404,6 +427,13 @@ function BillForm({
     <Card>
       <form onSubmit={submit} className="space-y-3">
         <p className="font-display text-lg font-semibold">{bill ? 'Edit bill' : 'Add a bill'}</p>
+        {settled && (
+          <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-pretty text-slate-600 ring-1 ring-slate-200">
+            This tab is settled. Saving spreads the same {formatPaise(tab.paidPaise ?? 0)} you paid over the bills
+            again, and the tab’s expenses update to match. A change that leaves every amount alone, like a
+            quantity, only updates the item list in that expense’s note.
+          </p>
+        )}
         <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
           <Field label="Date">
             <DateField value={date} onChange={setDate} required />
@@ -664,10 +694,11 @@ function SettleCard({ groupId, tab, uid }: { groupId: string; tab: TabWithId; ui
   const { members } = useMembers(groupId);
   const me = members.find((m) => m.uid === uid)?.id ?? '';
   const lastBill = tab.bills.at(-1)!.date;
-  const [paidRaw, setPaidRaw] = useState('');
+  // Settled before and undone: start from the same amount, payer and split.
+  const [paidRaw, setPaidRaw] = useState(tab.settle ? paiseToDecimalString(tab.settle.paidPaise) : '');
   const [endDate, setEndDate] = useState(maxDate(localDateString(), lastBill));
-  const [paidBy, setPaidBy] = useState<string | null>(null);
-  const [splitWith, setSplitWith] = useState<string[] | null>(null);
+  const [paidBy, setPaidBy] = useState<string | null>(tab.settle?.paidBy ?? null);
+  const [splitWith, setSplitWith] = useState<string[] | null>(tab.settle?.splitWith ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dateFormat = useDisplayDateFormat();

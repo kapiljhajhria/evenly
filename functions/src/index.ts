@@ -9,3 +9,4 @@ export { onCommentCreated, sendTestNotification } from './notifications.js';
 export { setGroupClosed } from './closeGroup.js';
 export { resolveMapLink } from './resolveMapLink.js';
 export { reopenTab } from './reopenTab.js';
+export { updateSettledTab } from './updateSettledTab.js';

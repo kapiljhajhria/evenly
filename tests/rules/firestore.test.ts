@@ -1098,13 +1098,20 @@ describe('tabs', () => {
     const db = as(ALICE);
     const batch = writeBatch(db);
     for (const d of days) {
-      batch.set(doc(collection(db, 'groups', GROUP_ID, 'expenses')), expenseData({ date: d.date }));
+      batch.set(doc(collection(db, 'groups', GROUP_ID, 'expenses')), expenseData({ date: d.date, tabId: 'tab-1' }));
     }
     batch.update(doc(db, 'groups', GROUP_ID, 'tabs', 'tab-1'), {
       status: 'settled', paidPaise: 930000, endDate: '2026-12-31', expenseIds: ['e1', 'e2'],
+      settle: { paidBy: SLOT_ALICE, splitWith: [SLOT_ALICE], paidPaise: 930000 },
       settledAt: Timestamp.now(), updatedAt: Timestamp.now(),
     });
     await assertSucceeds(batch.commit());
+  });
+
+  it('accepts a tab link on an expense only as a short string', async () => {
+    const col = collection(as(ALICE), 'groups', GROUP_ID, 'expenses');
+    await assertSucceeds(addDoc(col, expenseData({ tabId: 'tab-1' })));
+    await assertFails(addDoc(col, expenseData({ tabId: 42 })));
   });
 
   it('keeps a settled tab read-only', async () => {

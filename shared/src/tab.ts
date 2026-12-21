@@ -7,7 +7,8 @@
  */
 import { normalizeCategory } from './category.js';
 import { formatPaise, isInt } from './money.js';
-import type { Paise, TimestampLike, Uid } from './types.js';
+import { assertSplitsValid, computeSplits } from './split.js';
+import type { MemberId, Paise, TimestampLike, Uid } from './types.js';
 
 export const MAX_TAB_NAME_LENGTH = 60;
 export const MAX_TAB_BILLS = 300;
@@ -89,6 +90,12 @@ export interface Tab<TS = TimestampLike> {
    * by the tab's name and the settle time, which they share exactly.
    */
   expenseIds?: string[];
+  /**
+   * How it was last settled. Editing a settled tab re-spreads with exactly
+   * these; after undoing, settling again starts from them. Absent on tabs
+   * settled before this was recorded: read from their expenses instead.
+   */
+  settle?: TabSettle | null;
   /** Sorted by date, then time. */
   bills: TabBill[];
   /** `YYYY-MM-DD`: check-in, or whenever the tab was started. */
@@ -100,6 +107,13 @@ export interface Tab<TS = TimestampLike> {
   createdAt: TS;
   updatedAt: TS;
   settledAt: TS | null;
+}
+
+export interface TabSettle {
+  paidBy: MemberId;
+  /** Each expense is split equally between these. */
+  splitWith: MemberId[];
+  paidPaise: Paise;
 }
 
 /** A tab document as stored: either shape, and fields added later may be absent. */
@@ -382,6 +396,93 @@ export function tabSuggestions(bills: readonly TabBill[], limit = 50): TabSugges
     .sort((a, b) => b.count - a.count || (a.latest < b.latest ? 1 : a.latest > b.latest ? -1 : 0))
     .slice(0, limit)
     .map(({ latest: _latest, ...s }) => s);
+}
+
+/**
+ * The stored fields of one expense a tab writes, minus the timestamps the
+ * caller adds (serverTimestamp in the app, FieldValue on the server). One
+ * builder for both, so settling and editing a settled tab cannot drift apart.
+ */
+export function tabExpenseFields(args: {
+  tabId: string;
+  tabName: string;
+  expense: TabExpense;
+  settle: Pick<TabSettle, 'paidBy' | 'splitWith'>;
+  createdBy: Uid;
+}) {
+  const { expense, settle } = args;
+  const splits = computeSplits(
+    expense.amountPaise,
+    'equal',
+    settle.splitWith.map((memberId) => ({ memberId, input: 1 })),
+  );
+  assertSplitsValid(expense.amountPaise, splits);
+  return {
+    type: 'expense' as const,
+    description: args.tabName.trim(),
+    note: expense.note || null,
+    date: expense.date,
+    time: null,
+    location: null,
+    amountPaise: expense.amountPaise,
+    paidBy: settle.paidBy,
+    createdBy: args.createdBy,
+    splitType: 'equal' as const,
+    splits,
+    receiptStatus: 'none' as const,
+    receiptPath: null,
+    category: expense.category,
+    tabId: args.tabId,
+  };
+}
+
+/** One expense a settled tab already wrote, as far as re-spreading needs it. */
+export interface ExistingTabExpense {
+  id: string;
+  date: string;
+  category: string | null;
+  amountPaise: Paise;
+  note: string | null;
+}
+
+export interface TabResettlePlan {
+  /** Same day and category as before: changed in place, keeping its id, comments and receipts. */
+  update: { id: string; expense: TabExpense; changed: boolean }[];
+  /** A day and category the tab did not have before. */
+  create: TabExpense[];
+  /** A day and category the tab no longer has: soft-deleted. */
+  remove: string[];
+}
+
+/**
+ * How to bring a settled tab's expenses in line with its edited bills,
+ * changing as little as possible. An expense is matched by its day and
+ * category, which is what makes it that expense; a second one with the same
+ * pair (only possible if someone edited one by hand before tabs were locked)
+ * is removed.
+ */
+export function planTabResettle(existing: readonly ExistingTabExpense[], next: readonly TabExpense[]): TabResettlePlan {
+  const byKey = new Map<string, ExistingTabExpense>();
+  const remove: string[] = [];
+  for (const old of existing) {
+    const key = `${old.date}\u0000${old.category ?? ''}`;
+    if (byKey.has(key)) remove.push(old.id);
+    else byKey.set(key, old);
+  }
+  const update: TabResettlePlan['update'] = [];
+  const create: TabExpense[] = [];
+  for (const expense of next) {
+    const key = `${expense.date}\u0000${expense.category}`;
+    const old = byKey.get(key);
+    if (!old) {
+      create.push(expense);
+      continue;
+    }
+    byKey.delete(key);
+    update.push({ id: old.id, expense, changed: old.amountPaise !== expense.amountPaise || (old.note ?? '') !== expense.note });
+  }
+  remove.push(...[...byKey.values()].map((old) => old.id));
+  return { update, create, remove };
 }
 
 /** The item lines, cut short if needed so the footer always fits. */

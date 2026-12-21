@@ -7,6 +7,7 @@ import {
   usableParts,
 } from '@app/shared';
 import { LocationSummary } from './LocationField.js';
+import { FromTabNote } from './ExpenseList.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { useGroup, useMembers } from '../../hooks/useGroup.js';
@@ -107,7 +108,9 @@ export function EditExpensePage() {
         }
       >
         <ExpenseSummary expense={expense} byId={byId} />
-        {!canEdit && (
+        {expense.tabId ? (
+          <FromTabNote groupId={groupId} tabId={expense.tabId} name={expense.description} />
+        ) : !canEdit && (
           <p className="text-xs text-slate-500">
             {group.status === 'active'
               ? `Only ${byId[expense.paidBy]?.name ?? 'the person who paid'} or the group creator can edit this. Comment below if something is wrong.`

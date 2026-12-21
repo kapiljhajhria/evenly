@@ -298,6 +298,9 @@ service cloud.firestore {
           && request.resource.data.get('deletedBy', null) == null
           && validTime()
           && validLocation()
+          // Written by settling a tab; updateExpense then refuses to edit it on its own.
+          && (request.resource.data.get('tabId', null) == null
+              || (request.resource.data.tabId is string && request.resource.data.tabId.size() <= 64))
           && request.resource.data.amountPaise is int
           && request.resource.data.amountPaise > 0
           && request.resource.data.type in ['expense', 'settlement']
@@ -384,7 +387,9 @@ service cloud.firestore {
 
       function validTab(data) {
         return data.keys().hasOnly(['name', 'createdBy', 'status', 'days', 'bills', 'startDate', 'endDate',
-                                    'paidPaise', 'expenseIds', 'createdAt', 'updatedAt', 'settledAt'])
+                                    'paidPaise', 'expenseIds', 'settle', 'createdAt', 'updatedAt', 'settledAt'])
+          // How it was settled: payer, split, amount. Editing it later goes through updateSettledTab.
+          && (data.get('settle', null) == null || data.settle is map)
           // The expenses settling wrote; reopening (the reopenTab callable) takes these back.
           && data.get('expenseIds', []) is list
           && data.get('expenseIds', []).size() <= 400
@@ -413,12 +418,13 @@ service cloud.firestore {
 
       // Settled tabs are read-only: the expenses they produced are the record.
       // Undoing a settle is the reopenTab callable, which deletes those
-      // expenses and reopens the tab together.
+      // expenses and reopens the tab together; editing a settled tab's bills
+      // is updateSettledTab, which re-spreads into those expenses.
       allow update: if isMember(groupId)
         && isActive(groupId)
         && resource.data.status == 'open'
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['name', 'days', 'bills', 'startDate', 'endDate', 'status', 'paidPaise', 'expenseIds', 'settledAt', 'updatedAt'])
+             .hasOnly(['name', 'days', 'bills', 'startDate', 'endDate', 'status', 'paidPaise', 'expenseIds', 'settle', 'settledAt', 'updatedAt'])
         && validTab(request.resource.data);
 
       allow delete: if isMember(groupId)

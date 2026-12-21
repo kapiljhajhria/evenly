@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router';
 import type { Timestamp } from 'firebase/firestore';
-import type { CategorySpend, DaySpend, Insights, Member, MemberSpend, WithId } from '@app/shared';
-import { computeInsights, sharePercent, formatDate, formatPaise, UNCATEGORIZED } from '@app/shared';
+import type { CategorySpend, DaySpend, InsightRange, Insights, Member, MemberSpend, WithId } from '@app/shared';
+import { computeInsights, filterToRange, rangeSteps, sharePercent, formatDate, formatPaise, UNCATEGORIZED } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useOnline } from '../../hooks/useOnline.js';
 import { useGroup, useMembers } from '../../hooks/useGroup.js';
@@ -12,11 +12,13 @@ import { AppShell } from '../../components/Layout.js';
 import { Avatar, Card, EmptyState, ErrorNote, FullPageSpinner } from '../../components/ui.js';
 import { dayLabel } from '../expense/days.js';
 import { PlacesSection } from './PlacesSection.js';
+import { TimeRange } from './TimeRange.js';
 
 /**
  * Where the group's money went: by person, by category, by day — for the
- * whole group or one member, optionally narrowed to one category. Computed
- * from every expense (see computeInsights); payments and deleted entries
+ * whole group or one member, optionally narrowed to one category and to a
+ * stretch of time (see TimeRange). Computed from every expense in that
+ * range (see computeInsights); payments and deleted entries
  * never count as spending.
  */
 export function InsightsPage() {
@@ -25,11 +27,17 @@ export function InsightsPage() {
   const online = useOnline();
   const { group, loading: groupLoading } = useGroup(groupId);
   const { members, byId, loading: membersLoading } = useMembers(groupId);
-  const { expenses, loading: expensesLoading, error } = useAllExpenses(groupId);
+  const { expenses: allExpenses, loading: expensesLoading, error } = useAllExpenses(groupId);
   const dateFormat = useDisplayDateFormat();
 
   const [memberId, setMemberId] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
+  // Null: everything. Otherwise the first and last expense in view, inclusive.
+  const [range, setRange] = useState<InsightRange | null>(null);
+
+  // Everything below sees only the expenses inside the chosen time range.
+  const steps = useMemo(() => rangeSteps(allExpenses), [allExpenses]);
+  const expenses = useMemo(() => filterToRange(allExpenses, steps, range), [allExpenses, steps, range]);
 
   const memberIds = useMemo(() => members.map((m) => m.id), [members]);
   const insights = useMemo(
@@ -58,7 +66,7 @@ export function InsightsPage() {
   const nameOf = (id: string): string => (id === myMemberId ? 'You' : (byId[id]?.name ?? 'Removed member'));
   // You first, then everyone else as they appear in the group.
   const ordered = [...members].sort((a, b) => Number(b.id === myMemberId) - Number(a.id === myMemberId));
-  const hasAnySpending = expenses.some((e) => e.type === 'expense' && !e.deletedAt);
+  const hasAnySpending = allExpenses.some((e) => e.type === 'expense' && !e.deletedAt);
   const activeCategory = category ? insights.categories.find((c) => c.key === category) : null;
 
   return (
@@ -71,6 +79,8 @@ export function InsightsPage() {
       ) : (
         <div className="space-y-5">
           <ErrorNote>{error?.message}</ErrorNote>
+
+          <TimeRange steps={steps} range={range} onChange={setRange} dateFormat={dateFormat} />
 
           <ScopePicker
             members={ordered}

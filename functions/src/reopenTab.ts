@@ -1,8 +1,9 @@
-import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, type Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import type { Expense, Group, Member, Tab } from '@app/shared';
+import type { Expense, Group, Tab } from '@app/shared';
 import { isDeleted } from '@app/shared';
-import { expensesRef, membersRef, groupRef, tabsRef, db } from './common.js';
+import { groupRef, tabsRef, db } from './common.js';
+import { assertMayManageTab, settleOf, tabExpenseSnaps } from './tabs.js';
 
 /** Two writes per expense (it and its history entry) must stay under a transaction's 500. */
 const MAX_EXPENSES = 240;
@@ -12,9 +13,10 @@ const MAX_EXPENSES = 240;
  * again, in ONE transaction, so the group never holds both the tab's
  * expenses and an open tab that could be settled a second time.
  *
- * Each expense is deleted exactly as a manual delete would be — same rule
- * (the payer, or the group creator), a history entry, kept on the Deleted
- * page — and onExpenseWrite takes it out of the balances.
+ * Each expense is deleted the way a manual delete would be — a history entry,
+ * kept on the Deleted page — and onExpenseWrite takes it out of the balances.
+ * They keep their tabId, so updateExpense will not restore them on their own:
+ * settling again writes fresh ones.
  */
 export const reopenTab = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
@@ -34,49 +36,22 @@ export const reopenTab = onCall(async (request) => {
     if (!tab) throw new HttpsError('not-found', 'That tab no longer exists.');
     if (tab.status !== 'settled') throw new HttpsError('failed-precondition', 'This tab is already open.');
 
-    // Tabs settled before expenseIds were stored: their expenses were written in the settle
-    // batch, so they carry the tab's name and exactly the tab's settle time as createdAt.
-    const expenseSnaps = tab.expenseIds
-      ? tab.expenseIds.length === 0
-        ? []
-        : (await tx.getAll(...tab.expenseIds.map((id) => expensesRef(groupId).doc(id)))).filter((s) => s.exists)
-      : tab.settledAt
-        ? (
-            await tx.get(
-              expensesRef(groupId).where('description', '==', tab.name).where('createdAt', '==', tab.settledAt),
-            )
-          ).docs
-        : [];
+    const snaps = await tabExpenseSnaps(tx, groupId, tab);
     // Reopening without taking the expenses back would let the tab be settled twice. Found
     // but already deleted is fine (someone removed them by hand); found nothing at all is not.
-    if (expenseSnaps.length === 0) {
+    if (snaps.length === 0) {
       throw new HttpsError(
         'failed-precondition',
         'Could not find the expenses this tab added, so it stays settled rather than risk counting them twice.',
       );
     }
-    const live = expenseSnaps.filter((s) => !isDeleted(s.data() as Expense<Timestamp>));
+    const all = snaps.map((s) => s.data() as Expense<Timestamp>);
+    const live = snaps.filter((s) => !isDeleted(s.data() as Expense<Timestamp>));
     if (live.length > MAX_EXPENSES) {
       throw new HttpsError('failed-precondition', `This tab wrote ${live.length} expenses, too many to undo at once.`);
     }
-
-    // Same rule as deleting each one by hand: its payer, or the group creator.
-    const payerUids = new Map<string, string | null>();
-    for (const snap of live) {
-      const expense = snap.data() as Expense<Timestamp>;
-      if (!payerUids.has(expense.paidBy)) {
-        const member = (await tx.get(membersRef(groupId).doc(expense.paidBy))).data() as Member<Timestamp> | undefined;
-        payerUids.set(expense.paidBy, member?.uid ?? null);
-      }
-      const payerUid = payerUids.get(expense.paidBy);
-      const owns = payerUid === uid || (payerUid === null && expense.createdBy === uid);
-      if (!owns && group.createdBy !== uid) {
-        throw new HttpsError(
-          'permission-denied',
-          'Only the person who paid the tab, or the group creator, can undo settling it.',
-        );
-      }
-    }
+    const settle = settleOf(tab, all);
+    await assertMayManageTab(tx, groupId, group, uid, all, settle);
 
     for (const snap of live) {
       tx.set(snap.ref.collection('history').doc(), {
@@ -85,7 +60,19 @@ export const reopenTab = onCall(async (request) => {
         before: { deleted: false },
         reason: 'tab-reopened',
       });
-      tx.update(snap.ref, { deletedAt: FieldValue.serverTimestamp(), deletedBy: uid, updatedAt: FieldValue.serverTimestamp() });
+      tx.update(snap.ref, {
+        deletedAt: FieldValue.serverTimestamp(),
+        deletedBy: uid,
+        // Older tabs' expenses learn their tab here, so the lock covers them from now on.
+        tabId,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+    // Already deleted by hand: nothing to delete, but they too must not be restorable
+    // into a second copy once the tab is settled again.
+    for (const snap of snaps) {
+      const expense = snap.data() as Expense<Timestamp>;
+      if (isDeleted(expense) && !expense.tabId) tx.update(snap.ref, { tabId });
     }
     tx.update(tabSnap!.ref, {
       status: 'open',
@@ -93,6 +80,8 @@ export const reopenTab = onCall(async (request) => {
       endDate: null,
       settledAt: null,
       expenseIds: FieldValue.delete(),
+      // Kept, so settling again starts from the same payer, split and amount.
+      settle: settle ?? null,
       updatedAt: FieldValue.serverTimestamp(),
     });
     return { removed: live.length };

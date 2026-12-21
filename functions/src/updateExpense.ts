@@ -1,6 +1,7 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
+import { tabOfExpense } from './tabs.js';
 import type { Expense, Group, Member, SettlementPart, SplitEntry, SplitInput, SplitType } from '@app/shared';
 import {
   assertSplitsValid,
@@ -132,6 +133,17 @@ export const updateExpense = onCall(async (request) => {
     }
     if (!group.uids.includes(uid)) {
       throw new HttpsError('permission-denied', 'You are not in this group.');
+    }
+
+    // A tab's expenses are its bills, re-spread: the tab is their only source of truth.
+    // Editing one here would leave the tab saying one thing and the expenses another;
+    // restoring one deleted by undoing the tab would count it twice once it is settled again.
+    const tab = await tabOfExpense(tx, groupId, before);
+    if (tab) {
+      throw new HttpsError(
+        'failed-precondition',
+        `This came from the tab “${tab.name}”. Change it in the tab instead; its expenses follow.`,
+      );
     }
 
     // The payer owns the expense. While their slot is unclaimed, whoever

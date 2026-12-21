@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  cleanTabBill, normalizeTab, splitQtyFromName, spreadTab, TabError, tabBreakdown, tabExpenses, tabSuggestions, upsertTabBill,
+  cleanTabBill, normalizeTab, planTabResettle, splitQtyFromName, tabExpenseFields, spreadTab, TabError, tabBreakdown, tabExpenses, tabSuggestions, upsertTabBill,
   type TabBill,
 } from './tab.js';
 
@@ -202,6 +202,48 @@ describe('tabSuggestions', () => {
 
   it('leaves out days logged as one long list before items existed', () => {
     expect(tabSuggestions([bill({ items: [{ name: 'thali, chai, '.repeat(10), category: 'food', pricePaise: null }] })])).toEqual([]);
+  });
+});
+
+describe('planTabResettle', () => {
+  const next = (date: string, category: string, amountPaise: number, note = 'n') => ({ date, category, amountPaise, note });
+  const old = (id: string, date: string, category: string, amountPaise: number, note = 'n') =>
+    ({ id, date, category, amountPaise, note });
+
+  it('changes nothing for a cosmetic edit that leaves every amount and note alone', () => {
+    const plan = planTabResettle([old('a', '2026-12-18', 'food', 100)], [next('2026-12-18', 'food', 100)]);
+    expect(plan).toEqual({ update: [{ id: 'a', expense: next('2026-12-18', 'food', 100), changed: false }], create: [], remove: [] });
+  });
+
+  it('updates in place, creates new day-and-category pairs and removes vanished ones', () => {
+    const plan = planTabResettle(
+      [old('food', '2026-12-18', 'food', 600), old('drinks', '2026-12-18', 'drinks', 400)],
+      [next('2026-12-18', 'food', 700, 'more'), next('2026-12-18', 'snacks', 300)],
+    );
+    expect(plan.update).toEqual([{ id: 'food', expense: next('2026-12-18', 'food', 700, 'more'), changed: true }]);
+    expect(plan.create).toEqual([next('2026-12-18', 'snacks', 300)]);
+    expect(plan.remove).toEqual(['drinks']);
+  });
+
+  it('removes a duplicate day-and-category left by an old hand edit', () => {
+    const plan = planTabResettle(
+      [old('a', '2026-12-18', 'food', 100), old('b', '2026-12-18', 'food', 50)],
+      [next('2026-12-18', 'food', 150)],
+    );
+    expect(plan.update.map((u) => u.id)).toEqual(['a']);
+    expect(plan.remove).toEqual(['b']);
+  });
+});
+
+describe('tabExpenseFields', () => {
+  it('splits equally between the settle members and links the tab', () => {
+    const fields = tabExpenseFields({
+      tabId: 't1', tabName: ' Lodge ', createdBy: 'u1',
+      expense: { date: '2026-12-18', category: 'drinks', amountPaise: 1001, note: 'Beer' },
+      settle: { paidBy: 'a', splitWith: ['a', 'b'] },
+    });
+    expect(fields).toMatchObject({ description: 'Lodge', paidBy: 'a', tabId: 't1', category: 'drinks', splitType: 'equal' });
+    expect(fields.splits.reduce((s, x) => s + x.owedPaise, 0)).toBe(1001);
   });
 });
 
