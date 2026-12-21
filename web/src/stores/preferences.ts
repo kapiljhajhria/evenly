@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import type { DateFormat } from '@app/shared';
 import { DEFAULT_DISPLAY_DATE_FORMAT, DEFAULT_INPUT_DATE_FORMAT, isDateFormat } from '@app/shared';
 import { readLocal, writeLocal } from '../lib/storage.js';
+import type { Appearance, MaterialColor, ThemeChoice } from '../lib/theme.js';
+import { isAppearance, isMaterialColor, isThemeChoice } from '../lib/theme.js';
 
 /**
  * Per-device display preferences. Kept in localStorage, not Firestore: they
@@ -12,6 +14,9 @@ import { readLocal, writeLocal } from '../lib/storage.js';
 const DISPLAY_KEY = 'evenly.dateFormat.display';
 const INPUT_KEY = 'evenly.dateFormat.input';
 const AUTO_LOCATION_KEY = 'evenly.autoLocation';
+const THEME_KEY = 'evenly.theme';
+const APPEARANCE_KEY = 'evenly.appearance';
+const MATERIAL_COLOR_KEY = 'evenly.theme.material';
 
 const load = (key: string, fallback: DateFormat): DateFormat => {
   const saved = readLocal(key);
@@ -28,7 +33,28 @@ interface PreferencesState {
   /** Attach the current location to new expenses without a tap. On unless turned off. */
   autoLocation: boolean;
   setAutoLocation: (on: boolean) => void;
+  /** Look: Automatic picks iOS on iPhone / iPad, Material on Android. */
+  theme: ThemeChoice;
+  setTheme: (theme: ThemeChoice) => void;
+  appearance: Appearance;
+  setAppearance: (appearance: Appearance) => void;
+  /** Only shows with the Material theme. */
+  materialColor: MaterialColor;
+  setMaterialColor: (color: MaterialColor) => void;
 }
+
+const loadTheme = (): ThemeChoice => {
+  const saved = readLocal(THEME_KEY);
+  return isThemeChoice(saved) ? saved : 'auto';
+};
+const loadAppearance = (): Appearance => {
+  const saved = readLocal(APPEARANCE_KEY);
+  return isAppearance(saved) ? saved : 'system';
+};
+const loadMaterialColor = (): MaterialColor => {
+  const saved = readLocal(MATERIAL_COLOR_KEY);
+  return isMaterialColor(saved) ? saved : 'sage';
+};
 
 export const usePreferences = create<PreferencesState>((set) => ({
   displayDateFormat: load(DISPLAY_KEY, DEFAULT_DISPLAY_DATE_FORMAT),
@@ -46,6 +72,21 @@ export const usePreferences = create<PreferencesState>((set) => ({
     writeLocal(AUTO_LOCATION_KEY, on ? 'on' : 'off');
     set({ autoLocation: on });
   },
+  theme: loadTheme(),
+  setTheme: (theme) => {
+    writeLocal(THEME_KEY, theme);
+    set({ theme });
+  },
+  appearance: loadAppearance(),
+  setAppearance: (appearance) => {
+    writeLocal(APPEARANCE_KEY, appearance);
+    set({ appearance });
+  },
+  materialColor: loadMaterialColor(),
+  setMaterialColor: (color) => {
+    writeLocal(MATERIAL_COLOR_KEY, color);
+    set({ materialColor: color });
+  },
 }));
 
 // Another tab changed it: follow along rather than show two formats at once.
@@ -55,6 +96,13 @@ if (typeof window !== 'undefined') {
       usePreferences.setState({
         displayDateFormat: load(DISPLAY_KEY, DEFAULT_DISPLAY_DATE_FORMAT),
         inputDateFormat: load(INPUT_KEY, DEFAULT_INPUT_DATE_FORMAT),
+      });
+    }
+    if (event.key === THEME_KEY || event.key === APPEARANCE_KEY || event.key === MATERIAL_COLOR_KEY) {
+      usePreferences.setState({
+        theme: loadTheme(),
+        appearance: loadAppearance(),
+        materialColor: loadMaterialColor(),
       });
     }
   });

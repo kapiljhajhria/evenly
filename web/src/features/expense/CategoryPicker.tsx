@@ -60,7 +60,7 @@ export function CategoryPicker({
               onClick={() => onChange(on ? null : chip.value)}
               className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm transition active:scale-[0.97] ${
                 on
-                  ? 'bg-brand-600 font-medium text-white'
+                  ? 'bg-brand-600 font-medium text-on-solid'
                   : 'bg-white text-slate-700 ring-1 ring-slate-300/80 hover:bg-slate-50 hover:ring-slate-400'
               }`}
             >

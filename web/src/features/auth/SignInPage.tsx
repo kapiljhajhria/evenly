@@ -35,8 +35,8 @@ export function SignInPage() {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1fr_minmax(0,36rem)]">
       {/* Laptop and up: the brand side. A phone goes straight to the form. */}
-      <aside className="hidden bg-brand-600 p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <Link to="/about" className="w-fit text-white">
+      <aside className="hidden bg-brand-600 p-12 text-on-solid lg:flex lg:flex-col lg:justify-between">
+        <Link to="/about" className="w-fit text-on-solid">
           <Logo />
         </Link>
         <div className="max-w-md space-y-6">
@@ -45,15 +45,15 @@ export function SignInPage() {
             <br />
             Settle over UPI.
             <br />
-            <span className="text-accent-300 italic">Stay friends.</span>
+            <span className="text-on-solid-accent italic">Stay friends.</span>
           </p>
-          <ul className="space-y-2 text-sm text-white/70">
+          <ul className="space-y-2 text-sm text-on-solid/70">
             <li>Four ways to split — equally, exact amounts, percentages or portions.</li>
             <li>Balances that update the moment anyone adds an expense.</li>
             <li>Receipts, comments and a full edit history on every entry.</li>
           </ul>
         </div>
-        <Link to="/about" className="w-fit text-sm text-white/60 underline underline-offset-4 hover:text-white">
+        <Link to="/about" className="w-fit text-sm text-on-solid/60 underline underline-offset-4 hover:text-on-solid">
           See everything Evenly does
         </Link>
       </aside>

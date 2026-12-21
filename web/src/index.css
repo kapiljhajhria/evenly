@@ -3,6 +3,8 @@
 @import '@fontsource-variable/fraunces/opsz.css';
 @import '@fontsource-variable/fraunces/opsz-italic.css';
 @import '@fontsource-variable/instrument-sans/wght.css';
+/* Light / dark, iOS and Material: re-points the tokens below per theme. */
+@import './themes.css';
 
 /*
  * Paper, ink and one marigold accent. "slate" is re-tinted warm so every
@@ -38,6 +40,14 @@
   --color-accent-600: oklch(0.6 0.14 60);
 
   --color-paper: oklch(0.975 0.01 85);
+
+  /* Text on a solid brand / red / emerald / amber fill, and the bright
+     highlight that sits on brand. Kept apart from "white" (the card surface)
+     so dark themes can flip one without the other. */
+  --color-on-solid: oklch(0.99 0.004 85);
+  --color-on-solid-accent: oklch(0.86 0.14 82);
+  /* Text on an accent-300 fill: always ink. */
+  --color-on-accent: oklch(0.2 0.01 60);
 }
 
 @layer base {

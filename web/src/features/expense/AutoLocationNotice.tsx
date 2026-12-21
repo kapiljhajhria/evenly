@@ -31,7 +31,7 @@ export function AutoLocationNotice({ capture }: { capture: LocationCapture }) {
   return (
     <div
       role="status"
-      className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-slate-900 py-2 pr-2 pl-4 text-sm text-white shadow-lg"
+      className="chrome-dark pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-slate-900 py-2 pr-2 pl-4 text-sm text-white shadow-lg"
     >
       <p className="min-w-0 flex-1 text-pretty">
         Using where you are now{location.name ? ` (${location.name})` : ''} as this expense’s place

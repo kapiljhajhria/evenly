@@ -4,10 +4,10 @@ import { formatPaise } from '@app/shared';
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
-  primary: 'bg-brand-600 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.12)] hover:bg-brand-700 active:bg-brand-700',
+  primary: 'bg-brand-600 text-on-solid shadow-[inset_0_1px_0_rgb(255_255_255/0.12)] hover:bg-brand-700 active:bg-brand-700',
   secondary: 'bg-white text-slate-900 ring-1 ring-slate-300/80 hover:bg-slate-50 hover:ring-slate-400',
   ghost: 'text-slate-600 hover:bg-slate-200/60',
-  danger: 'bg-red-600 text-white hover:bg-red-700',
+  danger: 'bg-red-600 text-on-solid hover:bg-red-700',
 };
 
 export function Button({

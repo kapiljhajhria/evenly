@@ -50,7 +50,7 @@ export function UnconfirmedNotice({
     }
   };
   const confirmClass =
-    'inline-flex min-h-9 items-center rounded-lg bg-amber-600 px-3 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50';
+    'inline-flex min-h-9 items-center rounded-lg bg-amber-600 px-3 text-xs font-semibold text-on-solid hover:bg-amber-700 disabled:opacity-50';
   const commentButton = (
     <button
       type="button"

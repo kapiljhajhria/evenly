@@ -216,7 +216,7 @@ function DayChip({ on, onClick, children }: { on: boolean; onClick: () => void; 
       aria-checked={on}
       onClick={onClick}
       className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm whitespace-nowrap transition active:scale-[0.97] ${
-        on ? 'bg-brand-600 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-300/80 hover:bg-slate-50'
+        on ? 'bg-brand-600 text-on-solid' : 'bg-white text-slate-700 ring-1 ring-slate-300/80 hover:bg-slate-50'
       }`}
     >
       {children}

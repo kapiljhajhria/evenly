@@ -802,7 +802,7 @@ function SettleCard({ groupId, tab, uid }: { groupId: string; tab: TabWithId; ui
               type="button"
               aria-pressed={sharers.includes(m.id)}
               onClick={() => toggle(m.id)}
-              className="min-h-11 rounded-full px-3 text-sm ring-1 ring-slate-300 aria-pressed:bg-brand-600 aria-pressed:text-white aria-pressed:ring-brand-600"
+              className="min-h-11 rounded-full px-3 text-sm ring-1 ring-slate-300 aria-pressed:bg-brand-600 aria-pressed:text-on-solid aria-pressed:ring-brand-600"
             >
               {m.id === me ? 'You' : m.name}
             </button>

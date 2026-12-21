@@ -30,7 +30,7 @@
 .places-map .day-marker {
   fill: var(--color-brand-600);
   fill-opacity: 1;
-  stroke: white;
+  stroke: var(--color-white);
   stroke-width: 2;
 }
 
@@ -61,9 +61,9 @@
   place-items: center;
   border-radius: 9999px;
   background: var(--color-brand-600);
-  color: white;
+  color: var(--color-on-solid);
   font-size: 0.6875rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 0 0 2px white;
+  box-shadow: 0 0 0 2px var(--color-white);
 }

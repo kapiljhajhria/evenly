@@ -68,15 +68,15 @@ export function HomePage() {
           aria-label="Across all your groups"
           className="grid gap-px overflow-hidden rounded-3xl bg-slate-200 ring-1 ring-slate-200 sm:grid-cols-[1.4fr_1fr_1fr]"
         >
-          <div className="bg-brand-600 p-5 text-white sm:p-6">
-            <p className="text-xs font-medium tracking-[0.14em] text-white/60 uppercase">Hello{displayName ? `, ${displayName.split(' ')[0]}` : ''}</p>
+          <div className="bg-brand-600 p-5 text-on-solid sm:p-6">
+            <p className="text-xs font-medium tracking-[0.14em] text-on-solid/60 uppercase">Hello{displayName ? `, ${displayName.split(' ')[0]}` : ''}</p>
             <p className="font-display mt-2 text-2xl leading-snug text-pretty sm:text-[1.7rem]">
               {owedTotal === oweTotal ? (
                 'You are square with everyone, overall.'
               ) : (
                 <>
                   Overall, you {owedTotal > oweTotal ? 'are owed' : 'owe'}{' '}
-                  <Money paise={Math.abs(owedTotal - oweTotal)} className="text-accent-300" />
+                  <Money paise={Math.abs(owedTotal - oweTotal)} className="text-on-solid-accent" />
                 </>
               )}
             </p>

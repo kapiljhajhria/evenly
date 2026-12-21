@@ -161,7 +161,7 @@ function ScopePicker({
 }) {
   const chip = (on: boolean) =>
     `inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full pr-3.5 text-sm transition active:scale-[0.97] ${
-      on ? 'bg-brand-600 font-medium text-white' : 'bg-white text-slate-700 ring-1 ring-slate-300/80 hover:bg-slate-50'
+      on ? 'bg-brand-600 font-medium text-on-solid' : 'bg-white text-slate-700 ring-1 ring-slate-300/80 hover:bg-slate-50'
     }`;
   return (
     <div role="radiogroup" aria-label="Show spending for" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">

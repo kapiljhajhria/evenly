@@ -10,6 +10,21 @@ import { ReceiptUploads } from './features/receipt/ReceiptSection.js';
 import { PushRefresher } from './features/notifications/NotificationsCard.js';
 import './index.css';
 import { recoverFromStaleApp } from './lib/update.js';
+import { applyTheme, onSystemAppearanceChange } from './lib/theme.js';
+import { usePreferences } from './stores/preferences.js';
+
+// Before the first render, so the first frame is already in the right theme.
+const paintTheme = () => {
+  const { theme, appearance, materialColor } = usePreferences.getState();
+  applyTheme(theme, appearance, materialColor);
+};
+paintTheme();
+usePreferences.subscribe((state, prev) => {
+  if (state.theme !== prev.theme || state.appearance !== prev.appearance || state.materialColor !== prev.materialColor) {
+    paintTheme();
+  }
+});
+onSystemAppearanceChange(paintTheme);
 
 // A lazily loaded chunk that no longer exists on the server means this window
 // is on a build that has been replaced. Move it onto the new one rather than

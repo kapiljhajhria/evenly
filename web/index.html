@@ -3,13 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#f8f5ee" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Evenly" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Evenly</title>
+    <!-- Paint the saved theme before any CSS or script loads; lib/theme.ts owns the full logic. -->
+    <script>
+      try {
+        var root = document.documentElement;
+        var family = localStorage.getItem('evenly.theme.applied');
+        var appearance = localStorage.getItem('evenly.appearance');
+        if (family) root.dataset.theme = family;
+        root.dataset.seed = localStorage.getItem('evenly.theme.material') || 'sage';
+        root.dataset.mode =
+          appearance === 'dark' || (appearance !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+            ? 'dark'
+            : 'light';
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

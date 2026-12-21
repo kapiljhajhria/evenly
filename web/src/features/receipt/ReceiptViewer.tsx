@@ -74,7 +74,7 @@ function ReceiptViewer({ paths, onClose }: { paths: string[]; onClose: () => voi
       role="dialog"
       aria-modal="true"
       aria-label="Receipt"
-      className="fixed inset-0 z-50 flex flex-col bg-slate-950/95 text-white"
+      className="chrome-dark fixed inset-0 z-50 flex flex-col bg-slate-950/95 text-white"
       onClick={onClose}
     >
       <div className="flex items-center justify-between px-4 py-3">

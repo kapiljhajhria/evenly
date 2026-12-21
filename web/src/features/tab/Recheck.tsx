@@ -212,7 +212,7 @@ function Tick({ on }: { on: boolean }) {
     <span
       aria-hidden
       className={`grid size-5 shrink-0 place-items-center rounded-md ring-1 ${
-        on ? 'bg-emerald-600 text-white ring-emerald-600' : 'bg-white ring-slate-400'
+        on ? 'bg-emerald-600 text-on-solid ring-emerald-600' : 'bg-white ring-slate-400'
       }`}
     >
       {on && (

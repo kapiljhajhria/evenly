@@ -207,21 +207,21 @@ export function LandingPage() {
       </div>
 
       {/* Phone and laptop. */}
-      <section className="bg-brand-600 text-white">
+      <section className="bg-brand-600 text-on-solid">
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8 lg:py-24">
           <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr] lg:items-end">
             <div className="space-y-4">
-              <p className="text-xs font-medium tracking-[0.16em] text-accent-300 uppercase">Phone, tablet, laptop</p>
+              <p className="text-xs font-medium tracking-[0.16em] text-on-solid-accent uppercase">Phone, tablet, laptop</p>
               <h2 className="text-4xl leading-tight font-medium text-balance sm:text-5xl">
                 In your pocket at the restaurant. On your desk at month-end.
               </h2>
             </div>
-            <p className="max-w-xl text-white/70 lg:justify-self-end">
+            <p className="max-w-xl text-on-solid/70 lg:justify-self-end">
               On a big screen the group page opens up — balances and actions on the left, the whole ledger on the
               right. Same account, same live numbers, nothing to sync.
             </p>
           </div>
-          <figure className="mt-12 overflow-hidden rounded-2xl bg-slate-800 shadow-2xl ring-1 ring-white/10">
+          <figure className="chrome-dark mt-12 overflow-hidden rounded-2xl bg-slate-800 shadow-2xl ring-1 ring-white/10">
             <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-3" aria-hidden>
               <span className="size-2.5 rounded-full bg-white/20" />
               <span className="size-2.5 rounded-full bg-white/20" />
@@ -312,7 +312,7 @@ function SectionHead({ eyebrow, title, body }: { eyebrow: string; title: string;
 
 function Phone({ src, alt, className = '', eager }: { src: string; alt: string; className?: string; eager?: boolean }) {
   return (
-    <div className={`rounded-[2.2rem] bg-slate-900 p-2 shadow-[0_30px_60px_-20px_rgb(40_25_5/0.45)] ${className}`}>
+    <div className={`chrome-dark rounded-[2.2rem] bg-slate-900 p-2 shadow-[0_30px_60px_-20px_rgb(40_25_5/0.45)] ${className}`}>
       <img
         src={src}
         alt={alt}

@@ -108,7 +108,7 @@ export function ReceiptCropper({
       role="dialog"
       aria-modal="true"
       aria-label="Crop receipt"
-      className="fixed inset-0 z-50 flex flex-col bg-slate-950 text-white"
+      className="chrome-dark fixed inset-0 z-50 flex flex-col bg-slate-950 text-white"
     >
       <div className="flex items-center justify-between px-4 py-3">
         <p className="font-semibold">Crop receipt</p>

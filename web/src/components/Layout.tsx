@@ -2,13 +2,17 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { formatDateTimeOf } from '@app/shared';
 
+/** The mark keeps its own colours in every theme — it is the app icon. */
+const LOGO_INK = 'oklch(0.23 0.01 60)';
+const LOGO_MARIGOLD = 'oklch(0.86 0.14 82)';
+
 /** The "=" mark: two even bars. Same idea as the app icon. */
 export function LogoMark({ className = 'size-7' }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
-      <rect width="32" height="32" rx="9" className="fill-brand-600" />
-      <rect x="8" y="11" width="16" height="3.5" rx="1.75" className="fill-accent-300" />
-      <rect x="8" y="17.5" width="16" height="3.5" rx="1.75" className="fill-accent-300" />
+      <rect width="32" height="32" rx="9" style={{ fill: LOGO_INK }} />
+      <rect x="8" y="11" width="16" height="3.5" rx="1.75" style={{ fill: LOGO_MARIGOLD }} />
+      <rect x="8" y="17.5" width="16" height="3.5" rx="1.75" style={{ fill: LOGO_MARIGOLD }} />
     </svg>
   );
 }

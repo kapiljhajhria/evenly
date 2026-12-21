@@ -6,6 +6,7 @@ import { Card } from '../../components/ui.js';
 import { usePreferences } from '../../stores/preferences.js';
 import { NotificationsCard } from '../notifications/NotificationsCard.js';
 import { InstallSettings } from '../install/InstallCard.js';
+import { AppearanceCard } from './AppearanceCard.js';
 
 /** A fixed sample, so every option shows the same day and is easy to compare. */
 const SAMPLE = '2026-08-15';
@@ -37,6 +38,8 @@ export function SettingsPage() {
           </span>
         </label>
       </Card>
+
+      <AppearanceCard />
 
       <Card className="space-y-4">
         <div>

@@ -107,7 +107,7 @@ export function NewActivityPill({
   return (
     <span
       className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-        forMe > 0 ? 'bg-accent-300 text-brand-700' : 'bg-slate-100 text-slate-600'
+        forMe > 0 ? 'bg-accent-300 text-on-accent' : 'bg-slate-100 text-slate-600'
       }`}
       aria-label={`${items.length} new updates`}
     >

@@ -10,7 +10,7 @@ export function OfflineBar() {
   const online = useOnline();
   if (online) return null;
   return (
-    <div role="status" className="bg-slate-800 px-4 py-2 text-center text-xs text-white">
+    <div role="status" className="chrome-dark bg-slate-800 px-4 py-2 text-center text-xs text-white">
       You're offline — showing only what's already open. Loading and saving need a connection; it catches up by
       itself when you're back.
     </div>
