@@ -157,9 +157,16 @@ export function cleanTabBill(bill: TabBill, tab: Pick<Tab, 'startDate'>): TabBil
 }
 
 /**
- * Each entry's share of `totalPaise`, in the same order. Priced entries keep
- * their price; the rest is shared equally by the unpriced ones, leftover
- * paise one each to the earliest. Always sums exactly to `totalPaise`.
+ * Each entry's share of `totalPaise`, in the same order. Always sums exactly
+ * to `totalPaise`.
+ *
+ * Every entry priced: each is scaled by what was paid over what was priced.
+ * Bills print prices before tax and service charge (or a discount), which
+ * apply to every line alike, so this files each item's real cost under its
+ * own category. Unscaled when the two already match.
+ *
+ * Some unpriced: priced entries keep their price, and the rest is shared
+ * equally by the unpriced ones, leftover paise one each to the earliest.
  */
 export function spreadTab(totalPaise: Paise, entries: readonly Pick<TabItem, 'pricePaise'>[]): Paise[] {
   if (!isInt(totalPaise) || totalPaise <= 0) throw new TabError('Enter what you paid.');
@@ -172,16 +179,10 @@ export function spreadTab(totalPaise: Paise, entries: readonly Pick<TabItem, 'pr
   const unpriced = entries.filter((e) => e.pricePaise === null).length;
   const rest = totalPaise - priced;
 
+  if (unpriced === 0) return scaleTo(totalPaise, entries.map((e) => e.pricePaise!));
   if (rest < 0) {
     throw new TabError(
       `The items you priced add up to ${formatPaise(priced)}, more than the ${formatPaise(totalPaise)} you paid.`,
-    );
-  }
-  if (unpriced === 0) {
-    if (rest === 0) return entries.map((e) => e.pricePaise!);
-    throw new TabError(
-      `Every item is priced and they add up to ${formatPaise(priced)}, but you paid ${formatPaise(totalPaise)}. ` +
-        `Fix a price, or clear one so the difference has somewhere to go.`,
     );
   }
   if (rest < unpriced) {
@@ -196,6 +197,24 @@ export function spreadTab(totalPaise: Paise, entries: readonly Pick<TabItem, 'pr
     leftover -= 1;
     return share + 1;
   });
+}
+
+/**
+ * `weights` scaled to sum exactly to `total`: each floored, then the paise
+ * lost to rounding go one each to the largest remainders (earliest on a tie).
+ */
+function scaleTo(total: number, weights: readonly number[]): number[] {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const exact = weights.map((w) => (w * total) / sum);
+  const out = exact.map(Math.floor);
+  let leftover = total - out.reduce((a, b) => a + b, 0);
+  const byRemainder = exact.map((x, i) => [x - Math.floor(x), i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (const [, i] of byRemainder) {
+    if (leftover === 0) break;
+    out[i]! += 1;
+    leftover -= 1;
+  }
+  return out;
 }
 
 /** One expense a settled tab writes. */

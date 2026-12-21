@@ -111,7 +111,7 @@ function Summary({ groupId, tab, open }: { groupId: string; tab: TabWithId; open
         </p>
       ) : (
         <div>
-          <p className="text-sm text-slate-500">Logged so far</p>
+          <p className="text-sm text-slate-500">Logged so far, before tax</p>
           <p className="font-display tabular text-2xl font-semibold">{formatPaise(pricedTotal(items))}</p>
           <p className="text-xs text-pretty text-slate-500">
             {tab.bills.length} {tab.bills.length === 1 ? 'bill' : 'bills'}, {items.length}{' '}
@@ -257,7 +257,7 @@ function BillForm({
                   value={row.name}
                   onChange={(e) => setItem(row.key, { name: e.target.value })}
                   maxLength={MAX_TAB_ITEM_NAME_LENGTH}
-                  placeholder={i === 0 ? 'Veg thali' : 'Item'}
+                  placeholder={i === 0 ? '2× Beer' : 'Item'}
                   className="min-w-0 flex-1"
                 />
                 {items.length > 1 && (
@@ -301,7 +301,8 @@ function BillForm({
             </Button>
           )}
           <p className="text-xs text-pretty text-slate-500">
-            Leave a price empty if you don’t know it; it gets a share of what’s left when you settle.
+            Enter each line’s amount as printed, before tax. Tax and service charge are added to the items in
+            proportion when you settle. Leave a price empty if you don’t know it.
           </p>
         </fieldset>
 

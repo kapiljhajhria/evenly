@@ -25,13 +25,27 @@ describe('spreadTab', () => {
     expect(out.reduce((a, b) => a + b, 0)).toBe(100001);
   });
 
-  it('accepts every entry priced when they match the payment', () => {
+  it('keeps every price as it is when they match the payment', () => {
     expect(spreadTab(300, [entry(100), entry(200)])).toEqual([100, 200]);
   });
 
+  it('spreads tax over fully priced items in proportion, as the bill charged it', () => {
+    // Beer 666.67 and peanuts 245.00 before 5% GST; 957.00 paid.
+    expect(spreadTab(95700, [entry(66667), entry(24500)])).toEqual([69982, 25718]);
+  });
+
+  it('spreads a discount the same way', () => {
+    const out = spreadTab(900, [entry(333), entry(333), entry(334)]);
+    expect(out).toEqual([300, 300, 300]);
+  });
+
+  it('puts rounding paise on the largest remainders and still sums exactly', () => {
+    const out = spreadTab(1001, [entry(1), entry(1), entry(1)]);
+    expect(out).toEqual([334, 334, 333]);
+  });
+
   it.each([
-    ['priced entries exceed the payment', 250, [entry(100), entry(200)]],
-    ['every entry priced but the total differs', 400, [entry(100), entry(200)]],
+    ['priced entries exceed the payment with unpriced ones left', 250, [entry(100), entry(200), entry(null)]],
     ['too little left for the unpriced entries', 101, [entry(100), entry(null), entry(null)]],
     ['nothing paid', 0, [entry(null)]],
     ['nothing logged', 100, []],
