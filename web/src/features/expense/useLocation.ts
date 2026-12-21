@@ -12,6 +12,12 @@ export interface LocationCapture {
   watch: () => void;
   /** True while `watch` is still looking for a better fix. */
   watching: boolean;
+  /**
+   * The location was picked by auto location, not by the person: worth
+   * telling them, since where they are now may not be where they spent
+   * (an expense added at home after the trip). False once they choose.
+   */
+  auto: boolean;
   /** A location entered by hand. */
   set: (location: ExpenseLocation) => void;
   rename: (name: string) => void;
@@ -60,6 +66,7 @@ export function useLocationCapture(initial: ExpenseLocation | null = null): Loca
   const [status, setStatus] = useState<LocationStatus>(initial ? 'ready' : 'idle');
   const [error, setError] = useState<string | null>(null);
   const [watching, setWatching] = useState(false);
+  const [auto, setAuto] = useState(false);
   const watchRef = useRef<{ id: number; timer: ReturnType<typeof setTimeout> } | null>(null);
 
   const stopWatch = useCallback(() => {
@@ -96,6 +103,7 @@ export function useLocationCapture(initial: ExpenseLocation | null = null): Loca
     }
     setStatus('locating');
     setError(null);
+    setAuto(false);
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setLocation(toLocation(position));
@@ -119,6 +127,7 @@ export function useLocationCapture(initial: ExpenseLocation | null = null): Loca
             ? current
             : { ...next, name: current?.name ?? null },
         );
+        setAuto(true);
         setStatus('ready');
         if (next.accuracy !== null && next.accuracy <= GOOD_ENOUGH_METRES) stopWatch();
       },
@@ -136,6 +145,7 @@ export function useLocationCapture(initial: ExpenseLocation | null = null): Loca
   const set = useCallback((next: ExpenseLocation) => {
     stopWatch();
     setLocation(next);
+    setAuto(false);
     setStatus('ready');
     setError(null);
   }, [stopWatch]);
@@ -147,9 +157,10 @@ export function useLocationCapture(initial: ExpenseLocation | null = null): Loca
   const clear = useCallback(() => {
     stopWatch();
     setLocation(null);
+    setAuto(false);
     setStatus('idle');
     setError(null);
   }, [stopWatch]);
 
-  return { location, status, error, capture, watch, watching, set, rename, clear };
+  return { location, status, error, capture, watch, watching, auto, set, rename, clear };
 }

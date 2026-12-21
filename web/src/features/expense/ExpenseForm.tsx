@@ -16,6 +16,7 @@ import { OFFLINE_HINT, useOnline } from '../../hooks/useOnline.js';
 import { SplitEditor } from './SplitEditor.js';
 import { LocationField } from './LocationField.js';
 import { useLocationCapture } from './useLocation.js';
+import { AutoLocationNotice } from './AutoLocationNotice.js';
 import { ReceiptField } from '../receipt/ReceiptPicker.js';
 import type { EncodedReceipt } from '../receipt/encode.js';
 import { PaymentAmountField } from './PaymentAmountField.js';
@@ -303,6 +304,7 @@ export function ExpenseForm({
       {/* Floating save: errors sit just above it, where the tap was. */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto flex max-w-5xl flex-col items-end gap-2 px-4 sm:px-6 lg:px-8">
+          <AutoLocationNotice capture={locationCapture} />
           {error && (
             <div className="pointer-events-auto w-full max-w-md">
               <ErrorNote>{error}</ErrorNote>
