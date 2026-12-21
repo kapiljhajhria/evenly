@@ -44,12 +44,14 @@ export function ExpenseList({
   onLoadMore: () => void;
   comments: CommentsByExpense;
 }) {
+  // Every hook before the early return: the list is empty while the first
+  // page loads, and a hook skipped then is React error #310 once it arrives.
   const tabOf = useExpenseTabs(groupId);
+  const dateFormat = useDisplayDateFormat();
   if (expenses.length === 0) {
     return <EmptyState title="Nothing here yet" body="Add the first expense and balances start moving." />;
   }
 
-  const dateFormat = useDisplayDateFormat();
   const nameOf = (memberId: string): string => membersById[memberId]?.name ?? 'Removed member';
   /** "You" for yourself, in sentences like "You paid Bilal". */
   const whoIs = (memberId: string): string => (memberId === myMemberId ? 'You' : nameOf(memberId));
