@@ -61,7 +61,7 @@ export function useExpenses(groupId: string | undefined): ExpensesState {
 
 /**
  * Every expense in the group, live, unpaginated — totals need all of them.
- * Only the insights page uses it; friend-group volumes keep it cheap.
+ * Friend-group volumes keep it cheap; pass undefined to switch it off.
  */
 export function useAllExpenses(groupId: string | undefined): {
   expenses: WithId<Expense<Timestamp>>[];
@@ -77,6 +77,8 @@ export function useAllExpenses(groupId: string | undefined): {
       setState({ expenses: [], loading: false, error: null });
       return;
     }
+    // Starting (or switching group): loading until the first snapshot, never a stale or empty answer.
+    setState((s) => (s.loading && s.expenses.length === 0 ? s : { expenses: [], loading: true, error: null }));
     return onSnapshot(
       query(expensesCol(groupId), orderBy('date', 'desc'), orderBy('createdAt', 'desc')),
       (snap) =>

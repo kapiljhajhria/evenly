@@ -1,9 +1,9 @@
 import { FieldValue, type Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import type { Expense, Group, Tab } from '@app/shared';
-import { isDeleted } from '@app/shared';
+import { isDeleted, settleOf } from '@app/shared';
 import { groupRef, tabsRef, db } from './common.js';
-import { assertMayManageTab, settleOf, tabExpenseSnaps } from './tabs.js';
+import { assertMayManageTab, tabExpenseSnaps } from './tabs.js';
 
 /** Two writes per expense (it and its history entry) must stay under a transaction's 500. */
 const MAX_EXPENSES = 240;

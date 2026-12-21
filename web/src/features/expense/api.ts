@@ -1,3 +1,4 @@
+import type { ExpenseTab } from '../tab/api.js';
 import { addDoc, deleteDoc, serverTimestamp, type Timestamp } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../../lib/firebase.js';
@@ -204,6 +205,8 @@ export function expensePermissions(args: {
   uid: string | undefined;
   groupCreatedBy: string;
   groupActive: boolean;
+  /** The tab it came from (useExpenseTabs); undefined while that is still loading. */
+  tab: ExpenseTab | null | undefined;
 }): {
   canEdit: boolean;
   canCategorize: boolean;
@@ -225,8 +228,8 @@ export function expensePermissions(args: {
   }
   const owns = payerUid === uid || ((payerUid ?? null) === null && expense.createdBy === uid);
   // A tab's expense changes only through its tab (updateExpense refuses it): no edit, delete,
-  // restore or category here. A receipt can still be attached; it moves no money.
-  if (expense.tabId) {
+  // restore or category here, nor while it is unknown yet. A receipt can still be attached; it moves no money.
+  if (args.tab !== null) {
     return {
       canEdit: false,
       canCategorize: false,

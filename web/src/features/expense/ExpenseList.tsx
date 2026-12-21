@@ -13,6 +13,7 @@ import { summarize } from '../receipt/status.js';
 import type { CommentsByExpense } from '../../hooks/useExpenses.js';
 import { CommentThread } from './CommentThread.js';
 import { UnconfirmedNotice } from './UnconfirmedNotice.js';
+import { useExpenseTabs } from '../tab/api.js';
 
 /**
  * The running list, one section per day — a large day heading, then that
@@ -43,6 +44,7 @@ export function ExpenseList({
   onLoadMore: () => void;
   comments: CommentsByExpense;
 }) {
+  const tabOf = useExpenseTabs(groupId);
   if (expenses.length === 0) {
     return <EmptyState title="Nothing here yet" body="Add the first expense and balances start moving." />;
   }
@@ -70,6 +72,7 @@ export function ExpenseList({
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgb(60_40_10/0.04)] ring-1 ring-slate-200">
             {day.items.map((expense) => {
               const payer = membersById[expense.paidBy];
+              const tab = tabOf(expense);
               const involvement = involvementOf(expense, myMemberId);
               const time = formatTime(expense.time);
               const { canEdit, canCategorize, canDelete, canManageReceipt, canConfirm } = expensePermissions({
@@ -80,6 +83,7 @@ export function ExpenseList({
                 uid,
                 groupCreatedBy,
                 groupActive,
+                tab,
               });
               const isSettlement = expense.type === 'settlement';
               const receipt = summarize(expense);
@@ -146,9 +150,10 @@ export function ExpenseList({
                               <span aria-hidden>👤</span> Personal
                             </span>
                           )}
-                          {expense.tabId && (
-                            <span className="inline-flex items-center rounded-full bg-accent-100 px-1.5 font-medium text-slate-700">
-                              From tab
+                          {tab && (
+                            <span className="inline-flex max-w-[14rem] items-center gap-1 rounded-full bg-accent-100 px-1.5 font-medium text-slate-700 ring-1 ring-accent-200">
+                              <span aria-hidden>🧾</span>
+                              <span className="truncate">Tab · {tab.name}</span>
                             </span>
                           )}
                           {category?.value && (
@@ -220,7 +225,7 @@ export function ExpenseList({
                         />
                       )}
 
-                      {expense.tabId && <FromTabNote groupId={groupId} tabId={expense.tabId} name={expense.description} />}
+                      {tab && <FromTabNote groupId={groupId} tabId={tab.id} name={tab.name} />}
 
                       {expense.note && (
                         <p className="text-sm whitespace-pre-wrap text-slate-600">{expense.note}</p>

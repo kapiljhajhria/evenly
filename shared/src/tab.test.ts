@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  mayManageSettledTab,
+  settleOf,
   cleanTabBill, normalizeTab, planTabResettle, splitQtyFromName, tabExpenseFields, spreadTab, TabError, tabBreakdown, tabExpenses, tabSuggestions, upsertTabBill,
   type TabBill,
 } from './tab.js';
@@ -312,5 +314,35 @@ describe('tabExpenses', () => {
   it('keeps a long item list within the expense note cap', () => {
     const items = Array.from({ length: 40 }, (_, i) => ({ name: `Item number ${i} `.repeat(4), category: 'food', pricePaise: null }));
     expect(tabExpenses(4000, [bill({ items })])[0]!.note.length).toBeLessThanOrEqual(500);
+  });
+});
+
+describe('settleOf', () => {
+  it('prefers the stored settle', () => {
+    const settle = { paidBy: 'm1', splitWith: ['m1', 'm2'], paidPaise: 500 };
+    expect(settleOf({ settle, paidPaise: 500 }, [])).toBe(settle);
+  });
+  it('reads older tabs back from an expense', () => {
+    const expense = { paidBy: 'm2', splits: [{ memberId: 'm1', owedPaise: 1, input: null }, { memberId: 'm2', owedPaise: 1, input: null }] };
+    expect(settleOf({ paidPaise: 900 }, [expense])).toEqual({ paidBy: 'm2', splitWith: ['m1', 'm2'], paidPaise: 900 });
+  });
+  it('is null with nothing to go on', () => {
+    expect(settleOf({ paidPaise: 900 }, [])).toBeNull();
+  });
+});
+
+describe('mayManageSettledTab', () => {
+  const base = { uid: 'u1', groupCreatedBy: 'boss', payerUid: 'u2', recordedBy: ['u1'] };
+  it('lets the group creator', () => {
+    expect(mayManageSettledTab({ ...base, uid: 'boss' })).toBe(true);
+  });
+  it('lets the payer and nobody else while the payer has an account', () => {
+    expect(mayManageSettledTab({ ...base, uid: 'u2' })).toBe(true);
+    expect(mayManageSettledTab(base)).toBe(false);
+  });
+  it('lets whoever recorded every expense while the payer is unclaimed', () => {
+    expect(mayManageSettledTab({ ...base, payerUid: null })).toBe(true);
+    expect(mayManageSettledTab({ ...base, payerUid: null, recordedBy: ['u1', 'u3'] })).toBe(false);
+    expect(mayManageSettledTab({ ...base, payerUid: null, recordedBy: [] })).toBe(false);
   });
 });

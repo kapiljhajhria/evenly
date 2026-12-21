@@ -1,13 +1,16 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
+import type { Timestamp } from 'firebase/firestore';
+import type { Expense, WithId } from '@app/shared';
 import {
-  categoryInfo, cleanTabBill, DEFAULT_TAB_CATEGORY, formatDate, formatPaise, formatTime, itemQty, localDateString,
+  categoryInfo, cleanTabBill, mayManageSettledTab, settleOf, DEFAULT_TAB_CATEGORY, formatDate, formatPaise, formatTime, itemQty, localDateString,
   MAX_TAB_BILL_ITEMS, MAX_TAB_BILL_LABEL_LENGTH, MAX_TAB_BILLS, MAX_TAB_ITEM_NAME_LENGTH, MAX_TAB_ITEM_QTY,
   paiseToDecimalString, parseRupeesToPaise, PRESET_CATEGORIES, pricedTotal, splitQtyFromName, tabBreakdown, tabExpenses, tabItems,
   tabSuggestions, upsertTabBill, type TabBill, type TabItem, type TabSuggestion,
 } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useGroup, useMembers } from '../../hooks/useGroup.js';
+import { useAllExpenses } from '../../hooks/useExpenses.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { AppShell } from '../../components/Layout.js';
 import { DateField } from '../../components/DateField.js';
@@ -21,12 +24,26 @@ import { RecheckView } from './Recheck.js';
 const BOX = 'w-full rounded-xl border-0 bg-white p-3 text-base ring-1 ring-slate-300/80 outline-none placeholder:text-slate-400 transition hover:ring-slate-400 focus:ring-2 focus:ring-brand-600';
 const SELECT = `min-h-11 ${BOX} py-0`;
 
+/** A settled tab's expenses, deleted ones included: by the ids it stored, or for older tabs by its name and settle time. */
+function expensesOfTab(tab: TabWithId, expenses: readonly WithId<Expense<Timestamp>>[]): WithId<Expense<Timestamp>>[] {
+  if (tab.expenseIds) {
+    const ids = new Set(tab.expenseIds);
+    return expenses.filter((e) => ids.has(e.id));
+  }
+  const settledAt = tab.settledAt?.toMillis();
+  if (settledAt === undefined) return [];
+  return expenses.filter((e) => e.description === tab.name && e.createdAt?.toMillis() === settledAt);
+}
+
 export function TabPage() {
   const { id: groupId, tabId } = useParams<{ id: string; tabId: string }>();
   const { user } = useAuth();
   const { group, loading } = useGroup(groupId);
   const { tabs, loading: tabsLoading } = useTabs(groupId);
   const { members } = useMembers(groupId);
+  // A settled tab's controls depend on its expenses (who paid, who recorded them), as on the server.
+  const settledTab = tabs.find((t) => t.id === tabId && t.status === 'settled');
+  const { expenses: groupExpenses, loading: expensesLoading } = useAllExpenses(settledTab ? groupId : undefined);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [mode, setMode] = useState<'log' | 'recheck'>('log');
   const [addingMissed, setAddingMissed] = useState(false);
@@ -46,11 +63,20 @@ export function TabPage() {
   }
 
   const open = tab.status === 'open' && group.status === 'active';
-  // A settled tab's bills are its expenses, so the people who may change those: the payer or the
-  // group creator. Tabs settled before `settle` was stored leave it to the server to decide.
-  const payerUid = tab.settle ? (members.find((m) => m.id === tab.settle!.paidBy)?.uid ?? null) : undefined;
-  const mayManageSettled = group.createdBy === user.uid || payerUid === undefined || payerUid === user.uid;
-  const editable = group.status === 'active' && (tab.status === 'open' || mayManageSettled);
+  // A settled tab's bills are its expenses, so editing them or undoing the settle is offered only to
+  // those the server lets do it (mayManageSettledTab), and only once those expenses are found.
+  const own = tab.status === 'settled' && !expensesLoading ? expensesOfTab(tab, groupExpenses) : [];
+  const settle = own.length > 0 ? settleOf(tab, own) : null;
+  const mayManageSettled =
+    group.status === 'active' &&
+    settle !== null &&
+    mayManageSettledTab({
+      uid: user.uid,
+      groupCreatedBy: group.createdBy,
+      payerUid: members.find((m) => m.id === settle.paidBy)?.uid ?? null,
+      recordedBy: own.map((e) => e.createdBy),
+    });
+  const editable = open || mayManageSettled;
   // Open: the bills are just the tab. Settled: the server re-spreads what was paid into its expenses.
   const save = async (bills: TabBill[]) => {
     if (tab.status === 'open') await saveTabBills(groupId, tab.id, bills);
@@ -86,8 +112,14 @@ export function TabPage() {
 
   return (
     <AppShell title={tab.name} back={`/group/${groupId}/tabs`}>
-      {/* The server checks who may undo (the payer or the group creator); this only hides it in a closed group. */}
-      <Summary groupId={groupId} tab={tab} open={open} canReopen={group.status === 'active' && mayManageSettled} />
+      <Summary groupId={groupId} tab={tab} open={open} canReopen={mayManageSettled} />
+      {tab.status === 'settled' && group.status === 'active' && !expensesLoading && !mayManageSettled && (
+        <p className="text-xs text-slate-500">
+          {settle
+            ? `Only ${members.find((m) => m.id === settle.paidBy)?.name ?? 'the person who paid'} or the group creator can change this tab now that it is settled.`
+            : 'This tab’s expenses could not be found, so it can no longer be changed here.'}
+        </p>
+      )}
 
       {tab.bills.length > 0 && (
         <div role="tablist" aria-label="View" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">

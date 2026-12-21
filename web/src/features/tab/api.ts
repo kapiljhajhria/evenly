@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   addDoc, deleteDoc, deleteField, doc, getDocs, onSnapshot, orderBy, query, serverTimestamp, updateDoc, writeBatch,
   type QueryDocumentSnapshot, type Timestamp,
 } from 'firebase/firestore';
-import { localDateString, normalizeTab, tabExpenseFields, tabExpenses, type StoredTab, type Tab, type TabBill, type WithId } from '@app/shared';
+import { localDateString, normalizeTab, tabExpenseFields, tabExpenses, type Expense, type StoredTab, type Tab, type TabBill, type WithId } from '@app/shared';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../lib/firebase.js';
 import { expensesCol, tabDoc, tabsCol } from '../../lib/paths.js';
@@ -132,4 +132,35 @@ export function useTabs(groupId: string | undefined): { tabs: TabWithId[]; loadi
     );
   }, [groupId]);
   return state;
+}
+
+/** The tab an expense came from, for showing it and for locking the expense. */
+export interface ExpenseTab {
+  id: string;
+  name: string;
+}
+
+/**
+ * Which tab each expense came from: its tabId, or, for tabs settled before
+ * expenses carried one, the settled tab with its name settled at exactly the
+ * expense's creation time (one batch wrote both). The same matching as the
+ * server's tabOfExpense, so the app locks exactly what updateExpense refuses.
+ * Gives undefined while the tabs are loading: not yet known, so offer nothing.
+ */
+export function useExpenseTabs(
+  groupId: string | undefined,
+): (expense: Pick<Expense<Timestamp>, 'tabId' | 'type' | 'description' | 'createdAt'>) => ExpenseTab | null | undefined {
+  const { tabs, loading } = useTabs(groupId);
+  return useMemo(() => {
+    const byId = new Map(tabs.map((t) => [t.id, t]));
+    const bySettle = new Map<string, TabWithId>();
+    for (const t of tabs) if (t.settledAt) bySettle.set(`${t.name}\u0000${t.settledAt.toMillis()}`, t);
+    return (expense) => {
+      if (expense.tabId) return { id: expense.tabId, name: byId.get(expense.tabId)?.name ?? expense.description };
+      if (loading) return undefined;
+      if (expense.type !== 'expense' || !expense.createdAt) return null;
+      const tab = bySettle.get(`${expense.description}\u0000${expense.createdAt.toMillis()}`);
+      return tab ? { id: tab.id, name: tab.name } : null;
+    };
+  }, [tabs, loading]);
 }

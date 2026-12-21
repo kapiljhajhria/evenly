@@ -4,6 +4,7 @@ import { formatDate, formatDateTimeOf, formatPaise } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useGroup, useMembers } from '../../hooks/useGroup.js';
 import { useDeletedExpenses } from '../../hooks/useExpenses.js';
+import { useExpenseTabs } from '../tab/api.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { AppShell } from '../../components/Layout.js';
 import { Avatar, EmptyState, ErrorNote, FullPageSpinner } from '../../components/ui.js';
@@ -20,6 +21,7 @@ export function DeletedPage() {
   const { group, loading } = useGroup(groupId);
   const { members, byId } = useMembers(groupId);
   const deleted = useDeletedExpenses(groupId);
+  const tabOf = useExpenseTabs(groupId);
   const dateFormat = useDisplayDateFormat();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +54,7 @@ export function DeletedPage() {
               uid: user.uid,
               groupCreatedBy: group.createdBy,
               groupActive: group.status === 'active',
+              tab: tabOf(expense),
             });
             const isSettlement = expense.type === 'settlement';
             const title = isSettlement

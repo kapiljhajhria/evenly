@@ -1,6 +1,7 @@
 import type { DocumentSnapshot, QueryDocumentSnapshot, Timestamp, Transaction } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import type { Expense, Group, Member, Tab, TabSettle } from '@app/shared';
+import { mayManageSettledTab } from '@app/shared';
 import { expensesRef, membersRef, tabsRef } from './common.js';
 
 /**
@@ -49,18 +50,9 @@ export async function tabOfExpense(
   return doc ? { id: doc.id, name: expense.description } : null;
 }
 
-/** How a tab was settled: stored on newer tabs, read back from its expenses on older ones. */
-export function settleOf(tab: Tab<Timestamp>, expenses: readonly Expense<Timestamp>[]): TabSettle | null {
-  if (tab.settle) return tab.settle;
-  const sample = expenses[0];
-  if (!sample || tab.paidPaise === null) return null;
-  return { paidBy: sample.paidBy, splitWith: sample.splits.map((s) => s.memberId), paidPaise: tab.paidPaise };
-}
-
 /**
- * Changing a settled tab changes its expenses, so the same people who may
- * delete an expense by hand: its payer (or, while their slot is unclaimed,
- * whoever recorded it), or the group creator.
+ * Changing a settled tab changes its expenses; mayManageSettledTab says who
+ * may, the same rule the app uses to show the controls.
  */
 export async function assertMayManageTab(
   tx: Transaction,
@@ -70,12 +62,16 @@ export async function assertMayManageTab(
   expenses: readonly Expense<Timestamp>[],
   settle: TabSettle | null,
 ): Promise<void> {
-  if (group.createdBy === uid) return;
   const payerId = settle?.paidBy ?? expenses[0]?.paidBy;
   if (!payerId) throw new HttpsError('failed-precondition', 'This tab has no expenses to change.');
   const payer = (await tx.get(membersRef(groupId).doc(payerId))).data() as Member<Timestamp> | undefined;
-  const payerUid = payer?.uid ?? null;
-  const recordedByCaller = expenses.length > 0 && expenses.every((e) => e.createdBy === uid);
-  if (payerUid === uid || (payerUid === null && recordedByCaller)) return;
-  throw new HttpsError('permission-denied', 'Only the person who paid the tab, or the group creator, can change it now that it is settled.');
+  const allowed = mayManageSettledTab({
+    uid,
+    groupCreatedBy: group.createdBy,
+    payerUid: payer?.uid ?? null,
+    recordedBy: expenses.map((e) => e.createdBy),
+  });
+  if (!allowed) {
+    throw new HttpsError('permission-denied', 'Only the person who paid the tab, or the group creator, can change it now that it is settled.');
+  }
 }

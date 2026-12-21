@@ -2,10 +2,10 @@ import { FieldValue, type Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import type { Expense, Group, StoredTab, TabBill } from '@app/shared';
 import {
-  cleanTabBill, formatPaise, isDeleted, MAX_TAB_BILLS, normalizeTab, planTabResettle, TabError, tabExpenseFields, tabExpenses,
+  cleanTabBill, formatPaise, isDeleted, MAX_TAB_BILLS, normalizeTab, planTabResettle, settleOf, TabError, tabExpenseFields, tabExpenses,
 } from '@app/shared';
 import { expensesRef, groupRef, tabsRef, db } from './common.js';
-import { assertMayManageTab, settleOf, tabExpenseSnaps } from './tabs.js';
+import { assertMayManageTab, tabExpenseSnaps } from './tabs.js';
 
 /** Writes per expense at most two (it and its history entry); a transaction allows 500. */
 const MAX_EXPENSES = 240;

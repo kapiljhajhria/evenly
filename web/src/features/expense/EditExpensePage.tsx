@@ -8,6 +8,7 @@ import {
 } from '@app/shared';
 import { LocationSummary } from './LocationField.js';
 import { FromTabNote } from './ExpenseList.js';
+import { useExpenseTabs } from '../tab/api.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { useGroup, useMembers } from '../../hooks/useGroup.js';
@@ -33,6 +34,7 @@ export function EditExpensePage() {
   const commentsByExpense = useComments(groupId);
   const { expenses: recent } = useExpenses(groupId);
   const [params] = useSearchParams();
+  const tabOf = useExpenseTabs(groupId);
 
   if (groupLoading || membersLoading || expenseLoading) return <FullPageSpinner />;
   if (!group || !groupId || !expenseId || !user) return null;
@@ -48,14 +50,15 @@ export function EditExpensePage() {
   }
 
   const myMemberId = members.find((m) => m.uid === user.uid)?.id ?? null;
+  const fromTab = tabOf(expense);
   const { canEdit, canCategorize, canManageReceipt, canConfirm, canRestore } = expensePermissions({
     expense,
     payerUid: byId[expense.paidBy]?.uid,
     uid: user.uid,
     groupCreatedBy: group.createdBy,
     groupActive: group.status === 'active',
+    tab: fromTab,
   });
-
 
   const discussion = (
     <Card className="space-y-3">
@@ -108,9 +111,9 @@ export function EditExpensePage() {
         }
       >
         <ExpenseSummary expense={expense} byId={byId} />
-        {expense.tabId ? (
-          <FromTabNote groupId={groupId} tabId={expense.tabId} name={expense.description} />
-        ) : !canEdit && (
+        {fromTab ? (
+          <FromTabNote groupId={groupId} tabId={fromTab.id} name={fromTab.name} />
+        ) : fromTab === null && !canEdit && (
           <p className="text-xs text-slate-500">
             {group.status === 'active'
               ? `Only ${byId[expense.paidBy]?.name ?? 'the person who paid'} or the group creator can edit this. Comment below if something is wrong.`

@@ -492,3 +492,36 @@ function fitNote(lines: string[], footer: string | null): string {
   const body = lines.join('\n');
   return (body.length <= room ? body : `${body.slice(0, room - 1)}…`) + tail;
 }
+
+/**
+ * How a tab was settled: stored on newer tabs, read back from its expenses
+ * on tabs settled before it was. null when neither tells.
+ */
+export function settleOf(
+  tab: Pick<Tab<unknown>, 'settle' | 'paidPaise'>,
+  expenses: readonly { paidBy: MemberId; splits: readonly { memberId: MemberId }[] }[],
+): TabSettle | null {
+  if (tab.settle) return tab.settle;
+  const sample = expenses[0];
+  if (!sample || tab.paidPaise === null) return null;
+  return { paidBy: sample.paidBy, splitWith: sample.splits.map((s) => s.memberId), paidPaise: tab.paidPaise };
+}
+
+/**
+ * Who may change a settled tab — edit its bills or undo the settle — since
+ * either changes its expenses: the group creator, the payer, or while the
+ * payer's slot is unclaimed, whoever recorded every one of those expenses.
+ * The server enforces it; the app uses the same rule to show the controls.
+ */
+export function mayManageSettledTab(args: {
+  uid: Uid;
+  groupCreatedBy: Uid;
+  /** The payer's account; null while their slot is unclaimed. */
+  payerUid: Uid | null;
+  /** createdBy of each of the tab's expenses, deleted ones included. */
+  recordedBy: readonly Uid[];
+}): boolean {
+  if (args.groupCreatedBy === args.uid) return true;
+  if (args.payerUid !== null) return args.payerUid === args.uid;
+  return args.recordedBy.length > 0 && args.recordedBy.every((u) => u === args.uid);
+}
