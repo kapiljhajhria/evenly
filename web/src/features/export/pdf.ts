@@ -18,6 +18,7 @@ import { categoryColor, FAINT, INK, MARIGOLD, MUTED, OWED, OWES, PAPER, RULE, ta
 import { insertionIndices, receiptKind } from '../receipt/kind.js';
 import { usePreferences } from '../../stores/preferences.js';
 import { lazy } from '../../lib/update.js';
+import { fetchTabs } from '../tab/api.js';
 
 export type ExportProgress =
   | { step: 'loading' }
@@ -55,16 +56,29 @@ export async function exportGroupPdf(args: ExportArgs): Promise<ExportResult> {
  * the PDF; fflate is loaded only when someone asks for a ZIP.
  */
 export async function exportGroupZip(args: ExportArgs): Promise<ExportResult & { originals: number }> {
-  const [built, { zip, strToU8 }] = await Promise.all([buildGroupPdf(args), lazy(() => import('fflate'))]);
+  const [built, { zip, strToU8 }, sheetsModule, tabs] = await Promise.all([
+    buildGroupPdf(args),
+    lazy(() => import('fflate')),
+    lazy(() => Promise.all([import('./xlsx.js'), import('./spreadsheet.js'), import('./tabsExport.js')])),
+    // Tabs are the group's, not one member's: a "just mine" export leaves them out.
+    args.onlyMine ? Promise.resolve([]) : fetchTabs(args.groupId),
+  ]);
+  const [{ buildXlsx }, { buildSheets }, { buildTabsJson }] = sheetsModule;
   const names = zipEntryNames(built.model.receipts);
+  const json = buildExportJson(built.input, built.model, names);
+  const tabsJson = tabs.length > 0 ? buildTabsJson(tabs, built.input.generatedAt) : null;
+  const base = built.fileName.replace(/\.pdf$/i, '');
   const files: Record<string, Uint8Array | [Uint8Array, { level: 0 }]> = {
     [built.fileName]: [built.bytes, { level: 0 }],
     // The same facts as data, for spreadsheets and AI tools: far cheaper to
     // read than the PDF, and nothing is lost to layout.
-    [built.fileName.replace(/\.pdf$/i, '.json')]: strToU8(
-      JSON.stringify(buildExportJson(built.input, built.model, names), null, 2),
-    ),
+    [`${base}.json`]: strToU8(JSON.stringify(json, null, 2)),
+    // The same again as a spreadsheet: what most people open first. No images
+    // in it; a "Receipt files" column names each receipt's file in this ZIP.
+    [`${base}.xlsx`]: [buildXlsx(buildSheets(json, tabsJson)), { level: 0 }],
   };
+  // Tabs bill by bill and item by item, with how each settled one adds up.
+  if (tabsJson) files[`${base}-tabs.json`] = strToU8(JSON.stringify(tabsJson, null, 2));
   let originals = 0;
   for (const [index, receipt] of built.model.receipts.entries()) {
     args.onProgress?.({ step: 'originals', done: index, total: built.model.receipts.length });

@@ -141,7 +141,8 @@ export function ExportButton({
             {busy === 'zip' ? progressLabel(progress) : 'Download all files (.zip)'}
           </Button>
           <p className="text-center text-xs text-pretty text-slate-400">
-            The PDF, every receipt as its original file, and the same data as JSON — for spreadsheets or AI tools.
+            The PDF, every receipt as its original file, an Excel sheet of every expense and tab item, and the same
+            data as JSON for scripts or AI tools.
           </p>
         </>
       )}

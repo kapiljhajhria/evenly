@@ -384,7 +384,10 @@ service cloud.firestore {
 
       function validTab(data) {
         return data.keys().hasOnly(['name', 'createdBy', 'status', 'days', 'bills', 'startDate', 'endDate',
-                                    'paidPaise', 'createdAt', 'updatedAt', 'settledAt'])
+                                    'paidPaise', 'expenseIds', 'createdAt', 'updatedAt', 'settledAt'])
+          // The expenses settling wrote; reopening (the reopenTab callable) takes these back.
+          && data.get('expenseIds', []) is list
+          && data.get('expenseIds', []).size() <= 400
           && data.name is string
           && data.name.size() > 0
           && data.name.size() <= 60
@@ -409,11 +412,13 @@ service cloud.firestore {
         && validTab(request.resource.data);
 
       // Settled tabs are read-only: the expenses they produced are the record.
+      // Undoing a settle is the reopenTab callable, which deletes those
+      // expenses and reopens the tab together.
       allow update: if isMember(groupId)
         && isActive(groupId)
         && resource.data.status == 'open'
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['name', 'days', 'bills', 'startDate', 'endDate', 'status', 'paidPaise', 'settledAt', 'updatedAt'])
+             .hasOnly(['name', 'days', 'bills', 'startDate', 'endDate', 'status', 'paidPaise', 'expenseIds', 'settledAt', 'updatedAt'])
         && validTab(request.resource.data);
 
       allow delete: if isMember(groupId)

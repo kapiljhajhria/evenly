@@ -1,14 +1,29 @@
 import { useEffect, useState } from 'react';
 import {
-  addDoc, deleteDoc, deleteField, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc, writeBatch,
-  type Timestamp,
+  addDoc, deleteDoc, deleteField, doc, getDocs, onSnapshot, orderBy, query, serverTimestamp, updateDoc, writeBatch,
+  type QueryDocumentSnapshot, type Timestamp,
 } from 'firebase/firestore';
 import { localDateString, normalizeTab, tabExpenses, type StoredTab, type Tab, type TabBill, type WithId } from '@app/shared';
-import { db } from '../../lib/firebase.js';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from '../../lib/firebase.js';
 import { expensesCol, tabDoc, tabsCol } from '../../lib/paths.js';
 import { newExpenseData } from '../expense/api.js';
 
 export type TabWithId = WithId<Tab<Timestamp>>;
+
+/** A stored tab in the current shape, whichever shape it was saved in. */
+export function tabFromDoc(d: QueryDocumentSnapshot): TabWithId {
+  const raw = d.data() as StoredTab<Timestamp>;
+  // A tab saved before start dates existed starts on its first bill, or the day it was opened.
+  const opened = raw.createdAt ? localDateString(raw.createdAt.toDate()) : localDateString();
+  return { id: d.id, ...normalizeTab(raw, opened) };
+}
+
+/** Every tab in the group, once (for exports). */
+export async function fetchTabs(groupId: string): Promise<TabWithId[]> {
+  const snap = await getDocs(query(tabsCol(groupId), orderBy('createdAt', 'asc')));
+  return snap.docs.map(tabFromDoc);
+}
 
 export async function createTab(groupId: string, name: string, startDate: string, uid: string): Promise<string> {
   const ref = await addDoc(tabsCol(groupId), {
@@ -55,9 +70,12 @@ export async function settleTab(args: {
 }): Promise<void> {
   const { groupId, tab } = args;
   const batch = writeBatch(db);
+  const expenseIds: string[] = [];
   for (const expense of tabExpenses(args.paidPaise, tab.bills)) {
+    const ref = doc(expensesCol(groupId));
+    expenseIds.push(ref.id);
     batch.set(
-      doc(expensesCol(groupId)),
+      ref,
       newExpenseData({
         groupId,
         description: tab.name,
@@ -77,12 +95,19 @@ export async function settleTab(args: {
     days: deleteField(),
     status: 'settled',
     paidPaise: args.paidPaise,
+    expenseIds,
     endDate: args.endDate,
     settledAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
   await batch.commit();
 }
+
+/**
+ * Undo settling: the server moves every expense the tab wrote to Deleted
+ * and opens the tab again, in one transaction (functions/src/reopenTab.ts).
+ */
+export const reopenTab = httpsCallable<{ groupId: string; tabId: string }, { removed: number }>(functions, 'reopenTab');
 
 export function useTabs(groupId: string | undefined): { tabs: TabWithId[]; loading: boolean; error: Error | null } {
   const [state, setState] = useState<{ tabs: TabWithId[]; loading: boolean; error: Error | null }>({
@@ -96,12 +121,7 @@ export function useTabs(groupId: string | undefined): { tabs: TabWithId[]; loadi
       query(tabsCol(groupId), orderBy('createdAt', 'desc')),
       (snap) =>
         setState({
-          tabs: snap.docs.map((d) => {
-            const raw = d.data() as StoredTab<Timestamp>;
-            // A tab saved before start dates existed starts on its first bill, or the day it was opened.
-            const opened = raw.createdAt ? localDateString(raw.createdAt.toDate()) : localDateString();
-            return { id: d.id, ...normalizeTab(raw, opened) };
-          }),
+          tabs: snap.docs.map(tabFromDoc),
           loading: false,
           error: null,
         }),

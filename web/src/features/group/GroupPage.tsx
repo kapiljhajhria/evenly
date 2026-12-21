@@ -307,7 +307,7 @@ export function GroupPage() {
             <div>
               <p className="font-display text-lg font-semibold">Export</p>
               <p className="text-sm text-slate-500">
-                A PDF of balances, insights and every expense — receipts optional.
+                A PDF of balances, insights and every expense — receipts optional. The ZIP adds an Excel sheet.
               </p>
             </div>
             <ExportButton

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  cleanTabBill, normalizeTab, splitQtyFromName, spreadTab, TabError, tabExpenses, tabSuggestions, upsertTabBill,
+  cleanTabBill, normalizeTab, splitQtyFromName, spreadTab, TabError, tabBreakdown, tabExpenses, tabSuggestions, upsertTabBill,
   type TabBill,
 } from './tab.js';
 
@@ -205,6 +205,22 @@ describe('tabSuggestions', () => {
   });
 });
 
+describe('tabBreakdown', () => {
+  it('adds up: printed prices plus tax and charges is what was paid', () => {
+    const items = [
+      { name: 'Mag Numb', category: 'drinks', pricePaise: 66667, qty: 2 },
+      { name: 'Masala Peanuts', category: 'snacks', pricePaise: 24500 },
+    ];
+    expect(tabBreakdown([bill({ items })], 95700)).toEqual({
+      printedPaise: 91167, unpricedCount: 0, paidPaise: 95700, differencePaise: 4533, shares: [69982, 25718],
+    });
+  });
+
+  it('has no shares when the paid total no longer spreads', () => {
+    expect(tabBreakdown([bill({ items: [{ name: 'Tea', category: 'food', pricePaise: 500 }, { name: 'x', category: 'food', pricePaise: null }] })], 100).shares).toBeNull();
+  });
+});
+
 describe('tabExpenses', () => {
   it('writes one expense per day and category, summing to what was paid', () => {
     const bills = [
@@ -232,6 +248,23 @@ describe('tabExpenses', () => {
     ]);
     expect(out[1]!.note).toBe('Lunch: Beer ₹300.00\nDinner: Whisky ₹500.00');
     expect(out.reduce((sum, e) => sum + e.amountPaise, 0)).toBe(160000);
+  });
+
+  it('says in each note how much tax and charges it holds', () => {
+    const items = [
+      { name: 'Mag Numb', category: 'drinks', pricePaise: 66667, qty: 2 },
+      { name: 'Masala Peanuts', category: 'snacks', pricePaise: 24500 },
+    ];
+    const [drinks, snacks] = tabExpenses(95700, [bill({ label: 'Bar', items })]);
+    expect(drinks!.note).toBe('Bar: 2× Mag Numb ₹666.67\nIncludes ₹33.15 tax and charges.');
+    expect(snacks!.note).toBe('Bar: Masala Peanuts ₹245.00\nIncludes ₹12.18 tax and charges.');
+  });
+
+  it('keeps the tax line even when the item list is cut short', () => {
+    const items = Array.from({ length: 40 }, (_, i) => ({ name: `Item number ${i} `.repeat(4).trim(), category: 'food', pricePaise: 100 }));
+    const note = tabExpenses(5000, [bill({ items })])[0]!.note;
+    expect(note.length).toBeLessThanOrEqual(500);
+    expect(note.endsWith('Includes ₹10.00 tax and charges.')).toBe(true);
   });
 
   it('keeps a long item list within the expense note cap', () => {

@@ -16,5 +16,6 @@ export const bucket = (): ReturnType<ReturnType<typeof getStorage>['bucket']> =>
 export const groupRef = (groupId: string) => db.collection('groups').doc(groupId);
 export const membersRef = (groupId: string) => groupRef(groupId).collection('members');
 export const expensesRef = (groupId: string) => groupRef(groupId).collection('expenses');
+export const tabsRef = (groupId: string) => groupRef(groupId).collection('tabs');
 
 export const receiptFolder = (groupId: string): string => `receipts/${groupId}/`;

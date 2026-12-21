@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router';
 import {
   categoryInfo, cleanTabBill, DEFAULT_TAB_CATEGORY, formatDate, formatPaise, formatTime, itemQty, localDateString,
   MAX_TAB_BILL_ITEMS, MAX_TAB_BILL_LABEL_LENGTH, MAX_TAB_BILLS, MAX_TAB_ITEM_NAME_LENGTH, MAX_TAB_ITEM_QTY,
-  paiseToDecimalString, parseRupeesToPaise, PRESET_CATEGORIES, pricedTotal, splitQtyFromName, spreadTab, tabExpenses, tabItems,
+  paiseToDecimalString, parseRupeesToPaise, PRESET_CATEGORIES, pricedTotal, splitQtyFromName, tabBreakdown, tabExpenses, tabItems,
   tabSuggestions, upsertTabBill, type TabBill, type TabItem, type TabSuggestion,
 } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
@@ -12,7 +12,7 @@ import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { AppShell } from '../../components/Layout.js';
 import { DateField } from '../../components/DateField.js';
 import { Button, Card, ErrorNote, Field, FullPageSpinner, Input } from '../../components/ui.js';
-import { deleteTab, saveTabBills, saveTabStartDate, settleTab, useTabs, type TabWithId } from './api.js';
+import { deleteTab, reopenTab, saveTabBills, saveTabStartDate, settleTab, useTabs, type TabWithId } from './api.js';
 import { tabDates } from './tabDates.js';
 import { RecheckView } from './Recheck.js';
 
@@ -66,7 +66,8 @@ export function TabPage() {
 
   return (
     <AppShell title={tab.name} back={`/group/${groupId}/tabs`}>
-      <Summary groupId={groupId} tab={tab} open={open} />
+      {/* The server checks who may undo (the payer or the group creator); this only hides it in a closed group. */}
+      <Summary groupId={groupId} tab={tab} open={open} canReopen={group.status === 'active'} />
 
       {tab.bills.length > 0 && (
         <div role="tablist" aria-label="View" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
@@ -114,8 +115,77 @@ export function TabPage() {
   );
 }
 
+/**
+ * The sum anyone checking a settled tab can follow: the bills as printed,
+ * plus what was spread on top (or taken off), equals what was paid.
+ */
+function SettledSummary({ groupId, tab, canReopen }: { groupId: string; tab: TabWithId; canReopen: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const b = tabBreakdown(tab.bills, tab.paidPaise ?? 0);
+  const pct = b.printedPaise > 0 ? ` (${((Math.abs(b.differencePaise) / b.printedPaise) * 100).toFixed(1)}%)` : '';
+  const differenceLabel =
+    b.unpricedCount > 0
+      ? `${b.unpricedCount} unpriced ${b.unpricedCount === 1 ? 'item' : 'items'}, tax and charges`
+      : b.differencePaise >= 0
+        ? `Tax and charges${pct}`
+        : `Discount${pct}`;
+
+  const reopen = async () => {
+    if (
+      !window.confirm(
+        `Undo settling this tab? The expenses it added move to Deleted (with who did it, and they can be seen there), and the tab opens again so you can fix it and settle once more.`,
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      // The tab's listener shows it open again as soon as the server commits.
+      await reopenTab({ groupId, tabId: tab.id });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <dl className="tabular space-y-1 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-900 ring-1 ring-emerald-100">
+        <div className="flex justify-between gap-3">
+          <dt>Bills, as printed</dt>
+          <dd>{formatPaise(b.printedPaise)}</dd>
+        </div>
+        <div className="flex justify-between gap-3">
+          <dt>{differenceLabel}</dt>
+          <dd>{b.differencePaise >= 0 ? '+' : '−'}{formatPaise(Math.abs(b.differencePaise))}</dd>
+        </div>
+        <div className="flex justify-between gap-3 border-t border-emerald-200 pt-1 font-semibold">
+          <dt>Paid</dt>
+          <dd>{formatPaise(b.paidPaise)}</dd>
+        </div>
+      </dl>
+      <p className="text-xs text-pretty text-slate-500">
+        Each item got its share of the {b.differencePaise >= 0 ? 'extra' : 'discount'} in proportion to its price;
+        the “With tax” column below shows what each one came to. Each day’s food, drinks and so on are separate
+        expenses in the group.
+      </p>
+      {canReopen && (
+        <>
+          <ErrorNote>{error}</ErrorNote>
+          <Button variant="secondary" busy={busy} onClick={reopen} className="w-full">
+            Undo settle and reopen
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** When it ran, what is logged so far, and where it is going by category. */
-function Summary({ groupId, tab, open }: { groupId: string; tab: TabWithId; open: boolean }) {
+function Summary({ groupId, tab, open, canReopen }: { groupId: string; tab: TabWithId; open: boolean; canReopen: boolean }) {
   const dateFormat = useDisplayDateFormat();
   const [error, setError] = useState<string | null>(null);
   const items = tabItems(tab.bills).map((e) => e.item);
@@ -149,10 +219,7 @@ function Summary({ groupId, tab, open }: { groupId: string; tab: TabWithId; open
       <ErrorNote>{error}</ErrorNote>
 
       {tab.status === 'settled' ? (
-        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-pretty text-emerald-800 ring-1 ring-emerald-100">
-          Settled for <span className="tabular">{formatPaise(tab.paidPaise ?? 0)}</span>. Each day’s food, drinks and
-          so on are now separate expenses in the group.
-        </p>
+        <SettledSummary groupId={groupId} tab={tab} canReopen={canReopen} />
       ) : (
         <div>
           <p className="text-sm text-slate-500">Logged so far, before tax</p>
@@ -527,30 +594,37 @@ function BillList({
   onEdit: (billId: string) => void;
 }) {
   const dateFormat = useDisplayDateFormat();
-  // Settled tabs store only the total; unpriced items' shares are recomputed the way they were written.
+  // Settled tabs store only the total; each item's share is recomputed exactly as it was written,
+  // so the printed price and what it actually cost sit side by side.
   const shares = useMemo(() => {
     if (tab.status !== 'settled' || !tab.paidPaise) return null;
-    try {
-      const entries = tabItems(tab.bills);
-      const amounts = spreadTab(tab.paidPaise, entries.map((e) => e.item));
-      return new Map(entries.map((e, i) => [e.item, amounts[i]!]));
-    } catch {
-      return null;
-    }
+    const { shares: amounts } = tabBreakdown(tab.bills, tab.paidPaise);
+    return amounts && new Map(tabItems(tab.bills).map((e, i) => [e.item, amounts[i]!]));
   }, [tab]);
 
   if (tab.bills.length === 0) return null;
   return (
     <ul className="space-y-2">
+      {shares && (
+        <li className="flex justify-end gap-3 px-3 text-xs text-slate-500">
+          <span>Printed</span>
+          <span className="w-24 text-right">With tax</span>
+        </li>
+      )}
       {[...tab.bills].reverse().map((bill) => bill.id === editingId ? <li key={bill.id}>{editor}</li> : (
         <li key={bill.id} className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
-          <div className="flex items-baseline gap-2">
+          <div className="flex items-baseline gap-3">
             <p className="min-w-0 flex-1 text-sm">
               <span className="font-medium">{formatDate(bill.date, dateFormat)}</span>
               {bill.time && <span className="text-slate-500"> · {formatTime(bill.time)}</span>}
               {bill.label && <span className="text-slate-500"> · {bill.label}</span>}
             </p>
             <span className="tabular text-sm font-medium">{formatPaise(pricedTotal(bill.items))}</span>
+            {shares && (
+              <span className="tabular w-24 text-right text-sm font-semibold">
+                {formatPaise(bill.items.reduce((sum, item) => sum + (shares.get(item) ?? 0), 0))}
+              </span>
+            )}
           </div>
           <ul className="mt-1.5 space-y-0.5">
             {bill.items.map((item, i) => (
@@ -561,10 +635,11 @@ function BillList({
                 </span>
                 {item.pricePaise !== null ? (
                   <span className="tabular shrink-0 text-slate-600">{formatPaise(item.pricePaise)}</span>
-                ) : shares?.has(item) ? (
-                  <span className="tabular shrink-0 text-slate-500">{formatPaise(shares.get(item)!)} · share</span>
                 ) : (
                   <span className="shrink-0 text-xs text-slate-400">no price</span>
+                )}
+                {shares?.has(item) && (
+                  <span className="tabular w-24 shrink-0 text-right text-slate-800">{formatPaise(shares.get(item)!)}</span>
                 )}
               </li>
             ))}

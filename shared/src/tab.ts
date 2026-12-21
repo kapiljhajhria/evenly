@@ -83,6 +83,12 @@ export interface Tab<TS = TimestampLike> {
   name: string;
   createdBy: Uid;
   status: 'open' | 'settled';
+  /**
+   * The expenses settling wrote, so reopening can take exactly those back.
+   * Absent on tabs settled before this was recorded; reopenTab finds theirs
+   * by the tab's name and the settle time, which they share exactly.
+   */
+  expenseIds?: string[];
   /** Sorted by date, then time. */
   bills: TabBill[];
   /** `YYYY-MM-DD`: check-in, or whenever the tab was started. */
@@ -256,6 +262,41 @@ function scaleTo(total: number, weights: readonly number[]): number[] {
   return out;
 }
 
+/**
+ * Where a paid total went: what the bills printed, and the difference spread
+ * on top (tax and charges) or taken off (a discount). The pieces always add
+ * up to what was paid, so anyone checking the tab can follow the sum.
+ */
+export interface TabBreakdown {
+  /** The known item prices, as printed. */
+  printedPaise: Paise;
+  /** Items with no price, which shared the rest. */
+  unpricedCount: number;
+  paidPaise: Paise;
+  /** paid − printed: tax and charges when positive, a discount when negative. */
+  differencePaise: Paise;
+  /** Each item's share of what was paid, in tabItems order. null if the paid total no longer spreads. */
+  shares: Paise[] | null;
+}
+
+export function tabBreakdown(bills: readonly TabBill[], paidPaise: Paise): TabBreakdown {
+  const items = tabItems(bills).map((e) => e.item);
+  const printedPaise = pricedTotal(items);
+  let shares: Paise[] | null;
+  try {
+    shares = spreadTab(paidPaise, items);
+  } catch {
+    shares = null;
+  }
+  return {
+    printedPaise,
+    unpricedCount: items.filter((i) => i.pricePaise === null).length,
+    paidPaise,
+    differencePaise: paidPaise - printedPaise,
+    shares,
+  };
+}
+
 /** One expense a settled tab writes. */
 export interface TabExpense {
   date: string;
@@ -272,11 +313,17 @@ export interface TabExpense {
 export function tabExpenses(totalPaise: Paise, bills: readonly TabBill[]): TabExpense[] {
   const entries = tabItems(bills);
   const amounts = spreadTab(totalPaise, entries.map((e) => e.item));
-  const groups = new Map<string, { date: string; category: string; amountPaise: number; lines: string[] }>();
+  const groups = new Map<
+    string,
+    { date: string; category: string; amountPaise: number; printedPaise: number; allPriced: boolean; lines: string[] }
+  >();
   entries.forEach(({ bill, item }, i) => {
     const key = `${bill.date}\u0000${item.category}`;
-    const group = groups.get(key) ?? { date: bill.date, category: item.category, amountPaise: 0, lines: [] };
+    const group = groups.get(key) ??
+      { date: bill.date, category: item.category, amountPaise: 0, printedPaise: 0, allPriced: true, lines: [] };
     group.amountPaise += amounts[i]!;
+    group.printedPaise += item.pricePaise ?? 0;
+    group.allPriced &&= item.pricePaise !== null;
     const price = item.pricePaise !== null ? ` ${formatPaise(item.pricePaise)}` : '';
     const qty = itemQty(item) > 1 ? `${itemQty(item)}× ` : '';
     group.lines.push(`${bill.label ? `${bill.label}: ` : ''}${qty}${item.name}${price}`);
@@ -284,7 +331,18 @@ export function tabExpenses(totalPaise: Paise, bills: readonly TabBill[]): TabEx
   });
   return [...groups.values()]
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-    .map(({ lines, ...rest }) => ({ ...rest, note: fitNote(lines) }));
+    .map(({ lines, printedPaise, allPriced, ...rest }) => {
+      // Say what the amount holds beyond the printed prices, so the expense explains itself.
+      const diff = rest.amountPaise - printedPaise;
+      const footer = !allPriced
+        ? `Includes a share of the tab's unpriced items and charges.`
+        : diff > 0
+          ? `Includes ${formatPaise(diff)} tax and charges.`
+          : diff < 0
+            ? `Includes ${formatPaise(-diff)} off as a discount.`
+            : null;
+      return { ...rest, note: fitNote(lines, footer) };
+    });
 }
 
 /** Something ordered before, offered again so a daily coffee is one tap. */
@@ -326,7 +384,10 @@ export function tabSuggestions(bills: readonly TabBill[], limit = 50): TabSugges
     .map(({ latest: _latest, ...s }) => s);
 }
 
-function fitNote(lines: string[]): string {
-  const note = lines.join('\n');
-  return note.length <= MAX_NOTE_LENGTH ? note : `${note.slice(0, MAX_NOTE_LENGTH - 1)}…`;
+/** The item lines, cut short if needed so the footer always fits. */
+function fitNote(lines: string[], footer: string | null): string {
+  const tail = footer ? `\n${footer}` : '';
+  const room = MAX_NOTE_LENGTH - tail.length;
+  const body = lines.join('\n');
+  return (body.length <= room ? body : `${body.slice(0, room - 1)}…`) + tail;
 }

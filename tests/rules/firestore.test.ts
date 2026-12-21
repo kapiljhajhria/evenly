@@ -1101,7 +1101,8 @@ describe('tabs', () => {
       batch.set(doc(collection(db, 'groups', GROUP_ID, 'expenses')), expenseData({ date: d.date }));
     }
     batch.update(doc(db, 'groups', GROUP_ID, 'tabs', 'tab-1'), {
-      status: 'settled', paidPaise: 930000, endDate: '2026-12-31', settledAt: Timestamp.now(), updatedAt: Timestamp.now(),
+      status: 'settled', paidPaise: 930000, endDate: '2026-12-31', expenseIds: ['e1', 'e2'],
+      settledAt: Timestamp.now(), updatedAt: Timestamp.now(),
     });
     await assertSucceeds(batch.commit());
   });
