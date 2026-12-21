@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
   categoryInfo, cleanTabBill, DEFAULT_TAB_CATEGORY, formatDate, formatPaise, formatTime, itemQty, localDateString,
   MAX_TAB_BILL_ITEMS, MAX_TAB_BILL_LABEL_LENGTH, MAX_TAB_BILLS, MAX_TAB_ITEM_NAME_LENGTH, MAX_TAB_ITEM_QTY,
-  paiseToDecimalString, parseRupeesToPaise, PRESET_CATEGORIES, pricedTotal, spreadTab, tabExpenses, tabItems,
+  paiseToDecimalString, parseRupeesToPaise, PRESET_CATEGORIES, pricedTotal, splitQtyFromName, spreadTab, tabExpenses, tabItems,
   tabSuggestions, upsertTabBill, type TabBill, type TabItem, type TabSuggestion,
 } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
@@ -14,6 +14,7 @@ import { DateField } from '../../components/DateField.js';
 import { Button, Card, ErrorNote, Field, FullPageSpinner, Input } from '../../components/ui.js';
 import { deleteTab, saveTabBills, saveTabStartDate, settleTab, useTabs, type TabWithId } from './api.js';
 import { tabDates } from './tabDates.js';
+import { RecheckView } from './Recheck.js';
 
 const BOX = 'w-full rounded-xl border-0 bg-white p-3 text-base ring-1 ring-slate-300/80 outline-none placeholder:text-slate-400 transition hover:ring-slate-400 focus:ring-2 focus:ring-brand-600';
 const SELECT = `min-h-11 ${BOX} py-0`;
@@ -24,7 +25,8 @@ export function TabPage() {
   const { group, loading } = useGroup(groupId);
   const { tabs, loading: tabsLoading } = useTabs(groupId);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const formRef = useRef<HTMLDivElement>(null);
+  const [mode, setMode] = useState<'log' | 'recheck'>('log');
+  const [addingMissed, setAddingMissed] = useState(false);
   // From every tab in the group, already in memory and kept live by the listener: the same café
   // across two tabs still offers its menu, and a bill a friend adds shows up as a suggestion at once.
   const suggestions = useMemo(() => tabSuggestions(tabs.flatMap((t) => t.bills)), [tabs]);
@@ -42,34 +44,72 @@ export function TabPage() {
 
   const open = tab.status === 'open' && group.status === 'active';
   const editing = tab.bills.find((b) => b.id === editingId) ?? null;
-  const edit = (billId: string) => {
-    setEditingId(billId);
-    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // Opens in the bill's own place in the list, so fixing a line never means scrolling to the top and back.
+  const editor = editing && (
+    <BillForm
+      key={editing.id}
+      groupId={groupId}
+      tab={tab}
+      bill={editing}
+      suggestions={suggestions}
+      onDone={() => setEditingId(null)}
+    />
+  );
+  const newBill = (onDone?: () => void) => (
+    <BillForm groupId={groupId} tab={tab} bill={null} suggestions={suggestions} onDone={onDone} />
+  );
+  const switchTo = (next: 'log' | 'recheck') => {
+    setMode(next);
+    setEditingId(null);
+    setAddingMissed(false);
   };
 
   return (
     <AppShell title={tab.name} back={`/group/${groupId}/tabs`}>
       <Summary groupId={groupId} tab={tab} open={open} />
 
-      {open && (
-        <div ref={formRef} className="scroll-mt-20">
-          <BillForm
-            // A fresh form per bill being edited, so its rows load from that bill.
-            key={editing?.id ?? 'new'}
-            groupId={groupId}
-            tab={tab}
-            bill={editing}
-            suggestions={suggestions}
-            onDone={() => setEditingId(null)}
-          />
+      {tab.bills.length > 0 && (
+        <div role="tablist" aria-label="View" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+          {(['log', 'recheck'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="tab"
+              aria-selected={mode === m}
+              onClick={() => switchTo(m)}
+              className="min-h-11 rounded-lg text-sm font-medium text-slate-600 aria-selected:bg-white aria-selected:text-slate-900 aria-selected:shadow-sm"
+            >
+              {m === 'log' ? 'Bills' : 'Recheck'}
+            </button>
+          ))}
         </div>
       )}
 
-      <BillList tab={tab} open={open} editingId={editingId} onEdit={edit} />
-
-      {open && tab.bills.length > 0 && <SettleCard groupId={groupId} tab={tab} uid={user.uid} />}
-
-      {open && tab.createdBy === user.uid && <DeleteTab groupId={groupId} tabId={tab.id} />}
+      {mode === 'recheck' && tab.bills.length > 0 ? (
+        <RecheckView
+          tab={tab}
+          open={open}
+          editingId={editingId}
+          editor={editor}
+          onEdit={setEditingId}
+          addMissed={
+            addingMissed ? (
+              newBill(() => setAddingMissed(false))
+            ) : (
+              <Button variant="secondary" onClick={() => setAddingMissed(true)} className="w-full">
+                Add a slip that’s missing
+              </Button>
+            )
+          }
+        />
+      ) : (
+        <>
+          {open && newBill()}
+          <BillList tab={tab} open={open} editingId={editingId} editor={editor} onEdit={setEditingId} />
+          {open && tab.bills.length > 0 && <SettleCard groupId={groupId} tab={tab} uid={user.uid} />}
+          {open && tab.createdBy === user.uid && <DeleteTab groupId={groupId} tabId={tab.id} />}
+        </>
+      )}
     </AppShell>
   );
 }
@@ -171,10 +211,14 @@ const parseQty = (raw: string): number | null => {
   return Number.isInteger(qty) && qty >= 1 && qty <= MAX_TAB_ITEM_QTY ? qty : null;
 };
 
-/** Adds a bill, or edits `bill` when given. */
+/**
+ * Adds a bill, or edits `bill` when given. `onDone` runs after saving and
+ * offers Cancel; without it (the always-open add form) the form just resets
+ * for the next slip.
+ */
 function BillForm({
   groupId, tab, bill, suggestions, onDone,
-}: { groupId: string; tab: TabWithId; bill: TabBill | null; suggestions: TabSuggestion[]; onDone: () => void }) {
+}: { groupId: string; tab: TabWithId; bill: TabBill | null; suggestions: TabSuggestion[]; onDone?: () => void }) {
   const [date, setDate] = useState(bill?.date ?? maxDate(localDateString(), tab.startDate));
   const [time, setTime] = useState(bill?.time ?? '');
   const [label, setLabel] = useState(bill?.label ?? '');
@@ -191,9 +235,16 @@ function BillForm({
   const byName = useMemo(() => new Map(suggestions.map((s) => [nameKey(s.name), s])), [suggestions]);
   const lines = items.map((row) => {
     const each = row.priceRaw.trim() ? parseRupeesToPaise(row.priceRaw) : null;
-    const qty = parseQty(row.qtyRaw);
-    return { each, qty, amount: each !== null && each > 0 && qty !== null ? each * qty : null };
+    // "2× Beer" typed with the quantity box left empty means two.
+    const fromName = row.qtyRaw.trim() ? null : splitQtyFromName(row.name);
+    const qty = fromName && fromName.qty <= MAX_TAB_ITEM_QTY ? fromName.qty : parseQty(row.qtyRaw);
+    const name = fromName && fromName.qty > 1 ? fromName.name : row.name;
+    return { name, each, qty, amount: each !== null && each > 0 && qty !== null ? each * qty : null };
   });
+  const bump = (row: DraftItem, by: number) => {
+    const qty = Math.min(MAX_TAB_ITEM_QTY, Math.max(1, (parseQty(row.qtyRaw) ?? 1) + by));
+    setItem(row.key, { qtyRaw: qty === 1 ? '' : String(qty) });
+  };
   const billTotal = lines.reduce((sum, line) => sum + (line.amount ?? 0), 0);
 
   /** Typing a name ordered before brings its category and price along, unless a price is already in. */
@@ -240,7 +291,7 @@ function BillForm({
           time: time || null,
           label,
           items: items.map((row, i) => ({
-            name: row.name,
+            name: lines[i]!.name,
             category: row.category,
             pricePaise: lines[i]!.each === null ? null : lines[i]!.each! * lines[i]!.qty!,
             qty: lines[i]!.qty!,
@@ -255,7 +306,7 @@ function BillForm({
     setError(null);
     try {
       await saveTabBills(groupId, tab.id, upsertTabBill(tab.bills, cleaned));
-      if (bill) {
+      if (onDone) {
         onDone();
       } else {
         // Ready for the next slip from the same counter: same day, fresh rows.
@@ -275,7 +326,7 @@ function BillForm({
     setBusy(true);
     try {
       await saveTabBills(groupId, tab.id, tab.bills.filter((b) => b.id !== bill.id));
-      onDone();
+      onDone?.();
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -355,7 +406,7 @@ function BillForm({
                   </button>
                 )}
               </div>
-              <div className="grid grid-cols-[minmax(0,1fr)_3.5rem_6.5rem] gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
                 <select
                   aria-label={`Category of item ${i + 1}`}
                   value={row.category}
@@ -367,14 +418,6 @@ function BillForm({
                   ))}
                 </select>
                 <Input
-                  aria-label={`Quantity of item ${i + 1}`}
-                  inputMode="numeric"
-                  value={row.qtyRaw}
-                  onChange={(e) => setItem(row.key, { qtyRaw: e.target.value })}
-                  placeholder="1×"
-                  className="tabular px-2 text-center"
-                />
-                <Input
                   aria-label={`Price of one of item ${i + 1}, in rupees`}
                   inputMode="decimal"
                   value={row.priceRaw}
@@ -383,11 +426,47 @@ function BillForm({
                   className="tabular text-right"
                 />
               </div>
-              {lines[i]!.amount !== null && (lines[i]!.qty ?? 1) > 1 && (
-                <p className="tabular text-right text-xs text-slate-500">
-                  {lines[i]!.qty} × {formatPaise(lines[i]!.each!)} = {formatPaise(lines[i]!.amount!)}
-                </p>
-              )}
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => bump(row, -1)}
+                  disabled={(lines[i]!.qty ?? 1) <= 1}
+                  aria-label={`One fewer ${row.name || `of item ${i + 1}`}`}
+                  className="grid size-11 place-items-center rounded-xl bg-white text-lg ring-1 ring-slate-300 disabled:opacity-40"
+                >
+                  −
+                </button>
+                <div className="w-14 shrink-0">
+                  <Input
+                    aria-label={`Quantity of item ${i + 1}`}
+                    inputMode="numeric"
+                    value={row.qtyRaw}
+                    onChange={(e) => setItem(row.key, { qtyRaw: e.target.value })}
+                    placeholder="1"
+                    className="tabular text-center"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => bump(row, 1)}
+                  aria-label={`One more ${row.name || `of item ${i + 1}`}`}
+                  className="grid size-11 place-items-center rounded-xl bg-white text-lg ring-1 ring-slate-300"
+                >
+                  +
+                </button>
+                <span className="tabular min-w-0 flex-1 text-right text-sm">
+                  {lines[i]!.amount !== null ? (
+                    <>
+                      {(lines[i]!.qty ?? 1) > 1 && (
+                        <span className="text-slate-500">{lines[i]!.qty} × {formatPaise(lines[i]!.each!)} = </span>
+                      )}
+                      <span className="font-medium">{formatPaise(lines[i]!.amount!)}</span>
+                    </>
+                  ) : (
+                    <span className="text-xs text-slate-400">no price</span>
+                  )}
+                </span>
+              </div>
             </div>
           ))}
           {items.length < MAX_TAB_BILL_ITEMS && (
@@ -409,14 +488,18 @@ function BillForm({
         <Button type="submit" busy={busy} disabled={!items.some((row) => row.name.trim())} className="w-full">
           {bill ? 'Save bill' : 'Add bill'}
         </Button>
-        {bill && (
+        {(bill || onDone) && (
           <div className="flex justify-between gap-3">
-            <button type="button" onClick={onDone} className="min-h-11 text-sm text-slate-600 hover:underline">
-              Cancel
-            </button>
-            <button type="button" onClick={remove} className="min-h-11 text-sm text-red-600 hover:underline">
-              Remove bill
-            </button>
+            {onDone && (
+              <button type="button" onClick={onDone} className="min-h-11 text-sm text-slate-600 hover:underline">
+                Cancel
+              </button>
+            )}
+            {bill && (
+              <button type="button" onClick={remove} className="min-h-11 text-sm text-red-600 hover:underline">
+                Remove bill
+              </button>
+            )}
           </div>
         )}
       </form>
@@ -434,8 +517,15 @@ const maxDate = (a: string, b: string) => (a > b ? a : b);
 
 /** Newest first: on a phone the bill you just added sits under the form. */
 function BillList({
-  tab, open, editingId, onEdit,
-}: { tab: TabWithId; open: boolean; editingId: string | null; onEdit: (billId: string) => void }) {
+  tab, open, editingId, editor, onEdit,
+}: {
+  tab: TabWithId;
+  open: boolean;
+  editingId: string | null;
+  /** The form for the bill being edited, shown in that bill's place. */
+  editor: ReactNode;
+  onEdit: (billId: string) => void;
+}) {
   const dateFormat = useDisplayDateFormat();
   // Settled tabs store only the total; unpriced items' shares are recomputed the way they were written.
   const shares = useMemo(() => {
@@ -452,11 +542,8 @@ function BillList({
   if (tab.bills.length === 0) return null;
   return (
     <ul className="space-y-2">
-      {[...tab.bills].reverse().map((bill) => (
-        <li
-          key={bill.id}
-          className={`rounded-2xl bg-white p-3 ring-1 ${bill.id === editingId ? 'ring-2 ring-brand-600' : 'ring-slate-200'}`}
-        >
+      {[...tab.bills].reverse().map((bill) => bill.id === editingId ? <li key={bill.id}>{editor}</li> : (
+        <li key={bill.id} className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
           <div className="flex items-baseline gap-2">
             <p className="min-w-0 flex-1 text-sm">
               <span className="font-medium">{formatDate(bill.date, dateFormat)}</span>
@@ -482,7 +569,7 @@ function BillList({
               </li>
             ))}
           </ul>
-          {open && bill.id !== editingId && (
+          {open && (
             <button
               type="button"
               onClick={() => onEdit(bill.id)}

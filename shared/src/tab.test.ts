@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  cleanTabBill, normalizeTab, spreadTab, TabError, tabExpenses, tabSuggestions, upsertTabBill, type TabBill,
+  cleanTabBill, normalizeTab, splitQtyFromName, spreadTab, TabError, tabExpenses, tabSuggestions, upsertTabBill,
+  type TabBill,
 } from './tab.js';
 
 const entry = (pricePaise: number | null) => ({ pricePaise });
@@ -157,6 +158,19 @@ describe('quantities', () => {
   });
 });
 
+describe('splitQtyFromName', () => {
+  it.each([
+    ['3× Americano', 'Americano', 3],
+    ['2 x Mag Numb', 'Mag Numb', 2],
+    ['2x Beer', 'Beer', 2],
+    ['Americano x3', 'Americano', 3],
+    ['Masala Peanuts', 'Masala Peanuts', 1],
+    ['7Up', '7Up', 1],
+  ])('reads %s', (input, name, qty) => {
+    expect(splitQtyFromName(input)).toEqual({ name: qty === 1 ? input : name, qty });
+  });
+});
+
 describe('tabSuggestions', () => {
   const americano = (id: string, date: string, pricePaise: number | null, name = 'Cafe Americano') =>
     bill({ id, date, items: [{ name, category: 'drinks', pricePaise }] });
@@ -173,6 +187,17 @@ describe('tabSuggestions', () => {
       { name: 'Cafe Americano', category: 'drinks', unitPaise: 20000, count: 3 },
       { name: 'Masala Peanuts', category: 'snacks', unitPaise: 24500, count: 1 },
     ]);
+  });
+
+  it('offers the price of one for an item saved with its count in the name', () => {
+    // Saved before quantities existed: the price was the whole line.
+    const base = {
+      name: 'Lodge', createdBy: 'u', status: 'open' as const, paidPaise: null, createdAt: 0, updatedAt: 0, settledAt: null,
+    };
+    const stored = [bill({ items: [{ name: '3× Cafe Americano', category: 'drinks', pricePaise: 54000 }] })];
+    const tab = normalizeTab({ ...base, bills: stored }, '2026-12-01');
+    expect(tab.bills[0]!.items[0]).toEqual({ name: 'Cafe Americano', category: 'drinks', pricePaise: 54000, qty: 3 });
+    expect(tabSuggestions(tab.bills)[0]).toMatchObject({ name: 'Cafe Americano', unitPaise: 18000 });
   });
 
   it('leaves out days logged as one long list before items existed', () => {

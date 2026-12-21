@@ -34,6 +34,28 @@ export interface TabItem {
 /** How many of an item, 1 when not stated. */
 export const itemQty = (item: Pick<TabItem, 'qty'>): number => item.qty ?? 1;
 
+const QTY_FIRST = /^(\d{1,3})\s*[x×*]\s*(\S.*)$/i;
+const QTY_LAST = /^(.*\S)\s*[x×*]\s*(\d{1,3})$/i;
+
+/** "3× Americano", "3 x Americano" or "Americano x3" → 3 and "Americano". Anything else is one. */
+export function splitQtyFromName(name: string): { name: string; qty: number } {
+  const first = QTY_FIRST.exec(name.trim());
+  if (first && Number(first[1]) >= 1) return { name: first[2]!.trim(), qty: Number(first[1]) };
+  const last = QTY_LAST.exec(name.trim());
+  if (last && Number(last[2]) >= 1) return { name: last[1]!.trim(), qty: Number(last[2]) };
+  return { name, qty: 1 };
+}
+
+/**
+ * Items saved before quantities existed carried the count in their name, and
+ * their price was the whole line. Read them as the quantity they meant.
+ */
+function normalizeItem(item: TabItem): TabItem {
+  if (item.qty !== undefined) return item;
+  const { name, qty } = splitQtyFromName(item.name);
+  return qty > 1 && qty <= MAX_TAB_ITEM_QTY ? { ...item, name, qty } : item;
+}
+
 /** One slip from the counter. */
 export interface TabBill {
   /** Random, unique within a tab. */
@@ -93,7 +115,7 @@ export class TabError extends Error {
 export function normalizeTab<TS>(raw: StoredTab<TS>, fallbackStartDate: string): Tab<TS> {
   const { days, ...rest } = raw;
   const bills =
-    raw.bills ??
+    raw.bills?.map((bill) => ({ ...bill, items: bill.items.map(normalizeItem) })) ??
     (days ?? []).map((day) => ({
       id: `day-${day.date}`,
       date: day.date,
