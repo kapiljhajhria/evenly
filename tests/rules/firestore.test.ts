@@ -1051,10 +1051,36 @@ describe('tabs', () => {
       await setDoc(doc(context.firestore(), 'groups', GROUP_ID, 'tabs', 'tab-1'), tabData(overrides));
     });
   const day = { date: '2026-12-01', items: 'thali, chai', pricePaise: null };
+  const bill = {
+    id: 'b1', date: '2026-12-01', time: '13:30', label: 'Lunch',
+    items: [{ name: 'Thali', category: 'food', pricePaise: 40000 }, { name: 'Beer', category: 'drinks', pricePaise: null }],
+  };
+  const newTabData = (overrides: Record<string, unknown> = {}) => {
+    const { days: _days, ...rest } = tabData();
+    return { ...rest, bills: [], startDate: '2026-12-01', endDate: null, ...overrides };
+  };
 
   it('lets a member open a tab and log days', async () => {
     await assertSucceeds(setDoc(tabRef(ALICE), tabData()));
     await assertSucceeds(updateDoc(tabRef(BOB), { days: [day], updatedAt: Timestamp.now() }));
+  });
+
+  it('lets a member open a tab with a start date and log bills', async () => {
+    await assertSucceeds(setDoc(tabRef(ALICE), newTabData()));
+    await assertSucceeds(updateDoc(tabRef(BOB), { bills: [bill], startDate: '2026-11-30', updatedAt: Timestamp.now() }));
+  });
+
+  it('rewrites a tab saved as days into bills', async () => {
+    await seedTab({ days: [day] });
+    await assertSucceeds(updateDoc(tabRef(ALICE), { bills: [bill], days: deleteField(), updatedAt: Timestamp.now() }));
+  });
+
+  it.each([
+    ['a malformed start date', { startDate: '1 Dec' }],
+    ['bills already logged', { bills: [bill] }],
+    ['bills that are not a list', { bills: {} }],
+  ])('refuses opening a tab with %s', async (_label, overrides) => {
+    await assertFails(setDoc(tabRef(ALICE), newTabData(overrides)));
   });
 
   it.each([
@@ -1075,7 +1101,7 @@ describe('tabs', () => {
       batch.set(doc(collection(db, 'groups', GROUP_ID, 'expenses')), expenseData({ date: d.date }));
     }
     batch.update(doc(db, 'groups', GROUP_ID, 'tabs', 'tab-1'), {
-      status: 'settled', paidPaise: 930000, settledAt: Timestamp.now(), updatedAt: Timestamp.now(),
+      status: 'settled', paidPaise: 930000, endDate: '2026-12-31', settledAt: Timestamp.now(), updatedAt: Timestamp.now(),
     });
     await assertSucceeds(batch.commit());
   });

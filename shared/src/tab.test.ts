@@ -1,48 +1,150 @@
 import { describe, expect, it } from 'vitest';
-import { spreadTab, TabError, upsertTabDay } from './tab.js';
+import { cleanTabBill, normalizeTab, spreadTab, TabError, tabExpenses, upsertTabBill, type TabBill } from './tab.js';
 
-const day = (pricePaise: number | null) => ({ pricePaise });
+const entry = (pricePaise: number | null) => ({ pricePaise });
+
+const bill = (overrides: Partial<TabBill> = {}): TabBill => ({
+  id: 'b1',
+  date: '2026-12-01',
+  time: null,
+  label: '',
+  items: [{ name: 'thali', category: 'food', pricePaise: null }],
+  ...overrides,
+});
 
 describe('spreadTab', () => {
-  it('keeps priced days and shares the rest equally', () => {
-    // Paid 8400; days 2 and 4 priced at 1200 and 2000, 5200 left for 3 days.
-    expect(spreadTab(840000, [day(null), day(120000), day(null), day(200000), day(null)])).toEqual([
+  it('keeps priced entries and shares the rest equally', () => {
+    // Paid 8400; two priced at 1200 and 2000, 5200 left for 3.
+    expect(spreadTab(840000, [entry(null), entry(120000), entry(null), entry(200000), entry(null)])).toEqual([
       173334, 120000, 173333, 200000, 173333,
     ]);
   });
 
   it('always sums to what was paid', () => {
-    const days = [day(null), day(333), day(null), day(null)];
-    const out = spreadTab(100001, days);
+    const out = spreadTab(100001, [entry(null), entry(333), entry(null), entry(null)]);
     expect(out.reduce((a, b) => a + b, 0)).toBe(100001);
   });
 
-  it('spreads evenly when nothing is priced', () => {
-    expect(spreadTab(1000, [day(null), day(null), day(null)])).toEqual([334, 333, 333]);
-  });
-
-  it('accepts every day priced when they match the payment', () => {
-    expect(spreadTab(300, [day(100), day(200)])).toEqual([100, 200]);
+  it('accepts every entry priced when they match the payment', () => {
+    expect(spreadTab(300, [entry(100), entry(200)])).toEqual([100, 200]);
   });
 
   it.each([
-    ['priced days exceed the payment', 250, [day(100), day(200)]],
-    ['every day priced but the total differs', 400, [day(100), day(200)]],
-    ['too little left for the unpriced days', 101, [day(100), day(null), day(null)]],
-    ['nothing paid', 0, [day(null)]],
-    ['no days', 100, []],
-    ['a zero price', 100, [day(0), day(null)]],
-  ])('refuses when %s', (_label, total, days) => {
-    expect(() => spreadTab(total, days)).toThrow(TabError);
+    ['priced entries exceed the payment', 250, [entry(100), entry(200)]],
+    ['every entry priced but the total differs', 400, [entry(100), entry(200)]],
+    ['too little left for the unpriced entries', 101, [entry(100), entry(null), entry(null)]],
+    ['nothing paid', 0, [entry(null)]],
+    ['nothing logged', 100, []],
+    ['a zero price', 100, [entry(0), entry(null)]],
+  ])('refuses when %s', (_label, total, entries) => {
+    expect(() => spreadTab(total, entries)).toThrow(TabError);
   });
 });
 
-describe('upsertTabDay', () => {
-  it('inserts in date order and replaces the same date', () => {
-    const a = { date: '2026-12-02', items: 'tea', pricePaise: null };
-    const b = { date: '2026-12-01', items: 'dinner', pricePaise: 50000 };
-    const days = upsertTabDay(upsertTabDay([], a), b);
-    expect(days.map((d) => d.date)).toEqual(['2026-12-01', '2026-12-02']);
-    expect(upsertTabDay(days, { ...a, items: 'tea, beer' })).toEqual([b, { ...a, items: 'tea, beer' }]);
+describe('normalizeTab', () => {
+  const base = {
+    name: 'Lodge', createdBy: 'u', status: 'open' as const, paidPaise: null,
+    createdAt: 0, updatedAt: 0, settledAt: null,
+  };
+
+  it('reads a tab saved as days: one bill per day, spread exactly as before', () => {
+    const days = [
+      { date: '2026-12-01', items: 'thali, chai', pricePaise: null },
+      { date: '2026-12-02', items: 'dinner', pricePaise: 50000 },
+    ];
+    const tab = normalizeTab({ ...base, days }, '2026-11-30');
+    expect(tab.startDate).toBe('2026-12-01');
+    expect(tab.endDate).toBeNull();
+    expect(tab.bills.map((b) => [b.date, b.items[0]!.name, b.items[0]!.pricePaise])).toEqual([
+      ['2026-12-01', 'thali, chai', null],
+      ['2026-12-02', 'dinner', 50000],
+    ]);
+    expect(tabExpenses(80000, tab.bills).map((e) => e.amountPaise)).toEqual(spreadTab(80000, days));
+    expect('days' in tab).toBe(false);
+  });
+
+  it('keeps a stored start date, and falls back when nothing is logged', () => {
+    expect(normalizeTab({ ...base, bills: [bill()], startDate: '2026-11-28' }, 'x').startDate).toBe('2026-11-28');
+    expect(normalizeTab({ ...base, bills: [] }, '2026-11-30').startDate).toBe('2026-11-30');
+  });
+});
+
+describe('upsertTabBill', () => {
+  it('orders by date then time, and replaces by id', () => {
+    const lunch = bill({ id: 'a', date: '2026-12-02', time: '13:00' });
+    const breakfast = bill({ id: 'b', date: '2026-12-02', time: '08:30' });
+    const earlier = bill({ id: 'c', date: '2026-12-01', time: null });
+    const bills = [lunch, breakfast, earlier].reduce<TabBill[]>(upsertTabBill, []);
+    expect(bills.map((b) => b.id)).toEqual(['c', 'b', 'a']);
+    expect(upsertTabBill(bills, { ...lunch, label: 'Lunch' }).find((b) => b.id === 'a')!.label).toBe('Lunch');
+    expect(upsertTabBill(bills, { ...lunch, label: 'Lunch' })).toHaveLength(3);
+  });
+});
+
+describe('cleanTabBill', () => {
+  const tab = { startDate: '2026-12-01' };
+
+  it('trims, drops empty rows and files unknown categories under food', () => {
+    const out = cleanTabBill(
+      bill({
+        label: ' Dinner ',
+        items: [
+          { name: ' Beer ', category: 'Drinks', pricePaise: 30000 },
+          { name: '', category: 'food', pricePaise: null },
+          { name: 'Dal', category: '', pricePaise: null },
+        ],
+      }),
+      tab,
+    );
+    expect(out.label).toBe('Dinner');
+    expect(out.items).toEqual([
+      { name: 'Beer', category: 'drinks', pricePaise: 30000 },
+      { name: 'Dal', category: 'food', pricePaise: null },
+    ]);
+  });
+
+  it.each([
+    ['dated before the tab started', bill({ date: '2026-11-30' })],
+    ['no items', bill({ items: [{ name: ' ', category: 'food', pricePaise: null }] })],
+    ['a priced item with no name', bill({ items: [{ name: '', category: 'food', pricePaise: 100 }] })],
+    ['a zero price', bill({ items: [{ name: 'tea', category: 'food', pricePaise: 0 }] })],
+    ['an item name too long to keep whole', bill({ items: [{ name: 'thali, '.repeat(20), category: 'food', pricePaise: null }] })],
+  ])('refuses a bill with %s', (_label, b) => {
+    expect(() => cleanTabBill(b, tab)).toThrow(TabError);
+  });
+});
+
+describe('tabExpenses', () => {
+  it('writes one expense per day and category, summing to what was paid', () => {
+    const bills = [
+      bill({
+        id: 'lunch', date: '2026-12-01', label: 'Lunch',
+        items: [
+          { name: 'Thali', category: 'food', pricePaise: 40000 },
+          { name: 'Beer', category: 'drinks', pricePaise: 30000 },
+        ],
+      }),
+      bill({
+        id: 'dinner', date: '2026-12-01', label: 'Dinner',
+        items: [
+          { name: 'Biryani', category: 'food', pricePaise: null },
+          { name: 'Whisky', category: 'drinks', pricePaise: 50000 },
+        ],
+      }),
+      bill({ id: 'next', date: '2026-12-02', items: [{ name: 'Tea', category: 'food', pricePaise: null }] }),
+    ];
+    const out = tabExpenses(160000, bills);
+    expect(out.map(({ date, category, amountPaise }) => [date, category, amountPaise])).toEqual([
+      ['2026-12-01', 'food', 40000 + 20000],
+      ['2026-12-01', 'drinks', 80000],
+      ['2026-12-02', 'food', 20000],
+    ]);
+    expect(out[1]!.note).toBe('Lunch: Beer ₹300.00\nDinner: Whisky ₹500.00');
+    expect(out.reduce((sum, e) => sum + e.amountPaise, 0)).toBe(160000);
+  });
+
+  it('keeps a long item list within the expense note cap', () => {
+    const items = Array.from({ length: 40 }, (_, i) => ({ name: `Item number ${i} `.repeat(4), category: 'food', pricePaise: null }));
+    expect(tabExpenses(4000, [bill({ items })])[0]!.note.length).toBeLessThanOrEqual(500);
   });
 });

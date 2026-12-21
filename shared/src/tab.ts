@@ -1,22 +1,52 @@
 /**
- * A tab: a running bill (a dorm restaurant, a bar) paid once at the end.
- * Days are logged as you go, each optionally priced. Settling spreads what
- * you actually paid over the days and turns each day into a normal expense.
+ * A tab: a running bill (a hotel restaurant, a bar) paid once at checkout.
+ * Each bill from the counter is logged as it comes, item by item, each item
+ * with a category and, if known, a price. Settling spreads what you actually
+ * paid over the items and writes one expense per day and category, so drinks
+ * and food land under their own headings in the group's insights.
  */
+import { normalizeCategory } from './category.js';
 import { formatPaise, isInt } from './money.js';
 import type { Paise, TimestampLike, Uid } from './types.js';
 
-export const MAX_TAB_DAYS = 62;
 export const MAX_TAB_NAME_LENGTH = 60;
-/** Each day's items become that day's expense note, so the note's cap. */
-export const MAX_TAB_ITEMS_LENGTH = 500;
+export const MAX_TAB_BILLS = 300;
+export const MAX_TAB_BILL_ITEMS = 40;
+export const MAX_TAB_ITEM_NAME_LENGTH = 80;
+export const MAX_TAB_BILL_LABEL_LENGTH = 40;
+/** An expense note's cap (firestore.rules), which a settled expense's item list must fit. */
+const MAX_NOTE_LENGTH = 500;
+/** What an item is filed under when nothing was picked: most tabs are a restaurant. */
+export const DEFAULT_TAB_CATEGORY = 'food';
 
-export interface TabDay {
-  /** `YYYY-MM-DD`, unique within a tab. */
+export interface TabItem {
+  name: string;
+  /** A preset id or custom name, as on an expense. */
+  category: string;
+  /** null = unknown; takes a share of whatever is left at settle time. */
+  pricePaise: Paise | null;
+}
+
+/** One slip from the counter. */
+export interface TabBill {
+  /** Random, unique within a tab. */
+  id: string;
+  /** `YYYY-MM-DD`. */
   date: string;
-  /** What was ordered, free text. */
+  /** `HH:mm`, 24-hour, or null. */
+  time: string | null;
+  /** "Lunch", "Bar", or empty. */
+  label: string;
+  items: TabItem[];
+}
+
+/**
+ * Tabs saved before bills existed: one free-text entry per day. Still read
+ * (see normalizeTab) and rewritten as bills on the tab's next save.
+ */
+export interface LegacyTabDay {
+  date: string;
   items: string;
-  /** That day's bill, if known. null = share of what is left at settle time. */
   pricePaise: Paise | null;
 }
 
@@ -24,8 +54,12 @@ export interface Tab<TS = TimestampLike> {
   name: string;
   createdBy: Uid;
   status: 'open' | 'settled';
-  /** Sorted by date ascending. */
-  days: TabDay[];
+  /** Sorted by date, then time. */
+  bills: TabBill[];
+  /** `YYYY-MM-DD`: check-in, or whenever the tab was started. */
+  startDate: string;
+  /** `YYYY-MM-DD`: checkout. null while open. */
+  endDate: string | null;
   /** What was paid at checkout; null while open. */
   paidPaise: Paise | null;
   createdAt: TS;
@@ -33,53 +67,168 @@ export interface Tab<TS = TimestampLike> {
   settledAt: TS | null;
 }
 
+/** A tab document as stored: either shape, and fields added later may be absent. */
+export type StoredTab<TS = TimestampLike> = Omit<Tab<TS>, 'bills' | 'startDate' | 'endDate'> & {
+  bills?: TabBill[];
+  days?: LegacyTabDay[];
+  startDate?: string | null;
+  endDate?: string | null;
+};
+
 export class TabError extends Error {
   override name = 'TabError';
 }
 
-/** Add a day, or replace the one with the same date. Keeps date order. */
-export function upsertTabDay(days: readonly TabDay[], day: TabDay): TabDay[] {
-  return [...days.filter((d) => d.date !== day.date), day].sort((a, b) => (a.date < b.date ? -1 : 1));
+/**
+ * A stored tab in the current shape, whichever shape it was saved in. A
+ * legacy day becomes one bill with one item, so it spreads exactly as it did.
+ */
+export function normalizeTab<TS>(raw: StoredTab<TS>, fallbackStartDate: string): Tab<TS> {
+  const { days, ...rest } = raw;
+  const bills =
+    raw.bills ??
+    (days ?? []).map((day) => ({
+      id: `day-${day.date}`,
+      date: day.date,
+      time: null,
+      label: '',
+      items: [{ name: day.items, category: DEFAULT_TAB_CATEGORY, pricePaise: day.pricePaise }],
+    }));
+  return {
+    ...rest,
+    bills,
+    startDate: raw.startDate ?? bills[0]?.date ?? fallbackStartDate,
+    endDate: raw.endDate ?? null,
+  };
+}
+
+const billOrder = (a: TabBill, b: TabBill) =>
+  a.date !== b.date ? (a.date < b.date ? -1 : 1) : (a.time ?? '') < (b.time ?? '') ? -1 : (a.time ?? '') > (b.time ?? '') ? 1 : 0;
+
+/** Add a bill, or replace the one with the same id. Keeps date and time order. */
+export function upsertTabBill(bills: readonly TabBill[], bill: TabBill): TabBill[] {
+  return [...bills.filter((b) => b.id !== bill.id), bill].sort(billOrder);
+}
+
+/** Every item on the tab, in bill order. */
+export function tabItems(bills: readonly TabBill[]): { bill: TabBill; item: TabItem }[] {
+  return bills.flatMap((bill) => bill.items.map((item) => ({ bill, item })));
+}
+
+/** The sum of the prices that are known. */
+export function pricedTotal(items: readonly Pick<TabItem, 'pricePaise'>[]): Paise {
+  return items.reduce((sum, item) => sum + (item.pricePaise ?? 0), 0);
 }
 
 /**
- * Each day's share of `totalPaise`, in the same order as `days`. Priced days
- * keep their price; the rest is shared equally by the unpriced days, leftover
+ * A bill as typed, tidied and checked: names trimmed, empty rows dropped,
+ * categories normalized. Throws TabError for anything that cannot be stored.
+ */
+export function cleanTabBill(bill: TabBill, tab: Pick<Tab, 'startDate'>): TabBill {
+  if (bill.date < tab.startDate) {
+    throw new TabError(`This bill is dated before the tab started. Change the tab's start date first.`);
+  }
+  const items = bill.items
+    .map((item) => ({ ...item, name: item.name.trim() }))
+    .filter((item) => item.name || item.pricePaise !== null);
+  if (items.length === 0) throw new TabError('Add at least one item.');
+  if (items.length > MAX_TAB_BILL_ITEMS) throw new TabError(`A bill holds at most ${MAX_TAB_BILL_ITEMS} items.`);
+  return {
+    ...bill,
+    label: bill.label.trim().slice(0, MAX_TAB_BILL_LABEL_LENGTH),
+    items: items.map((item) => {
+      if (!item.name) throw new TabError('Every item with a price needs a name.');
+      // Refused, not cut: a day logged before items existed holds the whole day's list in one name.
+      if (item.name.length > MAX_TAB_ITEM_NAME_LENGTH) {
+        throw new TabError(`"${item.name.slice(0, 24)}…" is too long for one item. Split it into separate items.`);
+      }
+      if (item.pricePaise !== null && (!isInt(item.pricePaise) || item.pricePaise <= 0)) {
+        throw new TabError(`The price of ${item.name} must be above zero, or left empty.`);
+      }
+      let category: string | null;
+      try {
+        category = normalizeCategory(item.category);
+      } catch (err) {
+        throw new TabError((err as Error).message);
+      }
+      return { name: item.name, category: category ?? DEFAULT_TAB_CATEGORY, pricePaise: item.pricePaise };
+    }),
+  };
+}
+
+/**
+ * Each entry's share of `totalPaise`, in the same order. Priced entries keep
+ * their price; the rest is shared equally by the unpriced ones, leftover
  * paise one each to the earliest. Always sums exactly to `totalPaise`.
  */
-export function spreadTab(totalPaise: Paise, days: readonly Pick<TabDay, 'pricePaise'>[]): Paise[] {
+export function spreadTab(totalPaise: Paise, entries: readonly Pick<TabItem, 'pricePaise'>[]): Paise[] {
   if (!isInt(totalPaise) || totalPaise <= 0) throw new TabError('Enter what you paid.');
-  if (days.length === 0) throw new TabError('Add at least one day first.');
-  if (days.some((d) => d.pricePaise !== null && (!isInt(d.pricePaise) || d.pricePaise <= 0))) {
-    throw new TabError('A day has a price that is not a positive amount.');
+  if (entries.length === 0) throw new TabError('Add at least one bill first.');
+  if (entries.some((e) => e.pricePaise !== null && (!isInt(e.pricePaise) || e.pricePaise <= 0))) {
+    throw new TabError('An item has a price that is not a positive amount.');
   }
 
-  const priced = days.reduce((sum, d) => sum + (d.pricePaise ?? 0), 0);
-  const unpriced = days.filter((d) => d.pricePaise === null).length;
+  const priced = pricedTotal(entries);
+  const unpriced = entries.filter((e) => e.pricePaise === null).length;
   const rest = totalPaise - priced;
 
   if (rest < 0) {
     throw new TabError(
-      `The days you priced add up to ${formatPaise(priced)}, more than the ${formatPaise(totalPaise)} you paid.`,
+      `The items you priced add up to ${formatPaise(priced)}, more than the ${formatPaise(totalPaise)} you paid.`,
     );
   }
   if (unpriced === 0) {
-    if (rest === 0) return days.map((d) => d.pricePaise!);
+    if (rest === 0) return entries.map((e) => e.pricePaise!);
     throw new TabError(
-      `Every day is priced and they add up to ${formatPaise(priced)}, but you paid ${formatPaise(totalPaise)}. ` +
-        `Clear one day's price so the difference has a day to go to.`,
+      `Every item is priced and they add up to ${formatPaise(priced)}, but you paid ${formatPaise(totalPaise)}. ` +
+        `Fix a price, or clear one so the difference has somewhere to go.`,
     );
   }
   if (rest < unpriced) {
-    throw new TabError(`Only ${formatPaise(rest)} is left for ${unpriced} days without a price.`);
+    throw new TabError(`Only ${formatPaise(rest)} is left for ${unpriced} items without a price.`);
   }
 
   const share = Math.floor(rest / unpriced);
   let leftover = rest - share * unpriced;
-  return days.map((d) => {
-    if (d.pricePaise !== null) return d.pricePaise;
+  return entries.map((e) => {
+    if (e.pricePaise !== null) return e.pricePaise;
     if (leftover === 0) return share;
     leftover -= 1;
     return share + 1;
   });
+}
+
+/** One expense a settled tab writes. */
+export interface TabExpense {
+  date: string;
+  category: string;
+  amountPaise: Paise;
+  /** What went into it, for the expense's note. */
+  note: string;
+}
+
+/**
+ * What settling writes: the paid total spread over every item, then one
+ * expense per day and category. In date order, categories in first-seen order.
+ */
+export function tabExpenses(totalPaise: Paise, bills: readonly TabBill[]): TabExpense[] {
+  const entries = tabItems(bills);
+  const amounts = spreadTab(totalPaise, entries.map((e) => e.item));
+  const groups = new Map<string, { date: string; category: string; amountPaise: number; lines: string[] }>();
+  entries.forEach(({ bill, item }, i) => {
+    const key = `${bill.date}\u0000${item.category}`;
+    const group = groups.get(key) ?? { date: bill.date, category: item.category, amountPaise: 0, lines: [] };
+    group.amountPaise += amounts[i]!;
+    const price = item.pricePaise !== null ? ` ${formatPaise(item.pricePaise)}` : '';
+    group.lines.push(`${bill.label ? `${bill.label}: ` : ''}${item.name}${price}`);
+    groups.set(key, group);
+  });
+  return [...groups.values()]
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+    .map(({ lines, ...rest }) => ({ ...rest, note: fitNote(lines) }));
+}
+
+function fitNote(lines: string[]): string {
+  const note = lines.join('\n');
+  return note.length <= MAX_NOTE_LENGTH ? note : `${note.slice(0, MAX_NOTE_LENGTH - 1)}…`;
 }

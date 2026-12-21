@@ -369,18 +369,31 @@ service cloud.firestore {
 
     // ----------------------------------------------------------------- tabs
 
-    // A running bill logged day by day (shared/src/tab.ts). Not money until
+    // A running bill logged bill by bill (shared/src/tab.ts). Not money until
     // settled: settling writes ordinary expenses, which their own rules check,
-    // in the same batch that marks the tab settled. Days are shape-checked
-    // only, like receipts; the app validates each one.
+    // in the same batch that marks the tab settled. Bills are shape-checked
+    // only, like receipts; the app validates each one (cleanTabBill).
+    //
+    // `days` is the shape tabs were first saved in. It is still accepted so
+    // those tabs stay readable and editable; the app replaces it with `bills`
+    // on the next save.
     match /groups/{groupId}/tabs/{tabId} {
+      function validDate(value) {
+        return value == null || (value is string && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+      }
+
       function validTab(data) {
-        return data.keys().hasOnly(['name', 'createdBy', 'status', 'days', 'paidPaise', 'createdAt', 'updatedAt', 'settledAt'])
+        return data.keys().hasOnly(['name', 'createdBy', 'status', 'days', 'bills', 'startDate', 'endDate',
+                                    'paidPaise', 'createdAt', 'updatedAt', 'settledAt'])
           && data.name is string
           && data.name.size() > 0
           && data.name.size() <= 60
-          && data.days is list
-          && data.days.size() <= 62
+          && data.get('days', []) is list
+          && data.get('days', []).size() <= 62
+          && data.get('bills', []) is list
+          && data.get('bills', []).size() <= 300
+          && validDate(data.get('startDate', null))
+          && validDate(data.get('endDate', null))
           && data.status in ['open', 'settled']
           && (data.paidPaise == null || (data.paidPaise is int && data.paidPaise > 0));
       }
@@ -391,7 +404,8 @@ service cloud.firestore {
         && isActive(groupId)
         && request.resource.data.createdBy == uid()
         && request.resource.data.status == 'open'
-        && request.resource.data.days.size() == 0
+        && request.resource.data.get('days', []).size() == 0
+        && request.resource.data.get('bills', []).size() == 0
         && validTab(request.resource.data);
 
       // Settled tabs are read-only: the expenses they produced are the record.
@@ -399,7 +413,7 @@ service cloud.firestore {
         && isActive(groupId)
         && resource.data.status == 'open'
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['name', 'days', 'status', 'paidPaise', 'settledAt', 'updatedAt'])
+             .hasOnly(['name', 'days', 'bills', 'startDate', 'endDate', 'status', 'paidPaise', 'settledAt', 'updatedAt'])
         && validTab(request.resource.data);
 
       allow delete: if isMember(groupId)

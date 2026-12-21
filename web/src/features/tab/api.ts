@@ -1,20 +1,23 @@
 import { useEffect, useState } from 'react';
 import {
-  addDoc, deleteDoc, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc, writeBatch, type Timestamp,
+  addDoc, deleteDoc, deleteField, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc, writeBatch,
+  type Timestamp,
 } from 'firebase/firestore';
-import { spreadTab, type Tab, type TabDay, type WithId } from '@app/shared';
+import { localDateString, normalizeTab, tabExpenses, type StoredTab, type Tab, type TabBill, type WithId } from '@app/shared';
 import { db } from '../../lib/firebase.js';
 import { expensesCol, tabDoc, tabsCol } from '../../lib/paths.js';
 import { newExpenseData } from '../expense/api.js';
 
 export type TabWithId = WithId<Tab<Timestamp>>;
 
-export async function createTab(groupId: string, name: string, uid: string): Promise<string> {
+export async function createTab(groupId: string, name: string, startDate: string, uid: string): Promise<string> {
   const ref = await addDoc(tabsCol(groupId), {
     name: name.trim(),
     createdBy: uid,
     status: 'open',
-    days: [],
+    bills: [],
+    startDate,
+    endDate: null,
     paidPaise: null,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -23,8 +26,13 @@ export async function createTab(groupId: string, name: string, uid: string): Pro
   return ref.id;
 }
 
-export async function saveTabDays(groupId: string, tabId: string, days: TabDay[]): Promise<void> {
-  await updateDoc(tabDoc(groupId, tabId), { days, updatedAt: serverTimestamp() });
+/** Also drops `days`, so a tab saved in the old shape moves to bills on its first edit. */
+export async function saveTabBills(groupId: string, tabId: string, bills: TabBill[]): Promise<void> {
+  await updateDoc(tabDoc(groupId, tabId), { bills, days: deleteField(), updatedAt: serverTimestamp() });
+}
+
+export async function saveTabStartDate(groupId: string, tabId: string, startDate: string): Promise<void> {
+  await updateDoc(tabDoc(groupId, tabId), { startDate, updatedAt: serverTimestamp() });
 }
 
 /** Only an open tab, by whoever opened it. Settled tabs stay as the record. */
@@ -33,40 +41,43 @@ export async function deleteTab(groupId: string, tabId: string): Promise<void> {
 }
 
 /**
- * One expense per day, dated that day, plus the tab marked settled — all in
- * one batch, so a failure never leaves half the days recorded.
+ * One expense per day and category, dated that day, plus the tab marked
+ * settled — all in one batch, so a failure never leaves half of it recorded.
  */
 export async function settleTab(args: {
   groupId: string;
   tab: TabWithId;
   paidPaise: number;
+  endDate: string;
   paidBy: string;
   splitWith: string[];
   uid: string;
 }): Promise<void> {
   const { groupId, tab } = args;
-  const amounts = spreadTab(args.paidPaise, tab.days);
   const batch = writeBatch(db);
-  tab.days.forEach((day, i) => {
+  for (const expense of tabExpenses(args.paidPaise, tab.bills)) {
     batch.set(
       doc(expensesCol(groupId)),
       newExpenseData({
         groupId,
         description: tab.name,
-        note: day.items,
-        date: day.date,
-        category: 'food',
-        amountPaise: amounts[i]!,
+        note: expense.note,
+        date: expense.date,
+        category: expense.category,
+        amountPaise: expense.amountPaise,
         paidBy: args.paidBy,
         splitType: 'equal',
         splitInputs: args.splitWith.map((memberId) => ({ memberId, input: 1 })),
         createdBy: args.uid,
       }),
     );
-  });
+  }
   batch.update(tabDoc(groupId, tab.id), {
+    bills: tab.bills,
+    days: deleteField(),
     status: 'settled',
     paidPaise: args.paidPaise,
+    endDate: args.endDate,
     settledAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -85,7 +96,12 @@ export function useTabs(groupId: string | undefined): { tabs: TabWithId[]; loadi
       query(tabsCol(groupId), orderBy('createdAt', 'desc')),
       (snap) =>
         setState({
-          tabs: snap.docs.map((d) => ({ id: d.id, ...(d.data() as Tab<Timestamp>) })),
+          tabs: snap.docs.map((d) => {
+            const raw = d.data() as StoredTab<Timestamp>;
+            // A tab saved before start dates existed starts on its first bill, or the day it was opened.
+            const opened = raw.createdAt ? localDateString(raw.createdAt.toDate()) : localDateString();
+            return { id: d.id, ...normalizeTab(raw, opened) };
+          }),
           loading: false,
           error: null,
         }),

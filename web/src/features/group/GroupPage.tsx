@@ -19,6 +19,7 @@ import { ClosedCard, SettledCard, UnusedGroupNote } from './CloseGroupCard.js';
 import { buildActivity } from '../activity/activity.js';
 import { useActivitySince, useLastSeen } from '../activity/useActivity.js';
 import { WhatsNew } from '../activity/WhatsNew.js';
+import { OpenTabsStrip } from '../tab/OpenTabsStrip.js';
 
 export function GroupPage() {
   const { id: groupId } = useParams<{ id: string }>();
@@ -190,6 +191,8 @@ export function GroupPage() {
             </div>
           )}
 
+          {isActive && <OpenTabsStrip groupId={groupId} />}
+
           {isActive && group.lastExpenseAt && (
             <AllInCard groupId={groupId} members={members} myMemberId={myMemberId} canTick={myMemberId !== null} />
           )}
@@ -279,7 +282,7 @@ export function GroupPage() {
             </span>
             <span className="min-w-0 flex-1">
               <span className="font-display block text-lg font-semibold">Tabs</span>
-              <span className="block text-sm text-slate-500">A running bill paid at checkout, logged day by day.</span>
+              <span className="block text-sm text-slate-500">A running bill paid at checkout, logged bill by bill.</span>
             </span>
             <span aria-hidden className="text-slate-400 transition group-hover/tabs:translate-x-0.5">›</span>
           </Link>
