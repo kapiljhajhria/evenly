@@ -1,10 +1,11 @@
-import { createBrowserRouter, Navigate } from 'react-router';
+import { createBrowserRouter, Navigate, Outlet, ScrollRestoration, type LoaderFunctionArgs } from 'react-router';
 import { RequireAuth } from '../features/auth/RequireAuth.js';
 import { SignInPage } from '../features/auth/SignInPage.js';
 import { JoinPage } from '../features/join/JoinPage.js';
 import { HomePage } from '../features/group/HomePage.js';
 import { CreateGroupPage } from '../features/group/CreateGroupPage.js';
 import { ProfilePage } from '../features/profile/ProfilePage.js';
+import { GroupShell } from '../features/group/GroupShell.js';
 import { GroupPage } from '../features/group/GroupPage.js';
 import { MembersPage } from '../features/group/MembersPage.js';
 import { AddExpensePage } from '../features/expense/AddExpensePage.js';
@@ -15,8 +16,15 @@ import { InsightsPage } from '../features/insights/InsightsPage.js';
 import { SettingsPage } from '../features/settings/SettingsPage.js';
 import { TabsPage } from '../features/tab/TabsPage.js';
 import { TabPage } from '../features/tab/TabPage.js';
+import { tabsSource } from '../features/tab/api.js';
 import { LandingPage } from '../features/landing/LandingPage.js';
 import { useAuth } from '../hooks/useAuth.js';
+import { groupSource, membersSource } from '../hooks/useGroup.js';
+import { allExpensesSource, expenseSource, expensesSource, historySource } from '../hooks/useExpenses.js';
+import { myGroupsSource } from '../hooks/useMyGroups.js';
+import { warm, type Source } from '../hooks/live.js';
+import { useAuthStore } from '../stores/auth.js';
+import { navKind, setNav } from '../lib/transitions.js';
 import { FullPageSpinner } from '../components/ui.js';
 
 const protect = (element: React.ReactNode) => <RequireAuth>{element}</RequireAuth>;
@@ -28,23 +36,88 @@ function Root() {
   return user ? <HomePage /> : <LandingPage />;
 }
 
+function Everything() {
+  return (
+    <>
+      <ScrollRestoration />
+      <Outlet />
+    </>
+  );
+}
+
+/** Starts a page's data before the page itself, so it opens filled. See hooks/live.ts. */
+const preload =
+  (...sources: ((params: Record<string, string>, uid: string) => Source<any>)[]) =>
+  async ({ params }: LoaderFunctionArgs): Promise<null> => {
+    // Before sign-in is known, listening would only be refused.
+    const uid = useAuthStore.getState().user?.uid;
+    if (uid) await warm(sources.map((source) => source(params as Record<string, string>, uid)));
+    return null;
+  };
+
+const group = (p: Record<string, string>) => groupSource(p.id!);
+const members = (p: Record<string, string>) => membersSource(p.id!);
+const recent = (p: Record<string, string>) => expensesSource(p.id!);
+const all = (p: Record<string, string>) => allExpensesSource(p.id!);
+const tabs = (p: Record<string, string>) => tabsSource(p.id!);
+const expense = (p: Record<string, string>) => expenseSource(p.id!, p.expenseId!);
+const history = (p: Record<string, string>) => historySource(p.id!, p.expenseId!);
+
 export const router = createBrowserRouter([
-  { path: '/signin', element: <SignInPage /> },
-  // Join handles its own signed-out state so the invite survives sign-in.
-  { path: '/join/:groupId/:token', element: <JoinPage /> },
-  { path: '/about', element: <LandingPage /> },
-  { path: '/', element: <Root /> },
-  { path: '/new', element: protect(<CreateGroupPage />) },
-  { path: '/profile', element: protect(<ProfilePage />) },
-  { path: '/settings', element: protect(<SettingsPage />) },
-  { path: '/group/:id', element: protect(<GroupPage />) },
-  { path: '/group/:id/members', element: protect(<MembersPage />) },
-  { path: '/group/:id/add', element: protect(<AddExpensePage />) },
-  { path: '/group/:id/settle', element: protect(<SettleUpPage />) },
-  { path: '/group/:id/deleted', element: protect(<DeletedPage />) },
-  { path: '/group/:id/tabs', element: protect(<TabsPage />) },
-  { path: '/group/:id/tabs/:tabId', element: protect(<TabPage />) },
-  { path: '/group/:id/insights', element: protect(<InsightsPage />) },
-  { path: '/group/:id/expense/:expenseId', element: protect(<EditExpensePage />) },
-  { path: '*', element: <Navigate to="/" replace /> },
+  {
+    element: <Everything />,
+    hydrateFallbackElement: <FullPageSpinner />,
+    children: [
+      { path: '/signin', element: <SignInPage /> },
+      // Join handles its own signed-out state so the invite survives sign-in.
+      { path: '/join/:groupId/:token', element: <JoinPage /> },
+      { path: '/about', element: <LandingPage /> },
+      { path: '/', element: <Root />, loader: preload((_, uid) => myGroupsSource(uid)) },
+      { path: '/new', element: protect(<CreateGroupPage />) },
+      { path: '/profile', element: protect(<ProfilePage />) },
+      { path: '/settings', element: protect(<SettingsPage />) },
+      {
+        path: '/group/:id',
+        element: protect(<GroupShell />),
+        loader: preload(group, members, recent),
+        children: [
+          { index: true, element: <GroupPage /> },
+          { path: 'tabs', element: <TabsPage />, loader: preload(tabs) },
+          { path: 'insights', element: <InsightsPage />, loader: preload(all) },
+        ],
+      },
+      { path: '/group/:id/members', element: protect(<MembersPage />), loader: preload(group, members) },
+      { path: '/group/:id/add', element: protect(<AddExpensePage />), loader: preload(group, members, recent) },
+      { path: '/group/:id/settle', element: protect(<SettleUpPage />), loader: preload(group, members) },
+      { path: '/group/:id/deleted', element: protect(<DeletedPage />), loader: preload(group, members) },
+      { path: '/group/:id/tabs/:tabId', element: protect(<TabPage />), loader: preload(group, members, tabs) },
+      {
+        path: '/group/:id/expense/:expenseId',
+        element: protect(<EditExpensePage />),
+        loader: preload(group, members, expense, history),
+      },
+      { path: '*', element: <Navigate to="/" replace /> },
+    ],
+  },
 ]);
+
+// Every move between pages is animated, so ask for it once here rather than on
+// each link. Browsers without view transitions simply switch.
+const navigate = router.navigate.bind(router) as (to: unknown, options?: object) => Promise<void>;
+router.navigate = ((to: unknown, options?: object) =>
+  typeof to === 'number' ? navigate(to) : navigate(to, { ...options, viewTransition: true })) as typeof router.navigate;
+
+// An edge swipe on iPhone already slides the page; do not slide it twice.
+let swiped = false;
+window.addEventListener(
+  'popstate',
+  (event) => {
+    swiped = (event as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true;
+  },
+  { capture: true },
+);
+router.subscribe((_, { viewTransitionOpts }) => {
+  if (!viewTransitionOpts) return;
+  setNav(swiped ? 'none' : navKind(viewTransitionOpts.currentLocation, viewTransitionOpts.nextLocation));
+  swiped = false;
+});

@@ -67,9 +67,9 @@ export function AllInCard({
           return (
             <li key={m.id} className="flex min-w-0 flex-col items-center gap-1 px-0.5 text-center text-xs">
               <span className="relative">
-                <Avatar id={m.id} name={m.name} photoURL={m.photoURL} className={`size-10 ${on ? '' : 'opacity-45'}`} />
+                <Avatar id={m.id} name={m.name} photoURL={m.photoURL} className={`size-10 transition-opacity ${on ? '' : 'opacity-45'}`} />
                 {on && (
-                  <span className="absolute -right-1.5 -bottom-1 grid size-5 place-items-center rounded-full bg-emerald-600 text-on-tone shadow-[0_0_0_2px_var(--color-paper)]">
+                  <span className="pop-in absolute -right-1.5 -bottom-1 grid size-5 place-items-center rounded-full bg-emerald-600 text-on-tone shadow-[0_0_0_2px_var(--color-paper)]">
                     <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                       <path d="m5 12.5 4.5 4.5L19 7.5" />
                     </svg>

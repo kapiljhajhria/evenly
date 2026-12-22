@@ -5,6 +5,7 @@ import type { BalanceMap, Member, PairDebt, WithId } from '@app/shared';
 import { netFor, paymentPlan } from '@app/shared';
 import { rupees } from '../../components/ui.js';
 import { usePersonStyle } from '../../components/people.js';
+import { useTween } from '../../lib/useTween.js';
 import type { MemberSides } from './totals.js';
 
 /** Above this share of the row, a bar leaves no room for the amount beside it. */
@@ -104,7 +105,7 @@ export function GroupHero({
 
   return (
     <div className="grid gap-3 lg:grid-cols-2 lg:items-end lg:gap-10">
-      <Bars net={net} sides={sides} open={others.length + otherWay.length > 0} />
+      <Bars key={groupId} id={`${groupId}/${me}`} net={net} sides={sides} open={others.length + otherWay.length > 0} />
       {others.length + otherWay.length > 0 && (
         <div className="space-y-3">
           {others.length > 0 && <div
@@ -115,7 +116,7 @@ export function GroupHero({
             {others.map((other) => (
               <span
                 key={other.id}
-                className="min-w-1"
+                className="min-w-1 transition-[flex-grow] duration-700 ease-(--ease)"
                 style={{ flex: `${other.paise} 0 0`, background: personStyle(other.id, nameOf(other.id)).background }}
               />
             ))}
@@ -165,9 +166,11 @@ export function GroupHero({
 const sum = (debts: PairDebt[]) => debts.reduce((total, debt) => total + debt.amountPaise, 0);
 const listed = (names: string[]) => (names.length > 2 ? `${names.length} people` : names.join(' and '));
 
-function Bars({ net, sides, open }: { net: number; sides: MemberSides | null; open: boolean }) {
-  const putIn = sides ? sides.paidPaise + sides.sentPaise : 0;
-  const used = sides ? sides.sharePaise + sides.receivedPaise : 0;
+function Bars({ id, net, sides, open }: { id: string; net: number; sides: MemberSides | null; open: boolean }) {
+  // The bars and the figure run together from the last position to this one.
+  const putIn = useTween(`${id}/in`, sides && sides.paidPaise + sides.sentPaise);
+  const used = useTween(`${id}/used`, sides && sides.sharePaise + sides.receivedPaise);
+  const figure = rupees(Math.abs(useTween(`${id}/net`, net)));
   if (net === 0) {
     return (
       <div className="space-y-4">
@@ -184,7 +187,7 @@ function Bars({ net, sides, open }: { net: number; sides: MemberSides | null; op
   if (!sides) {
     return (
       <div className="py-2">
-        <Figure figure={rupees(Math.abs(net))} note={net > 0 ? 'you are owed' : 'you owe'} />
+        <Figure figure={figure} note={net > 0 ? 'you are owed' : 'you owe'} />
       </div>
     );
   }
@@ -194,7 +197,7 @@ function Bars({ net, sides, open }: { net: number; sides: MemberSides | null; op
         label={inLabel(sides)}
         amount={putIn}
         part={used}
-        figure={rupees(net)}
+                figure={figure}
         note={
           sides.receivedPaise > 0
             ? `comes back, after your ${rupees(sides.sharePaise)} share and ${rupees(sides.receivedPaise)} paid to you`
@@ -208,8 +211,12 @@ function Bars({ net, sides, open }: { net: number; sides: MemberSides | null; op
       label={shareLabel(sides)}
       amount={used}
       part={putIn}
-      figure={rupees(-net)}
-      note={putIn > 0 ? `you owe, after the ${rupees(putIn)} you put in` : 'you owe'}
+            figure={figure}
+      note={
+        sides.paidPaise + sides.sentPaise > 0
+          ? `you owe, after the ${rupees(sides.paidPaise + sides.sentPaise)} you put in`
+          : 'you owe'
+      }
     />
   );
 }

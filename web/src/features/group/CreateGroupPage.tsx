@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { useAuth } from '../../hooks/useAuth.js';
+import { celebrate } from '../moments/moments.js';
 import { createGroup } from './api.js';
 import { AppShell } from '../../components/Layout.js';
 import { Avatar, Button, ErrorNote, Field, Heading, Input } from '../../components/ui.js';
@@ -30,6 +31,12 @@ export function CreateGroupPage() {
         uid: user.uid,
         displayName,
         photoURL: user.photoURL,
+      });
+            const places = 1 + slots.filter((slot) => slot.trim()).length;
+      celebrate({
+        scene: 'group',
+        title: name.trim(),
+        note: places > 1 ? `The table is set for ${places}. Now send them the invite.` : 'Your group is ready',
       });
       navigate(`/group/${groupId}`, { replace: true });
     } catch (err) {

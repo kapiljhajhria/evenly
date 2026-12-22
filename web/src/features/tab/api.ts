@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   addDoc, deleteDoc, deleteField, doc, getDocs, onSnapshot, orderBy, query, serverTimestamp, updateDoc, writeBatch,
   type QueryDocumentSnapshot, type Timestamp,
@@ -6,6 +6,7 @@ import {
 import { localDateString, normalizeTab, tabExpenseFields, tabExpenses, type Expense, type StoredTab, type Tab, type TabBill, type WithId } from '@app/shared';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../lib/firebase.js';
+import { useLive, type Source } from '../../hooks/live.js';
 import { expensesCol, tabDoc, tabsCol } from '../../lib/paths.js';
 
 export type TabWithId = WithId<Tab<Timestamp>>;
@@ -112,26 +113,27 @@ export const updateSettledTab = httpsCallable<
   { updated: number; created: number; removed: number }
 >(functions, 'updateSettledTab');
 
-export function useTabs(groupId: string | undefined): { tabs: TabWithId[]; loading: boolean; error: Error | null } {
-  const [state, setState] = useState<{ tabs: TabWithId[]; loading: boolean; error: Error | null }>({
-    tabs: [],
-    loading: true,
-    error: null,
-  });
-  useEffect(() => {
-    if (!groupId) return;
-    return onSnapshot(
+export interface TabsState {
+  tabs: TabWithId[];
+  loading: boolean;
+  error: Error | null;
+}
+
+const TABS_LOADING: TabsState = { tabs: [], loading: true, error: null };
+
+export const tabsSource = (groupId: string): Source<TabsState> => ({
+  key: `tabs/${groupId}`,
+  initial: TABS_LOADING,
+  start: (emit) =>
+    onSnapshot(
       query(tabsCol(groupId), orderBy('createdAt', 'desc')),
-      (snap) =>
-        setState({
-          tabs: snap.docs.map(tabFromDoc),
-          loading: false,
-          error: null,
-        }),
-      (error) => setState({ tabs: [], loading: false, error }),
-    );
-  }, [groupId]);
-  return state;
+      (snap) => emit({ tabs: snap.docs.map(tabFromDoc), loading: false, error: null }),
+      (error) => emit({ tabs: [], loading: false, error }, true),
+    ),
+});
+
+export function useTabs(groupId: string | undefined): TabsState {
+  return useLive(groupId ? tabsSource(groupId) : null, TABS_LOADING);
 }
 
 /** The tab an expense came from, for showing it and for locking the expense. */

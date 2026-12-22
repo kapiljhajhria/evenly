@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+
 import { onSnapshot, query, where, type Timestamp } from 'firebase/firestore';
 import type { Group, Member, WithId } from '@app/shared';
 import { allMembers, groupDoc } from '../lib/paths.js';
+import { useLive, type Source } from './live.js';
 
 export interface MyGroup {
   group: WithId<Group<Timestamp>>;
@@ -30,16 +31,17 @@ function lastActivity(group: Group<Timestamp>): number {
   return group.lastExpenseAt?.toMillis() ?? group.createdAt?.toMillis() ?? 0;
 }
 
+const LOADING: MyGroupsState = { groups: [], loading: true, error: null };
+const NO_GROUPS: MyGroupsState = { groups: [], loading: false, error: null };
+
 export function useMyGroups(uid: string | undefined): MyGroupsState {
-  const [state, setState] = useState<MyGroupsState>({ groups: [], loading: true, error: null });
+  return useLive(uid ? myGroupsSource(uid) : null, NO_GROUPS);
+}
 
-  useEffect(() => {
-    if (!uid) {
-      setState({ groups: [], loading: false, error: null });
-      return;
-    }
-    setState({ groups: [], loading: true, error: null });
-
+export const myGroupsSource = (uid: string): Source<MyGroupsState> => ({
+  key: `mine/${uid}`,
+  initial: LOADING,
+  start: (emit) => {
     type Membership = { memberId: string; memberName: string; groupId: string };
     let memberships: Membership[] = [];
     let membershipsLoaded = false;
@@ -62,7 +64,7 @@ export function useMyGroups(uid: string | undefined): MyGroupsState {
           if (a.group.status !== b.group.status) return rank(a.group.status) - rank(b.group.status);
           return lastActivity(b.group) - lastActivity(a.group);
         });
-      setState({ groups, loading: false, error: null });
+      emit({ groups, loading: false, error: null });
     };
 
     const unsubscribe = onSnapshot(
@@ -113,14 +115,13 @@ export function useMyGroups(uid: string | undefined): MyGroupsState {
         }
         publish();
       },
-      (error) => setState({ groups: [], loading: false, error }),
+      (error) => emit({ groups: [], loading: false, error }, true),
     );
 
     return () => {
       unsubscribe();
       groupUnsubs.forEach((unsub) => unsub());
     };
-  }, [uid]);
+    },
+});
 
-  return state;
-}

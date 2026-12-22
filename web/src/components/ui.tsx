@@ -22,7 +22,7 @@ export function Button({
     <button
       {...props}
       disabled={props.disabled || busy}
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-btn px-5 text-base font-bold transition active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 ${BUTTON_STYLES[variant]} ${className}`}
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-btn px-5 text-base font-bold transition active:scale-[0.96] disabled:opacity-50 disabled:active:scale-100 ${BUTTON_STYLES[variant]} ${className}`}
     >
       {busy && <Spinner className="size-4" />}
       {children}
@@ -80,8 +80,18 @@ export function Segmented<T extends string>({
   options: readonly (readonly [T, string])[];
   onChange: (value: T) => void;
 }) {
+    const at = options.findIndex(([key]) => key === value);
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 rounded-xl bg-track p-1">
+    <div role="tablist" aria-label={label} className="relative flex gap-1 rounded-xl bg-track p-1">
+      {/* One raised piece that slides to the picked choice. All choices are equally wide. */}
+      <span
+        aria-hidden
+        className="absolute inset-y-1 left-1 rounded-lg bg-white ring-1 ring-slate-200 transition-transform duration-300 ease-(--ease) ring-inset"
+        style={{
+          width: `calc((100% - 0.5rem - ${options.length - 1} * 0.25rem) / ${options.length})`,
+          transform: `translateX(calc(${at} * (100% + 0.25rem)))`,
+        }}
+      />
       {options.map(([key, text]) => (
         <button
           key={key}
@@ -89,7 +99,7 @@ export function Segmented<T extends string>({
           role="tab"
           aria-selected={value === key}
           onClick={() => onChange(key)}
-          className="min-h-11 flex-1 rounded-lg px-1 text-base font-semibold text-slate-700 transition aria-selected:bg-white aria-selected:text-slate-900 aria-selected:ring-1 aria-selected:ring-slate-200 aria-selected:ring-inset"
+          className="relative min-h-11 min-w-0 flex-1 rounded-lg px-1 text-base font-semibold text-slate-700 transition aria-selected:text-slate-900"
         >
           {text}
         </button>
@@ -123,7 +133,7 @@ export function Switch({
       />
       <span
         aria-hidden
-        className="relative block h-[30px] w-[52px] rounded-full bg-slate-500 transition peer-checked:bg-brand-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-600 peer-disabled:opacity-50 after:absolute after:top-[3px] after:left-[3px] after:size-6 after:rounded-full after:bg-paper after:transition peer-checked:after:translate-x-[22px] peer-checked:after:bg-on-solid"
+        className="relative block h-[30px] w-[52px] rounded-full bg-slate-500 transition peer-checked:bg-brand-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-600 peer-disabled:opacity-50 after:absolute after:top-[3px] after:left-[3px] after:size-6 after:rounded-full after:bg-paper after:transition after:duration-300 after:ease-(--spring) peer-checked:after:translate-x-[22px] peer-checked:after:bg-on-solid"
       />
     </span>
   );
@@ -135,6 +145,15 @@ export function Spinner({ className = 'size-5' }: { className?: string }) {
       <circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
       <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
     </svg>
+  );
+}
+
+/** For one part of a page still on its way; late to appear, so a quick answer shows no spinner at all. */
+export function Loading() {
+  return (
+    <div className="appear-late flex justify-center py-10 text-slate-400">
+      <Spinner className="size-6" />
+    </div>
   );
 }
 

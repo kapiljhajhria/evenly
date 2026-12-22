@@ -7,6 +7,7 @@ import { useGroup, useMembers } from '../../hooks/useGroup.js';
 import { useDirectDebts } from '../../hooks/useDebts.js';
 import { useUpiIds } from '../../hooks/useUpiIds.js';
 import { allInSummary } from '../group/AllInCard.js';
+import { celebrate } from '../moments/moments.js';
 import { addSettlement } from './api.js';
 import { ChevronIcon, AppShell } from '../../components/Layout.js';
 import {
@@ -109,6 +110,20 @@ export function SettleUpPage() {
         unconfirmed: receiverUid !== null && receiverUid !== user.uid,
       });
       await queuePicked(user.uid, groupId, settlementId, files, pending);
+            // Is that one of the suggested payments, in full? Then say how many are left.
+      const clears = plan.some((t) => t.from === payer && t.to === receiver && t.amountPaise === paise);
+      const left = plan.length - 1;
+      const allEven = clears && left === 0;
+      celebrate({
+        scene: allEven ? 'even' : 'payment',
+        title: allEven ? 'Everyone is even.' : `${nameOf(payer)} paid ${receiver === myMemberId ? 'you' : nameOf(receiver)}`,
+        amountPaise: paise,
+        note: allEven ? `Nothing left to settle in ${group.name}` : clears ? `${left} ${left === 1 ? 'payment' : 'payments'} to go` : 'Payment recorded',
+        entryId: settlementId,
+        between: [payer, receiver],
+        members,
+        me: myMemberId,
+      });
       navigate(`/group/${groupId}`, { replace: true });
     } catch (err) {
       setError((err as Error).message);

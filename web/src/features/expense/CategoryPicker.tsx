@@ -2,6 +2,11 @@ import { useState } from 'react';
 import { categoryInfo, MAX_CATEGORY_LENGTH, normalizeCategory, PRESET_CATEGORIES } from '@app/shared';
 import { Button, Input } from '../../components/ui.js';
 
+/** How an icon moves as it is picked; the rest hop. */
+const PICK_MOVES: Record<string, string> = {
+  transport: 'pick-drive', groceries: 'pick-drive', travel: 'pick-fly', drinks: 'pick-tip', fuel: 'pick-tip', activities: 'pick-tip',
+};
+
 /**
  * One category per expense: tap a chip to pick it, tap it again to clear.
  * Custom names already used in the group sit after the presets, so everyone
@@ -64,7 +69,7 @@ export function CategoryPicker({
                   : 'bg-white text-slate-900 ring-1 ring-slate-200 ring-inset hover:ring-slate-400'
               }`}
             >
-              <span aria-hidden className="text-base leading-none">
+              <span aria-hidden className={`text-base leading-none ${on ? `pick ${PICK_MOVES[chip.key] ?? ''}` : ''}`}>
                 {chip.emoji}
               </span>
               {chip.label}

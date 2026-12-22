@@ -115,7 +115,7 @@ export function SplitEditor({
                 />
                 <span
                   aria-hidden
-                  className="absolute inset-y-0 left-0 transition-[width] duration-200"
+                  className="absolute inset-y-0 left-0 transition-[width] duration-300 ease-(--ease)"
                   style={{ width: `${fill}%`, background: style.background }}
                 />
                 {isIn ? (

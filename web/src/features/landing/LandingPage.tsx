@@ -108,7 +108,7 @@ const FEATURES: { heading: string; items: [string, string][] }[] = [
       ['Weekly summary', 'Monday morning: what was added last week, and where you stand.'],
       ['What’s new since last time', 'A per-group digest of everything others added, plus an icon badge.'],
       ['Your date format', 'Pick how dates look on your device; everyone else is unaffected.'],
-      ['Six themes, light and dark', 'Automatic matches your iPhone or Android phone, or pick a look yourself. Dark mode is one tap from any page.'],
+      ['Six themes, light and dark', 'Automatic matches your iPhone or Android phone, or pick a look yourself. Dark mode is one tap from any page, in dark grey or pitch black.'],
     ],
   },
 ];

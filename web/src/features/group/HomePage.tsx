@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { netFor } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
@@ -8,6 +8,7 @@ import { AppShell, DOCK_BUTTON, PlusIcon } from '../../components/Layout.js';
 import { Button, EmptyState, ErrorNote, Heading, Money, rupees, Spinner } from '../../components/ui.js';
 import { NewActivityPill } from '../activity/WhatsNew.js';
 import { setAppBadge } from '../activity/badge.js';
+import { useTween } from '../../lib/useTween.js';
 import { AmountBar, Figure, TwoBars } from './GroupHero.js';
 import { InstallCard } from '../install/InstallCard.js';
 import { NotificationsNudge } from '../notifications/NotificationsNudge.js';
@@ -40,7 +41,7 @@ export function HomePage() {
     <AppShell
       title="Your groups"
       width="wide"
-      hero={live.length > 0 ? <Overall owed={owedTotal} owe={oweTotal} /> : undefined}
+      hero={live.length > 0 ? <Overall id={user?.uid ?? ''} owed={owedTotal} owe={oweTotal} /> : undefined}
       dock={
         groups.length > 0 && (
           <Link to="/new" className="w-full sm:max-w-72">
@@ -89,7 +90,7 @@ export function HomePage() {
             {live.length} {live.length === 1 ? 'group' : 'groups'}
           </Heading>
           <ul className="divide-y divide-slate-200 border-y border-slate-200 lg:grid lg:grid-cols-2 lg:gap-x-12">
-            {live.map(({ group, memberId }) => {
+            {live.map(({ group, memberId }, index) => {
               const net = netFor(group.balances ?? {}, memberId);
               const open = group.status === 'active' && net !== 0;
               return (
@@ -98,7 +99,7 @@ export function HomePage() {
                     to={`/group/${group.id}`}
                     className="group flex min-h-[88px] items-center gap-3.5 py-3 transition active:opacity-70"
                   >
-                    <GapBars gap={open ? net / largest : 0} quiet={group.status !== 'active'} />
+                    <GapBars index={index} gap={open ? net / largest : 0} quiet={group.status !== 'active'} />
                     <span className="min-w-0 flex-1">
                       <span className="line-clamp-2 text-lg leading-snug font-semibold break-words group-hover:underline group-hover:underline-offset-4">
                         {group.name}
@@ -148,7 +149,10 @@ export function HomePage() {
 }
 
 /** Every group together: what you are owed over what you owe, and the difference. */
-function Overall({ owed, owe }: { owed: number; owe: number }) {
+function Overall({ id, owed, owe }: { id: string; owed: number; owe: number }) {
+  const most = useTween(`home/${id}/most`, Math.max(owed, owe));
+  const least = useTween(`home/${id}/least`, Math.min(owed, owe));
+  const gap = useTween(`home/${id}/gap`, Math.abs(owed - owe));
   if (owed === owe) {
     return (
       <div className="max-w-2xl space-y-4">
@@ -168,7 +172,7 @@ function Overall({ owed, owe }: { owed: number; owe: number }) {
     return (
       <div className="py-2">
         <Figure
-          figure={rupees(Math.max(owed, owe))}
+          figure={rupees(most)}
           note={ahead ? 'owed to you, and you owe nothing' : 'you owe, and nobody owes you'}
         />
       </div>
@@ -178,10 +182,10 @@ function Overall({ owed, owe }: { owed: number; owe: number }) {
     <div className="max-w-2xl">
       <TwoBars
         label={ahead ? 'Owed to you' : 'You owe'}
-        amount={Math.max(owed, owe)}
-        part={smaller}
+        amount={most}
+        part={least}
         partClassName="bg-(--person-1)"
-        figure={rupees(Math.abs(owed - owe))}
+        figure={rupees(gap)}
         note={ahead ? `ahead, after the ${rupees(owe)} you owe` : `to pay, after the ${rupees(owed)} owed to you`}
       />
     </div>
@@ -189,15 +193,15 @@ function Overall({ owed, owe }: { owed: number; owe: number }) {
 }
 
 /** Two bars as uneven as the group is for you, against your largest balance; level when it is settled. */
-function GapBars({ gap, quiet }: { gap: number; quiet: boolean }) {
+function GapBars({ gap, quiet, index }: { gap: number; quiet: boolean; index: number }) {
   const short = `${100 - Math.min(1, Math.abs(gap)) * 82}%`;
   return (
-    <span aria-hidden className={`block w-[58px] shrink-0 space-y-1 ${quiet ? 'opacity-40' : ''}`}>
+    <span aria-hidden className={`block w-[58px] shrink-0 space-y-1 ${quiet ? 'opacity-40' : ''}`} style={{ '--i': index } as CSSProperties}>
       <span className="block h-[17px] rounded-[5px] bg-track">
-        <span className="block h-full rounded-[5px] bg-slate-900" style={{ width: gap < 0 ? short : '100%' }} />
+        <span className="grow-x block h-full rounded-[5px] bg-slate-900" style={{ width: gap < 0 ? short : '100%' }} />
       </span>
       <span className="block h-[17px] rounded-[5px] bg-track">
-        <span className="block h-full rounded-[5px] bg-(--person-0)" style={{ width: gap > 0 ? short : '100%' }} />
+        <span className="grow-x block h-full rounded-[5px] bg-(--person-0)" style={{ width: gap > 0 ? short : '100%' }} />
       </span>
     </span>
   );

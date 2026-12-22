@@ -1,19 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 import { useAuth } from '../../hooks/useAuth.js';
-import { useOnline } from '../../hooks/useOnline.js';
-import { useGroup, useMembers } from '../../hooks/useGroup.js';
-import { useDirectDebts } from '../../hooks/useDebts.js';
-import { useComments, useDeletedExpenses, useExpenses, useUnconfirmedExpenses } from '../../hooks/useExpenses.js';
-import { isDeleted, netFor } from '@app/shared';
-import { AppShell, ChevronIcon, DOCK_BUTTON, PlusIcon } from '../../components/Layout.js';
-import { Button, EmptyState, ErrorNote, FullPageSpinner, Heading } from '../../components/ui.js';
+import { useComments, useDeletedExpenses, useUnconfirmedExpenses } from '../../hooks/useExpenses.js';
+import { isDeleted } from '@app/shared';
+import { ChevronIcon } from '../../components/Layout.js';
+import { ErrorNote, Heading, Loading } from '../../components/ui.js';
 import { BalancesView } from './BalancesView.js';
-import { GroupHero } from './GroupHero.js';
-import { GroupNav, MembersLink } from './GroupNav.js';
-import { memberSides } from './totals.js';
+import { useGroupContext } from './GroupShell.js';
 import { AllInCard } from './AllInCard.js';
-import { EditableGroupName } from './EditableGroupName.js';
+
 import { ExpenseList } from '../expense/ExpenseList.js';
 import { ExportButton } from '../export/ExportButton.js';
 import { DeleteGroupCard, DeletedGroupPanel } from './DeleteGroupCard.js';
@@ -23,15 +18,12 @@ import { useActivitySince, useLastSeen } from '../activity/useActivity.js';
 import { WhatsNew } from '../activity/WhatsNew.js';
 import { OpenTabsStrip } from '../tab/OpenTabsStrip.js';
 
+/** A group's own three parts: expenses, balances and export. The frame is GroupShell. */
 export function GroupPage() {
-  const { id: groupId } = useParams<{ id: string }>();
+  const { groupId, group, section, members, byId, myMemberId, debts, debtsLoading, feed } = useGroupContext();
   const { user } = useAuth();
-  const [params] = useSearchParams();
-  const { group, loading, error } = useGroup(groupId);
-  const online = useOnline();
-  const { members, byId } = useMembers(groupId);
-  const { debts, loading: debtsLoading } = useDirectDebts(groupId, group);
-  const { expenses, loading: expensesLoading, hasMore, loadMore, error: expensesError } = useExpenses(groupId);
+  
+    const { expenses, loading: expensesLoading, hasMore, loadMore, error: expensesError } = feed;
   const comments = useComments(groupId);
   const unconfirmed = useUnconfirmedExpenses(groupId);
   const deleted = useDeletedExpenses(groupId);
@@ -69,26 +61,7 @@ export function GroupPage() {
   }, [markSeen, groupId]);
   const activitySince = useActivitySince(groupId, since && since.groupId === groupId ? since.ms : null);
 
-  // Offline and not loaded: the doc reads as missing, which would otherwise
-  // say "This group is not available to you".
-  if (!online && (loading || !group)) {
-    return (
-      <AppShell title="Group" back="/">
-        <EmptyState title="You're offline" body="This group will load as soon as you're connected again." />
-      </AppShell>
-    );
-  }
-  if (loading) return <FullPageSpinner />;
-  if (error || !group || !groupId) {
-    return (
-      <AppShell title="Group" back="/">
-        <ErrorNote>{error?.message ?? 'This group is not available to you.'}</ErrorNote>
-      </AppShell>
-    );
-  }
-
-  const myMemberId = members.find((m) => m.uid === user?.uid)?.id ?? null;
-  const isCreator = group.createdBy === user?.uid;
+    const isCreator = group.createdBy === user?.uid;
   const isActive = group.status === 'active';
   
   const exportMembers = members.map((m) => ({ id: m.id, name: m.name, uid: m.uid }));
@@ -105,16 +78,10 @@ export function GroupPage() {
         })
       : [];
 
-  const view = params.get('view');
-  const current = view === 'balances' || view === 'export' ? view : 'expenses';
-  const hasExpenses = Boolean(group.lastExpenseAt);
+  
   const balances = group.balances ?? {};
   const simplify = group.simplifyDebts === true;
-  // Only when the whole list is loaded; a long group shows its balance alone.
-  const sides =
-    myMemberId && !expensesLoading && !hasMore ? memberSides(expenses, myMemberId, netFor(balances, myMemberId)) : null;
-
-  const statusCard =
+    const statusCard =
     group.status === 'deleted' ? (
       <DeletedGroupPanel
         groupId={groupId}
@@ -162,45 +129,7 @@ export function GroupPage() {
     );
 
   return (
-    <AppShell
-      title={
-        isCreator && isActive ? <EditableGroupName groupId={groupId} name={group.name} /> : group.name
-      }
-      back="/"
-      width="wide"
-      members={members}
-      me={myMemberId}
-      action={<MembersLink groupId={groupId} members={members} />}
-      hero={
-        current === 'expenses' && myMemberId && hasExpenses ? (
-          <GroupHero
-            groupId={groupId}
-            balances={balances}
-            debts={debts}
-            simplify={simplify}
-            members={members}
-            me={myMemberId}
-            sides={sides}
-          />
-        ) : undefined
-      }
-      nav={<GroupNav groupId={groupId} current={current} hasExpenses={hasExpenses} />}
-      dock={
-        isActive && (
-          <>
-            <Link to={`/group/${groupId}/add`} className="flex-[1.5] lg:max-w-72">
-              <Button className={DOCK_BUTTON}>
-                <PlusIcon /> Add expense
-              </Button>
-            </Link>
-            <Link to={`/group/${groupId}/settle`} className="flex-1 lg:max-w-52">
-              <Button variant="secondary" className={DOCK_BUTTON}>Settle up</Button>
-            </Link>
-          </>
-        )
-      }
-    >
-      {current === 'balances' ? (
+        section === 'balances' ? (
         <div className="max-w-2xl">
           <BalancesView
             groupId={groupId}
@@ -214,7 +143,7 @@ export function GroupPage() {
             canAct={isActive && myMemberId !== null}
           />
         </div>
-      ) : current === 'export' ? (
+      ) : section === 'export' ? (
         <div className="max-w-2xl space-y-6">
           <section className="space-y-4">
             <div className="space-y-1">
@@ -276,7 +205,7 @@ export function GroupPage() {
 
             <ErrorNote>{expensesError?.message}</ErrorNote>
 
-            <ExpenseList
+                        {expensesLoading ? <Loading /> : <ExpenseList
               groupId={groupId}
               // Deleted entries live on the Deleted page, not in the running list.
               expenses={expenses.filter((expense) => !isDeleted(expense))}
@@ -287,8 +216,8 @@ export function GroupPage() {
               groupActive={isActive}
               hasMore={hasMore}
               onLoadMore={loadMore}
-              comments={comments}
-            />
+                            comments={comments}
+            />}
           </div>
 
           <aside className="space-y-4">
@@ -306,7 +235,6 @@ export function GroupPage() {
             )}
           </aside>
         </div>
-      )}
-    </AppShell>
+            )
   );
 }

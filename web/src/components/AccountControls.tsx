@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useAuth } from '../hooks/useAuth.js';
+import { revealTheme } from '../lib/transitions.js';
 import { usePreferences } from '../stores/preferences.js';
 import { PeopleProvider } from './people.js';
 import { Avatar } from './ui.js';
@@ -37,7 +38,7 @@ function ThemeToggle() {
   return (
     <button
       type="button"
-      onClick={() => setAppearance(dark ? 'light' : 'dark')}
+      onClick={(event) => revealTheme(event, () => setAppearance(dark ? 'light' : 'dark'))}
       aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
       title={dark ? 'Light mode' : 'Dark mode'}
       className="grid size-11 place-items-center rounded-xl transition hover:bg-current/10 active:scale-95"
@@ -104,7 +105,7 @@ function AccountMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute top-full right-0 z-30 mt-1 w-60 overflow-hidden rounded-xl bg-white p-1.5 text-slate-900 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.35)] ring-1 ring-slate-200"
+          className="settle-in absolute top-full right-0 z-30 mt-1 w-60 overflow-hidden rounded-xl bg-white p-1.5 text-slate-900 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.35)] ring-1 ring-slate-200"
         >
           <p className="truncate px-3 pt-2 pb-2.5 text-xs text-slate-500">
             Signed in as <span className="font-medium text-slate-800">{displayName ?? user.email}</span>

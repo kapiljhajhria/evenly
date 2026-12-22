@@ -12,6 +12,7 @@ import { useAuth } from '../../hooks/useAuth.js';
 import { useGroup, useMembers } from '../../hooks/useGroup.js';
 import { useAllExpenses } from '../../hooks/useExpenses.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
+import { celebrate } from '../moments/moments.js';
 import { AppShell, DOCK_BUTTON } from '../../components/Layout.js';
 import { DateField } from '../../components/DateField.js';
 import { Avatar, Button, Card, CONTROL, ErrorNote, Field, FullPageSpinner, Heading, Input, Panel, rupees, Segmented } from '../../components/ui.js';
@@ -847,7 +848,13 @@ function SettleCard({
     setBusy(true);
     setError(null);
     try {
-      await settleTab({ groupId, tab, paidPaise, endDate, paidBy: payer, splitWith: sharers, uid });
+            await settleTab({ groupId, tab, paidPaise, endDate, paidBy: payer, splitWith: sharers, uid });
+      celebrate({
+        scene: 'tab',
+        title: `${tab.name} is settled`,
+        amountPaise: paidPaise,
+        note: `${count} ${count === 1 ? 'expense' : 'expenses'} added to the group`,
+      });
       navigate(`/group/${groupId}`, { replace: true });
     } catch (err) {
       setError((err as Error).message);
@@ -897,7 +904,7 @@ function SettleCard({
               <span className="relative transition group-not-aria-pressed:opacity-35">
                 <Avatar id={m.id} name={m.name} photoURL={m.photoURL} className="size-11" />
                 {sharers.includes(m.id) && (
-                  <span aria-hidden className="absolute -right-1.5 -bottom-1 grid size-5 place-items-center rounded-full bg-emerald-600 text-on-tone ring-2 ring-paper">
+                  <span aria-hidden className="pop-in absolute -right-1.5 -bottom-1 grid size-5 place-items-center rounded-full bg-emerald-600 text-on-tone ring-2 ring-paper">
                     <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth="3.5">
                       <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>

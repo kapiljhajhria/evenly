@@ -14,6 +14,7 @@ import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { useGroup, useMembers } from '../../hooks/useGroup.js';
 import { useComments, useExpense, useExpenses } from '../../hooks/useExpenses.js';
 import { ExpenseHistory } from './ExpenseHistory.js';
+import { celebrate } from '../moments/moments.js';
 import { expensePermissions, restoreExpense, updateExpense } from './api.js';
 import { ExpenseForm } from './ExpenseForm.js';
 import { CategoryPicker } from './CategoryPicker.js';
@@ -156,7 +157,7 @@ export function EditExpensePage() {
     <AppShell
       title={isSettlement ? 'Edit settlement' : 'Edit expense'}
       back={back}
-      width={isSettlement ? 'narrow' : 'medium'}
+      width={isSettlement ? 'narrow' : 'wide'}
       members={members}
       me={myMemberId}
       action={
@@ -217,6 +218,13 @@ export function EditExpensePage() {
                     splitInputs: values.splitInputs,
                   }),
             },
+          });
+                    celebrate({
+            scene: 'edited',
+            title: values.description.trim() || 'Payment',
+            amountPaise: values.amountPaise,
+            note: 'Changes saved',
+            entryId: expenseId,
           });
           navigate(back, { replace: true });
         }}
@@ -369,7 +377,8 @@ function DeletedNotice({
             setBusy(true);
             setError(null);
             try {
-              await restoreExpense(groupId, expenseId);
+                            await restoreExpense(groupId, expenseId);
+              celebrate({ scene: 'restored', title: 'Restored', note: 'It counts in the balances again', entryId: expenseId });
             } catch (err) {
               setError((err as Error).message);
               setBusy(false);

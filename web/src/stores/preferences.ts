@@ -2,8 +2,8 @@ import { create } from 'zustand';
 import type { DateFormat } from '@app/shared';
 import { DEFAULT_DISPLAY_DATE_FORMAT, DEFAULT_INPUT_DATE_FORMAT, isDateFormat } from '@app/shared';
 import { readLocal, writeLocal } from '../lib/storage.js';
-import type { Appearance, MaterialColor, ThemeChoice } from '../lib/theme.js';
-import { isAppearance, isMaterialColor, isThemeChoice } from '../lib/theme.js';
+import type { Appearance, DarkStyle, MaterialColor, ThemeChoice } from '../lib/theme.js';
+import { isAppearance, isDarkStyle, isMaterialColor, isThemeChoice } from '../lib/theme.js';
 
 /**
  * Per-device display preferences. Kept in localStorage, not Firestore: they
@@ -16,6 +16,7 @@ const INPUT_KEY = 'evenly.dateFormat.input';
 const AUTO_LOCATION_KEY = 'evenly.autoLocation';
 const THEME_KEY = 'evenly.theme';
 const APPEARANCE_KEY = 'evenly.appearance';
+const DARK_STYLE_KEY = 'evenly.theme.dark';
 const MATERIAL_COLOR_KEY = 'evenly.theme.material';
 
 const load = (key: string, fallback: DateFormat): DateFormat => {
@@ -38,6 +39,9 @@ interface PreferencesState {
   setTheme: (theme: ThemeChoice) => void;
   appearance: Appearance;
   setAppearance: (appearance: Appearance) => void;
+    /** Which dark: only matters while the app is dark. */
+  darkStyle: DarkStyle;
+  setDarkStyle: (style: DarkStyle) => void;
   /** Only shows with the Android theme. */
   materialColor: MaterialColor;
   setMaterialColor: (color: MaterialColor) => void;
@@ -50,6 +54,10 @@ const loadTheme = (): ThemeChoice => {
 const loadAppearance = (): Appearance => {
   const saved = readLocal(APPEARANCE_KEY);
   return isAppearance(saved) ? saved : 'system';
+};
+const loadDarkStyle = (): DarkStyle => {
+  const saved = readLocal(DARK_STYLE_KEY);
+  return isDarkStyle(saved) ? saved : 'grey';
 };
 const loadMaterialColor = (): MaterialColor => {
   const saved = readLocal(MATERIAL_COLOR_KEY);
@@ -82,6 +90,11 @@ export const usePreferences = create<PreferencesState>((set) => ({
     writeLocal(APPEARANCE_KEY, appearance);
     set({ appearance });
   },
+    darkStyle: loadDarkStyle(),
+  setDarkStyle: (style) => {
+    writeLocal(DARK_STYLE_KEY, style);
+    set({ darkStyle: style });
+  },
   materialColor: loadMaterialColor(),
   setMaterialColor: (color) => {
     writeLocal(MATERIAL_COLOR_KEY, color);
@@ -98,10 +111,11 @@ if (typeof window !== 'undefined') {
         inputDateFormat: load(INPUT_KEY, DEFAULT_INPUT_DATE_FORMAT),
       });
     }
-    if (event.key === THEME_KEY || event.key === APPEARANCE_KEY || event.key === MATERIAL_COLOR_KEY) {
+        if ([THEME_KEY, APPEARANCE_KEY, DARK_STYLE_KEY, MATERIAL_COLOR_KEY].includes(event.key ?? '')) {
       usePreferences.setState({
         theme: loadTheme(),
         appearance: loadAppearance(),
+                darkStyle: loadDarkStyle(),
         materialColor: loadMaterialColor(),
       });
     }

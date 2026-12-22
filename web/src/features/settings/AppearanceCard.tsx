@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import type { ChangeEvent, ReactNode } from 'react';
 import { Card, Heading } from '../../components/ui.js';
-import type { Appearance, MaterialColor, ThemeChoice, ThemeFamily } from '../../lib/theme.js';
-import { APPEARANCES, MATERIAL_COLORS, THEME_CHOICES, currentPlatform, resolveFamily } from '../../lib/theme.js';
+import type { Appearance, DarkStyle, MaterialColor, ThemeChoice, ThemeFamily } from '../../lib/theme.js';
+import { APPEARANCES, DARK_STYLES, MATERIAL_COLORS, THEME_CHOICES, currentPlatform, resolveFamily } from '../../lib/theme.js';
+import { revealTheme } from '../../lib/transitions.js';
 import { usePreferences } from '../../stores/preferences.js';
 
 /** Literal colours: each swatch must show its own theme, not the one in use. */
@@ -28,12 +29,30 @@ const APPEARANCE_LABELS: Record<Appearance, string> = { system: 'Like my device'
 
 const MATERIAL_SWATCHES: Record<MaterialColor, { name: string; color: string }> = {
   sage: { name: 'Sage', color: '#1e6b4c' },
+  moss: { name: 'Moss', color: '#536324' },
+  honey: { name: 'Honey', color: '#765512' },
   clay: { name: 'Clay', color: '#854a2e' },
+  rose: { name: 'Rose', color: '#86444e' },
+  berry: { name: 'Berry', color: '#804564' },
+  sky: { name: 'Sky', color: '#29608b' },
   teal: { name: 'Teal', color: '#03696d' },
+  stone: { name: 'Stone', color: '#455650' },
+};
+
+const DARK_LABELS: Record<DarkStyle, { name: string; hint: string; page: string; bar: string }> = {
+  grey: { name: 'Dark grey', hint: 'Softer on the eyes', page: '#1d2024', bar: '#3a4047' },
+  black: { name: 'Pitch black', hint: 'For AMOLED screens', page: '#000000', bar: '#26292d' },
+};
+
+/** Repaint from where the tap was; from the keyboard, from the middle. */
+const from = (event: ChangeEvent<HTMLInputElement>) => {
+  const box = event.target.closest('label')?.getBoundingClientRect();
+  return box ? { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 } : null;
 };
 
 export function AppearanceCard() {
-  const { theme, setTheme, appearance, setAppearance, materialColor, setMaterialColor } = usePreferences();
+  const { theme, setTheme, appearance, setAppearance, darkStyle, setDarkStyle, materialColor, setMaterialColor } =
+    usePreferences();
   const platform = currentPlatform();
   const family = resolveFamily(theme, platform);
 
@@ -54,7 +73,7 @@ export function AppearanceCard() {
                 name="appearance"
                 value={value}
                 checked={appearance === value}
-                onChange={() => setAppearance(value)}
+                onChange={(event) => revealTheme(from(event), () => setAppearance(value))}
                 className="sr-only"
               />
               {APPEARANCE_LABELS[value]}
@@ -62,6 +81,42 @@ export function AppearanceCard() {
           ))}
         </div>
       </fieldset>
+
+            {/* High contrast is black already, and says nothing in light mode. */}
+      {appearance !== 'light' && family !== 'contrast' && (
+        <fieldset className="settle-in">
+          <legend className="mb-2 text-sm font-semibold">When it’s dark</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {DARK_STYLES.map((value) => (
+              <label
+                key={value}
+                className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-300 transition ring-inset hover:ring-slate-400 has-[:checked]:ring-2 has-[:checked]:ring-brand-500 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-600"
+              >
+                <input
+                  type="radio"
+                  name="dark-style"
+                  value={value}
+                  checked={darkStyle === value}
+                  onChange={(event) => revealTheme(from(event), () => setDarkStyle(value))}
+                  className="sr-only"
+                />
+                <span
+                  aria-hidden
+                  className="grid size-9 shrink-0 content-center gap-1 rounded-lg px-1.5 ring-1 ring-slate-300"
+                  style={{ background: DARK_LABELS[value].page }}
+                >
+                  <span className="h-1.5 rounded-full bg-[#edf2f4]" />
+                  <span className="h-1.5 w-3/5 rounded-full" style={{ background: DARK_LABELS[value].bar }} />
+                </span>
+                <span className="min-w-0 text-base leading-tight font-semibold">
+                  {DARK_LABELS[value].name}
+                  <span className="block text-xs font-normal text-slate-500">{DARK_LABELS[value].hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       <fieldset>
         <legend className="sr-only">Style</legend>
@@ -71,7 +126,7 @@ export function AppearanceCard() {
               key={value}
               name="theme"
               checked={theme === value}
-              onChange={() => setTheme(value)}
+              onChange={(event) => revealTheme(from(event), () => setTheme(value))}
               preview={<Preview family={resolveFamily(value, platform)} />}
             >
               {THEME_LABELS[value]}
@@ -98,7 +153,7 @@ export function AppearanceCard() {
                   name="material-color"
                   value={value}
                   checked={materialColor === value}
-                  onChange={() => setMaterialColor(value)}
+                  onChange={(event) => revealTheme(from(event), () => setMaterialColor(value))}
                   className="sr-only"
                 />
                 <span aria-hidden className="size-7 rounded-full" style={{ background: MATERIAL_SWATCHES[value].color }} />
@@ -121,7 +176,7 @@ function Choice({
 }: {
   name: string;
   checked: boolean;
-  onChange: () => void;
+    onChange: (event: ChangeEvent<HTMLInputElement>) => void;
   preview: ReactNode;
   children: ReactNode;
 }) {

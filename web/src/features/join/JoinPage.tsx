@@ -5,6 +5,7 @@ import { getJoinInfo, joinGroup, type JoinInfo } from '../group/api.js';
 import { Avatar, Button, ErrorNote, FullPageSpinner, Heading, Panel, Spinner } from '../../components/ui.js';
 import { isInAppWebview } from '../../lib/webview.js';
 import { WebviewBanner } from './WebviewBanner.js';
+import { celebrate } from '../moments/moments.js';
 import { BuildStamp, ChevronIcon, Logo } from '../../components/Layout.js';
 
 function callableMessage(error: unknown): string {
@@ -76,7 +77,8 @@ export function JoinPage() {
     setClaiming(memberId);
     setError(null);
     try {
-      await joinGroup({ groupId, token, memberId });
+            await joinGroup({ groupId, token, memberId });
+      celebrate({ scene: 'joined', title: 'You’re in', note: info.groupName });
       navigate(`/group/${groupId}`, { replace: true });
     } catch (err) {
       setError(callableMessage(err));

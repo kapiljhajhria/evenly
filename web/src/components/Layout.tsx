@@ -30,13 +30,14 @@ export function Logo({ className = '' }: { className?: string }) {
   );
 }
 
+/** One frame for every page, so its edges never move between them. */
+const CONTAINER = 'mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8';
+
 const WIDTHS = {
-  /** Forms and single-column screens: comfortable on a laptop, unchanged on a phone. */
+  /** Forms and single-column screens: a readable line, from the same left edge. */
   narrow: 'max-w-2xl',
-  /** Two-column forms: add / edit expense. */
-  medium: 'max-w-5xl',
-  /** Dashboards: the home grid and the group's two columns. */
-  wide: 'max-w-6xl',
+  /** Two columns on a laptop. */
+  wide: '',
 } as const;
 
 const NO_ONE: readonly WithId<Member<Timestamp>>[] = [];
@@ -53,7 +54,8 @@ export function AppShell({
   width = 'narrow',
   members = NO_ONE,
   me = null,
-  hero,
+    hero,
+  heroOn = 'always',
   nav,
   dock,
   children,
@@ -65,19 +67,20 @@ export function AppShell({
   /** The group's members and which one you are, so each has one colour on the page. */
   members?: readonly WithId<Member<Timestamp>>[];
   me?: string | null;
-  hero?: ReactNode;
+    hero?: ReactNode;
+  heroOn?: 'always' | 'laptop';
   nav?: ReactNode;
   dock?: ReactNode;
   children: ReactNode;
 }) {
-  const container = `mx-auto w-full ${WIDTHS[width]} px-4 sm:px-6 lg:px-8`;
+  
   return (
     <PeopleProvider members={members} me={me}>
       <div className="flex min-h-dvh flex-col">
         <header
-          className={`sticky top-0 z-20 bg-head text-on-head ${hero || nav ? '' : 'shadow-[0_1px_0_var(--color-slate-200)]'}`}
+          className={`vt-head sticky top-0 z-20 bg-head text-on-head ${hero || nav ? '' : 'shadow-[0_1px_0_var(--color-slate-200)]'}`}
         >
-          <div className={`${container} flex h-14 items-center gap-1 sm:gap-3`}>
+          <div className={`${CONTAINER} flex h-14 items-center gap-1 sm:gap-3`}>
             <Link to="/" aria-label="Evenly — your groups" className="mr-1 hidden shrink-0 rounded-lg md:block">
               <LogoMark className="size-8" />
             </Link>
@@ -100,21 +103,23 @@ export function AppShell({
           </div>
         </header>
         {hero && (
-          <div className="bg-head text-on-head">
-            <div className={`${container} pt-1 pb-4`}>{hero}</div>
+          <div className={`vt-hero bg-head text-on-head ${heroOn === 'laptop' ? 'hidden lg:block' : ''}`}>
+            <div className={`${CONTAINER} pt-1 pb-4`}>{hero}</div>
           </div>
         )}
         {nav && (
-          <div className="sticky top-14 z-10 border-b border-slate-200 bg-paper">
-            <div className={container}>{nav}</div>
+          <div className="vt-nav sticky top-14 z-10 border-b border-slate-200 bg-paper">
+            <div className={CONTAINER}>{nav}</div>
           </div>
         )}
-        <main className={`${container} flex-1 space-y-5 py-5 sm:py-6 lg:py-8`}>{children}</main>
-        <BuildStamp className={container} />
+        <main className={`${CONTAINER} flex-1 py-5 sm:py-6 lg:py-8`}>
+          <div className={`space-y-5 ${WIDTHS[width]}`}>{children}</div>
+        </main>
+        <BuildStamp className={CONTAINER} />
         {dock && (
           // The body keeps a gap for the iOS home indicator; the dock covers it.
-          <div className="sticky bottom-0 z-20 mb-[calc(env(safe-area-inset-bottom)*-1)] border-t border-slate-200 bg-paper pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
-            <div className={`${container} flex gap-2`}>{dock}</div>
+          <div className="vt-dock sticky bottom-0 z-20 mb-[calc(env(safe-area-inset-bottom)*-1)] border-t border-slate-200 bg-paper pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+            <div className={`${CONTAINER} flex gap-2`}>{dock}</div>
           </div>
         )}
       </div>

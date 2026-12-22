@@ -6,6 +6,7 @@ import { useGroup, useMembers } from '../../hooks/useGroup.js';
 import { useDeletedExpenses } from '../../hooks/useExpenses.js';
 import { useExpenseTabs } from '../tab/api.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
+import { celebrate } from '../moments/moments.js';
 import { AppShell } from '../../components/Layout.js';
 import { Avatar, EmptyState, ErrorNote, FullPageSpinner, rupees } from '../../components/ui.js';
 import { expensePermissions, restoreExpense } from './api.js';
@@ -81,7 +82,14 @@ export function DeletedPage() {
                           setBusy(expense.id);
                           setError(null);
                           try {
-                            await restoreExpense(groupId, expense.id);
+                                                        await restoreExpense(groupId, expense.id);
+                            celebrate({
+                              scene: 'restored',
+                              title: expense.description,
+                              amountPaise: expense.amountPaise,
+                              note: 'Back in the list and the balances',
+                              entryId: expense.id,
+                            });
                           } catch (err) {
                             setError((err as Error).message);
                           } finally {

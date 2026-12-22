@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isAppearance, isMaterialColor, isThemeChoice, resolveFamily } from './theme.js';
+import { isAppearance, isDarkStyle, isMaterialColor, isThemeChoice, resolveFamily } from './theme.js';
 
 describe('resolveFamily', () => {
   it.each([
@@ -25,7 +25,10 @@ describe('saved values', () => {
     expect(isThemeChoice('neon')).toBe(false);
     expect(isAppearance('dark')).toBe(true);
     expect(isAppearance(null)).toBe(false);
+        expect(isDarkStyle('black')).toBe(true);
+    expect(isDarkStyle('amoled')).toBe(false);
     expect(isMaterialColor('teal')).toBe(true);
+    expect(isMaterialColor('honey')).toBe(true);
     expect(isMaterialColor('')).toBe(false);
   });
 });

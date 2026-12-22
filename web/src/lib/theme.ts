@@ -9,17 +9,23 @@ import { writeLocal } from './storage.js';
 export type ThemeChoice = 'auto' | 'evenly' | 'marigold' | 'monsoon' | 'ios' | 'material' | 'contrast';
 export type ThemeFamily = Exclude<ThemeChoice, 'auto'>;
 export type Appearance = 'system' | 'light' | 'dark';
-export type MaterialColor = 'sage' | 'clay' | 'teal';
+/** What dark means: a dark grey page, or true black, which switches OLED pixels off. */
+export type DarkStyle = 'grey' | 'black';
+export type MaterialColor = 'sage' | 'moss' | 'honey' | 'clay' | 'rose' | 'berry' | 'sky' | 'teal' | 'stone';
 
 export const THEME_CHOICES: readonly ThemeChoice[] = [
   'auto', 'evenly', 'marigold', 'monsoon', 'ios', 'material', 'contrast',
 ];
 export const APPEARANCES: readonly Appearance[] = ['system', 'light', 'dark'];
-export const MATERIAL_COLORS: readonly MaterialColor[] = ['sage', 'clay', 'teal'];
+export const DARK_STYLES: readonly DarkStyle[] = ['grey', 'black'];
+export const MATERIAL_COLORS: readonly MaterialColor[] = [
+  'sage', 'moss', 'honey', 'clay', 'rose', 'berry', 'sky', 'teal', 'stone',
+];
 
 export const isThemeChoice = (value: unknown): value is ThemeChoice =>
   THEME_CHOICES.includes(value as ThemeChoice);
 export const isAppearance = (value: unknown): value is Appearance => APPEARANCES.includes(value as Appearance);
+export const isDarkStyle = (value: unknown): value is DarkStyle => DARK_STYLES.includes(value as DarkStyle);
 export const isMaterialColor = (value: unknown): value is MaterialColor =>
   MATERIAL_COLORS.includes(value as MaterialColor);
 
@@ -47,12 +53,13 @@ export const APPLIED_FAMILY_KEY = 'evenly.theme.applied';
 const darkQuery = (): MediaQueryList | null =>
   typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
-export function applyTheme(choice: ThemeChoice, appearance: Appearance, color: MaterialColor): void {
+export function applyTheme(choice: ThemeChoice, appearance: Appearance, darkStyle: DarkStyle, color: MaterialColor): void {
   const root = document.documentElement;
   const family = resolveFamily(choice, currentPlatform());
   const dark = appearance === 'dark' || (appearance === 'system' && (darkQuery()?.matches ?? false));
   root.dataset.theme = family;
   root.dataset.mode = dark ? 'dark' : 'light';
+    root.dataset.dark = darkStyle;
   root.dataset.seed = color;
   writeLocal(APPLIED_FAMILY_KEY, family);
   syncThemeColor();

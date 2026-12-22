@@ -1,22 +1,21 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { localDateString, MAX_TAB_NAME_LENGTH, pricedTotal, tabItems } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
-import { useGroup, useMembers } from '../../hooks/useGroup.js';
+
 import { useDisplayDateFormat } from '../../stores/preferences.js';
-import { AppShell, ChevronIcon } from '../../components/Layout.js';
+import { ChevronIcon } from '../../components/Layout.js';
 import { DateField } from '../../components/DateField.js';
-import { Button, EmptyState, ErrorNote, Field, FullPageSpinner, Heading, Input, rupees } from '../../components/ui.js';
-import { GroupNav, MembersLink } from '../group/GroupNav.js';
+import { Button, EmptyState, ErrorNote, Field, Heading, Input, Loading, rupees } from '../../components/ui.js';
+import { useGroupContext } from '../group/GroupShell.js';
 import { createTab, useTabs } from './api.js';
 import { tabDates } from './tabDates.js';
 
 export function TabsPage() {
-  const { id: groupId } = useParams<{ id: string }>();
+  const { groupId, group } = useGroupContext();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { group, loading } = useGroup(groupId);
-  const { members } = useMembers(groupId);
+  
   const { tabs, loading: tabsLoading, error: loadError } = useTabs(groupId);
   const dateFormat = useDisplayDateFormat();
   const [name, setName] = useState('');
@@ -24,10 +23,10 @@ export function TabsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (loading || tabsLoading) return <FullPageSpinner />;
-  if (!group || !groupId || !user) return null;
+    if (tabsLoading) return <Loading />;
+  if (!user) return null;
   const isActive = group.status === 'active';
-  const me = members.find((m) => m.uid === user.uid)?.id ?? null;
+  
   const open = tabs.filter((tab) => tab.status === 'open');
   const settled = tabs.filter((tab) => tab.status !== 'open');
 
@@ -45,14 +44,9 @@ export function TabsPage() {
   };
 
   return (
-    <AppShell
-      title={group.name}
-      back="/"
-      members={members}
-      me={me}
-      action={<MembersLink groupId={groupId} members={members} />}
-      nav={<GroupNav groupId={groupId} current="tabs" hasExpenses={Boolean(group.lastExpenseAt)} />}
-    >
+        // The same two columns as Expenses: what there is, and what to do beside it.
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-12">
+      <div className="min-w-0 space-y-5">
       <div>
         <h2 className="text-2xl leading-tight font-bold text-balance">Log bills now, pay once at the end.</h2>
         <p className="mt-1.5 text-base text-pretty text-slate-500">
@@ -116,7 +110,10 @@ export function TabsPage() {
         </section>
       )}
 
-      {isActive ? (
+            {!isActive && tabs.length === 0 && <EmptyState title="No tabs" body="This group never had a running tab." />}
+      </div>
+
+      {isActive && (
         <form onSubmit={submit} className="space-y-3">
           <Heading>Open a new tab</Heading>
           <div className="grid gap-3 min-[360px]:grid-cols-[minmax(0,1fr)_9.5rem]">
@@ -137,9 +134,7 @@ export function TabsPage() {
             Open tab
           </Button>
         </form>
-      ) : (
-        tabs.length === 0 && <EmptyState title="No tabs" body="This group never had a running tab." />
-      )}
-    </AppShell>
+            )}
+    </div>
   );
 }

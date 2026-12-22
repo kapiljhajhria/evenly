@@ -1,18 +1,19 @@
 import { Link } from 'react-router';
 import type { Timestamp } from 'firebase/firestore';
 import type { Member, WithId } from '@app/shared';
+import type { Section } from '../../lib/transitions.js';
 
-export type GroupView = 'expenses' | 'balances' | 'tabs' | 'insights' | 'export';
+
 
 /** The group's five parts, under the title on every one of them. */
-export function GroupNav({ groupId, current, hasExpenses }: { groupId: string; current: GroupView; hasExpenses: boolean }) {
+export function GroupNav({ groupId, current, hasExpenses }: { groupId: string; current: Section; hasExpenses: boolean }) {
   const home = `/group/${groupId}`;
-  const items: [GroupView, string, string][] = [
+  const items: [Section, string, string][] = [
     ['expenses', 'Expenses', home],
     ['balances', 'Balances', `${home}?view=balances`],
     ['tabs', 'Tabs', `${home}/tabs`],
     // Nothing to chart before the first expense.
-    ...(hasExpenses ? ([['insights', 'Insights', `${home}/insights`]] as [GroupView, string, string][]) : []),
+    ...(hasExpenses ? ([['insights', 'Insights', `${home}/insights`]] as [Section, string, string][]) : []),
     ['export', 'Export', `${home}?view=export`],
   ];
   return (
@@ -22,11 +23,15 @@ export function GroupNav({ groupId, current, hasExpenses }: { groupId: string; c
           key={key}
           to={to}
           // Moving between parts is not a step back through history: Back leaves the group.
-          replace
+                    replace
+          // The frame decides where the next part starts.
+          preventScrollReset
+
           aria-current={key === current ? 'page' : undefined}
-          className="flex min-h-12 shrink-0 items-center border-y-[3px] border-transparent text-sm font-medium min-[360px]:text-base text-slate-500 transition hover:text-slate-900 aria-[current=page]:border-b-slate-900 aria-[current=page]:font-bold aria-[current=page]:text-slate-900"
+          className="relative flex min-h-12 shrink-0 items-center text-sm font-medium min-[360px]:text-base text-slate-500 transition hover:text-slate-900  aria-[current=page]:font-bold aria-[current=page]:text-slate-900"
         >
-          {label}
+                    {label}
+          {key === current && <span aria-hidden className="vt-mark absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-slate-900" />}
         </Link>
       ))}
     </nav>

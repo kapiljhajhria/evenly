@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { usePersonStyle } from './people.js';
 import { rupees } from './ui.js';
 
@@ -13,15 +14,15 @@ export function SplitBars({
   const most = Math.max(1, ...splits.map((s) => s.owedPaise));
   return (
     <ul className="space-y-1">
-      {splits.map((split) => {
+      {splits.map((split, index) => {
         const style = personStyle(split.memberId, nameOf(split.memberId));
         return (
           <li key={split.memberId} className="flex min-h-8 items-center gap-3">
             <span className="relative h-8 min-w-0 flex-1 overflow-hidden rounded-lg bg-track">
               <span
                 aria-hidden
-                className="absolute inset-y-0 left-0"
-                style={{ width: `${(split.owedPaise / most) * 62}%`, background: style.background }}
+                className="grow-x absolute inset-y-0 left-0"
+                style={{ '--i': index, width: `${(split.owedPaise / most) * 62}%`, background: style.background } as CSSProperties}
               />
               <BarName name={nameOf(split.memberId)} fill={(split.owedPaise / most) * 62} color={style.color} />
             </span>

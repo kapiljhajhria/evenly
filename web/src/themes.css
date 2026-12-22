@@ -13,7 +13,8 @@
  *   warn           amber text on the page       r / rb corners / buttons
  *
  * Selectors: data-theme (evenly | marigold | monsoon | ios | material |
- * contrast) × data-mode (light | dark) on <html>, set by lib/theme.ts.
+ * contrast) × data-mode (light | dark) on <html>, set by lib/theme.ts. In dark,
+ * data-dark picks grey or black; the Android theme also has a data-seed colour.
  */
 
 :root {
@@ -204,22 +205,22 @@
   --t-num-stretch: normal;
 }
 :root[data-theme='ios'][data-mode='dark'] {
-  --t-bg: #050506;
-  --t-surf: #1c1c1e;
-  --t-head: #050506;
+  --t-bg: #1c1c1e;
+  --t-surf: #2c2c2e;
+  --t-head: #1c1c1e;
   --t-on-head: #f5f5f7;
   --t-ink: #f5f5f7;
-  --t-mut: #a4a4ad;
-  --t-line: #303034;
+  --t-mut: #aeaeb6;
+  --t-line: #3d3d42;
   --t-bar: #0b6fdb;
   --t-on-bar: #ffffff;
   --t-pos: #4cd471;
   --t-neg: #ff8078;
   --t-btn: #0b6fdb;
   --t-on-btn: #ffffff;
-  --t-btn2: #2a2a2e;
+  --t-btn2: #38383c;
   --t-on-btn2: #7db9ff;
-  --t-track: #2a2a2e;
+  --t-track: #38383c;
   --t-note: #46380f;
   --t-on-note: #ffefc2;
   --t-link: var(--t-on-btn2);
@@ -350,6 +351,246 @@
   --t-note: #4a3f14;
   --t-on-note: #f9e3a6;
 }
+:root[data-theme='material'][data-seed='moss'] {
+  --t-bg: #f8faf3;
+  --t-surf: #eaeee3;
+  --t-head: #dde6cc;
+  --t-on-head: #191e0e;
+  --t-ink: #1a1c15;
+  --t-mut: #4f5347;
+  --t-line: #d1d5c9;
+  --t-bar: #536324;
+  --t-on-bar: #ffffff;
+  --t-pos: #146443;
+  --t-neg: #a6331f;
+  --t-btn: #536324;
+  --t-on-btn: #ffffff;
+  --t-btn2: #dde6cc;
+  --t-on-btn2: #191e0e;
+  --t-track: #e2e6db;
+  --t-note: #f9e3a6;
+  --t-on-note: #161d19;
+}
+:root[data-theme='material'][data-mode='dark'][data-seed='moss'] {
+  --t-bg: #12140e;
+  --t-surf: #1f221a;
+  --t-head: #2c3418;
+  --t-on-head: #e9f0da;
+  --t-ink: #e4e7dd;
+  --t-mut: #b0b5a7;
+  --t-line: #363a2f;
+  --t-bar: #bbcf8e;
+  --t-on-bar: #262f0d;
+  --t-pos: #8fd8b4;
+  --t-neg: #ffb09f;
+  --t-btn: #bbcf8e;
+  --t-on-btn: #262f0d;
+  --t-btn2: #394126;
+  --t-on-btn2: #e9f0da;
+  --t-track: #303429;
+  --t-note: #4a3f14;
+  --t-on-note: #f9e3a6;
+}
+:root[data-theme='material'][data-seed='honey'] {
+  --t-bg: #fdf8f2;
+  --t-surf: #f1ebe2;
+  --t-head: #eedfc8;
+  --t-on-head: #231a0b;
+  --t-ink: #1e1a14;
+  --t-mut: #575045;
+  --t-line: #d8d2c7;
+  --t-bar: #765512;
+  --t-on-bar: #ffffff;
+  --t-pos: #146443;
+  --t-neg: #a6331f;
+  --t-btn: #765512;
+  --t-on-btn: #ffffff;
+  --t-btn2: #eedfc8;
+  --t-on-btn2: #231a0b;
+  --t-track: #e9e3d9;
+  --t-note: #f9e3a6;
+  --t-on-note: #161d19;
+}
+:root[data-theme='material'][data-mode='dark'][data-seed='honey'] {
+  --t-bg: #16130d;
+  --t-surf: #252019;
+  --t-head: #3d2e13;
+  --t-on-head: #f7ebd7;
+  --t-ink: #eae4dc;
+  --t-mut: #bab2a5;
+  --t-line: #3d372d;
+  --t-bar: #e4bf82;
+  --t-on-bar: #392705;
+  --t-pos: #8fd8b4;
+  --t-neg: #ffb09f;
+  --t-btn: #e4bf82;
+  --t-on-btn: #392705;
+  --t-btn2: #4a3b21;
+  --t-on-btn2: #f7ebd7;
+  --t-track: #373128;
+  --t-note: #4a3f14;
+  --t-on-note: #f9e3a6;
+}
+:root[data-theme='material'][data-seed='rose'] {
+  --t-bg: #fff7f7;
+  --t-surf: #f6e8ea;
+  --t-head: #f8d9db;
+  --t-on-head: #281618;
+  --t-ink: #211919;
+  --t-mut: #5c4d4e;
+  --t-line: #ddcfd0;
+  --t-bar: #86444e;
+  --t-on-bar: #ffffff;
+  --t-pos: #146443;
+  --t-neg: #a6331f;
+  --t-btn: #86444e;
+  --t-on-btn: #ffffff;
+  --t-btn2: #f8d9db;
+  --t-on-btn2: #281618;
+  --t-track: #eee0e1;
+  --t-note: #f9e3a6;
+  --t-on-note: #161d19;
+}
+:root[data-theme='material'][data-mode='dark'][data-seed='rose'] {
+  --t-bg: #181112;
+  --t-surf: #271e1f;
+  --t-head: #45262a;
+  --t-on-head: #ffe5e7;
+  --t-ink: #eee2e3;
+  --t-mut: #bfaeaf;
+  --t-line: #413435;
+  --t-bar: #f9aeb6;
+  --t-on-bar: #421e24;
+  --t-pos: #8fd8b4;
+  --t-neg: #ffb09f;
+  --t-btn: #f9aeb6;
+  --t-on-btn: #421e24;
+  --t-btn2: #533337;
+  --t-on-btn2: #ffe5e7;
+  --t-track: #3b2e2f;
+  --t-note: #4a3f14;
+  --t-on-note: #f9e3a6;
+}
+:root[data-theme='material'][data-seed='berry'] {
+  --t-bg: #fff6fa;
+  --t-surf: #f4e9ee;
+  --t-head: #f4d9e5;
+  --t-on-head: #26161e;
+  --t-ink: #20191c;
+  --t-mut: #5b4d53;
+  --t-line: #dbcfd4;
+  --t-bar: #804564;
+  --t-on-bar: #ffffff;
+  --t-pos: #146443;
+  --t-neg: #a6331f;
+  --t-btn: #804564;
+  --t-on-btn: #ffffff;
+  --t-btn2: #f4d9e5;
+  --t-on-btn2: #26161e;
+  --t-track: #ece0e6;
+  --t-note: #f9e3a6;
+  --t-on-note: #161d19;
+}
+:root[data-theme='material'][data-mode='dark'][data-seed='berry'] {
+  --t-bg: #181114;
+  --t-surf: #261e22;
+  --t-head: #422735;
+  --t-on-head: #fde5f0;
+  --t-ink: #ede2e7;
+  --t-mut: #bdaeb5;
+  --t-line: #40343a;
+  --t-bar: #f2aed0;
+  --t-on-bar: #3e1f30;
+  --t-pos: #8fd8b4;
+  --t-neg: #ffb09f;
+  --t-btn: #f2aed0;
+  --t-on-btn: #3e1f30;
+  --t-btn2: #4f3442;
+  --t-on-btn2: #fde5f0;
+  --t-track: #392e34;
+  --t-note: #4a3f14;
+  --t-on-note: #f9e3a6;
+}
+:root[data-theme='material'][data-seed='sky'] {
+  --t-bg: #f4faff;
+  --t-surf: #e5edf5;
+  --t-head: #cfe5f8;
+  --t-on-head: #0f1d29;
+  --t-ink: #161c21;
+  --t-mut: #48535c;
+  --t-line: #cad4dd;
+  --t-bar: #29608b;
+  --t-on-bar: #ffffff;
+  --t-pos: #146443;
+  --t-neg: #a6331f;
+  --t-btn: #29608b;
+  --t-on-btn: #ffffff;
+  --t-btn2: #cfe5f8;
+  --t-on-btn2: #0f1d29;
+  --t-track: #dce5ee;
+  --t-note: #f9e3a6;
+  --t-on-note: #161d19;
+}
+:root[data-theme='material'][data-mode='dark'][data-seed='sky'] {
+  --t-bg: #0f1418;
+  --t-surf: #1b2228;
+  --t-head: #1b3347;
+  --t-on-head: #deefff;
+  --t-ink: #dee6ee;
+  --t-mut: #a9b5bf;
+  --t-line: #303941;
+  --t-bar: #94ccfc;
+  --t-on-bar: #102d44;
+  --t-pos: #8fd8b4;
+  --t-neg: #ffb09f;
+  --t-btn: #94ccfc;
+  --t-on-btn: #102d44;
+  --t-btn2: #284054;
+  --t-on-btn2: #deefff;
+  --t-track: #2a333b;
+  --t-note: #4a3f14;
+  --t-on-note: #f9e3a6;
+}
+:root[data-theme='material'][data-seed='stone'] {
+  --t-bg: #f8f9f8;
+  --t-surf: #eaecea;
+  --t-head: #dce2de;
+  --t-on-head: #171b19;
+  --t-ink: #191b1a;
+  --t-mut: #4e5150;
+  --t-line: #d0d3d1;
+  --t-bar: #455650;
+  --t-on-bar: #ffffff;
+  --t-pos: #146443;
+  --t-neg: #a6331f;
+  --t-btn: #455650;
+  --t-on-btn: #ffffff;
+  --t-btn2: #dce2de;
+  --t-on-btn2: #171b19;
+  --t-track: #e2e4e2;
+  --t-note: #f9e3a6;
+  --t-on-note: #161d19;
+}
+:root[data-theme='material'][data-mode='dark'][data-seed='stone'] {
+  --t-bg: #121312;
+  --t-surf: #1f2120;
+  --t-head: #282f2c;
+  --t-on-head: #e8edea;
+  --t-ink: #e3e5e4;
+  --t-mut: #b0b3b1;
+  --t-line: #353836;
+  --t-bar: #b4c4bc;
+  --t-on-bar: #1f2824;
+  --t-pos: #8fd8b4;
+  --t-neg: #ffb09f;
+  --t-btn: #b4c4bc;
+  --t-on-btn: #1f2824;
+  --t-btn2: #363c39;
+  --t-on-btn2: #e8edea;
+  --t-track: #2f3231;
+  --t-note: #4a3f14;
+  --t-on-note: #f9e3a6;
+}
 
 /* ── High contrast ── */
 :root[data-theme='contrast'] {
@@ -393,6 +634,19 @@
   --t-track: #3d3d3d;
   --t-note: #fff19a;
   --t-on-note: #000000;
+}
+
+/*
+ * Pitch black, for AMOLED screens: any theme's dark with the page and its top
+ * at true black and everything raised just off it. The accents stay its own.
+ */
+:root[data-mode='dark'][data-dark='black'][data-theme][data-theme] {
+  --t-bg: #000000;
+  --t-head: #000000;
+  --t-surf: #121315;
+  --t-line: #2a2c2f;
+  --t-track: #212326;
+  --t-btn2: #212326;
 }
 
 /*

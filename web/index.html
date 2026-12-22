@@ -18,6 +18,7 @@
         var appearance = localStorage.getItem('evenly.appearance');
         if (family) root.dataset.theme = family;
         root.dataset.seed = localStorage.getItem('evenly.theme.material') || 'sage';
+                root.dataset.dark = localStorage.getItem('evenly.theme.dark') || 'grey';
         root.dataset.mode =
           appearance === 'dark' || (appearance !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
             ? 'dark'

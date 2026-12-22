@@ -13,6 +13,7 @@ import { ReceiptLink } from '../receipt/ReceiptViewer.js';
 import { ReceiptRetryButton } from '../receipt/ReceiptSection.js';
 import { summarize } from '../receipt/status.js';
 import type { CommentsByExpense } from '../../hooks/useExpenses.js';
+import { celebrate, useMoments } from '../moments/moments.js';
 import { CommentThread } from './CommentThread.js';
 import { UnconfirmedNotice } from './UnconfirmedNotice.js';
 import { useExpenseTabs } from '../tab/api.js';
@@ -49,7 +50,8 @@ export function ExpenseList({
   // Every hook before the early return: the list is empty while the first
   // page loads, and a hook skipped then is React error #310 once it arrives.
   const tabOf = useExpenseTabs(groupId);
-  const dateFormat = useDisplayDateFormat();
+    const dateFormat = useDisplayDateFormat();
+  const freshId = useMoments((state) => state.freshId);
   if (expenses.length === 0) {
     return <EmptyState title="Nothing here yet" body="Add the first expense and balances start moving." />;
   }
@@ -111,7 +113,7 @@ export function ExpenseList({
                 !isSettlement;
 
               return (
-                <li key={expense.id} className="border-t border-slate-200">
+                <li key={expense.id} className={`border-t border-slate-200 ${expense.id === freshId ? 'arrive' : ''}`}>
                   <details className="group">
                     <summary
                       className="-mx-2 flex min-h-[66px] cursor-pointer list-none items-center gap-3 rounded-xl px-2 py-2.5 transition hover:bg-slate-50 [&::-webkit-details-marker]:hidden"
@@ -293,7 +295,16 @@ export function ExpenseList({
                                   'Delete this entry? It comes out of the balances straight away. Everyone can still see it, and who deleted it, under Deleted — and it can be restored.',
                                 )
                               ) {
-                                deleteExpense(groupId, expense.id).catch((error: Error) => alert(error.message));
+                                                                deleteExpense(groupId, expense.id).then(
+                                  () =>
+                                    celebrate({
+                                      scene: 'deleted',
+                                      title,
+                                      amountPaise: expense.amountPaise,
+                                      note: 'Deleted, and out of the balances',
+                                    }),
+                                  (error: Error) => alert(error.message),
+                                );
                               }
                             }}
                           >

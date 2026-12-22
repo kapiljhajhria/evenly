@@ -1,16 +1,14 @@
 import { useMemo, useState } from 'react';
-import { useParams } from 'react-router';
+
 import type { Timestamp } from 'firebase/firestore';
 import type { CategorySpend, DaySpend, InsightRange, Insights, Member, MemberSpend, WithId } from '@app/shared';
 import { computeInsights, filterToRange, rangeSteps, sharePercent, formatDate, formatPaise, UNCATEGORIZED } from '@app/shared';
-import { useAuth } from '../../hooks/useAuth.js';
-import { useOnline } from '../../hooks/useOnline.js';
-import { useGroup, useMembers } from '../../hooks/useGroup.js';
+
 import { useAllExpenses } from '../../hooks/useExpenses.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
-import { AppShell } from '../../components/Layout.js';
-import { Avatar, Card, EmptyState, ErrorNote, FullPageSpinner, Heading, rupees } from '../../components/ui.js';
-import { GroupNav, MembersLink } from '../group/GroupNav.js';
+
+import { Avatar, Card, EmptyState, ErrorNote, Heading, Loading, rupees } from '../../components/ui.js';
+import { useGroupContext } from '../group/GroupShell.js';
 import { dayLabel } from '../expense/days.js';
 import { PlacesSection } from './PlacesSection.js';
 import { TimeRange } from './TimeRange.js';
@@ -23,11 +21,7 @@ import { TimeRange } from './TimeRange.js';
  * never count as spending.
  */
 export function InsightsPage() {
-  const { id: groupId } = useParams<{ id: string }>();
-  const { user } = useAuth();
-  const online = useOnline();
-  const { group, loading: groupLoading } = useGroup(groupId);
-  const { members, byId, loading: membersLoading } = useMembers(groupId);
+    const { groupId, members, byId, myMemberId } = useGroupContext();
   const { expenses: allExpenses, loading: expensesLoading, error } = useAllExpenses(groupId);
   const dateFormat = useDisplayDateFormat();
 
@@ -46,24 +40,8 @@ export function InsightsPage() {
     [expenses, memberIds, memberId, category],
   );
 
-  const back = `/group/${groupId}`;
-  if (!online && (groupLoading || !group)) {
-    return (
-      <AppShell title="Insights" back={back}>
-        <EmptyState title="You’re offline" body="Insights will load as soon as you’re connected again." />
-      </AppShell>
-    );
-  }
-  if (groupLoading || membersLoading || expensesLoading) return <FullPageSpinner />;
-  if (!group || !groupId) {
-    return (
-      <AppShell title="Insights" back="/">
-        <ErrorNote>This group is not available to you.</ErrorNote>
-      </AppShell>
-    );
-  }
+    if (expensesLoading) return <Loading />;
 
-  const myMemberId = members.find((m) => m.uid === user?.uid)?.id ?? null;
   const nameOf = (id: string): string => (id === myMemberId ? 'You' : (byId[id]?.name ?? 'Removed member'));
   // You first, then everyone else as they appear in the group.
   const ordered = [...members].sort((a, b) => Number(b.id === myMemberId) - Number(a.id === myMemberId));
@@ -71,16 +49,7 @@ export function InsightsPage() {
   const activeCategory = category ? insights.categories.find((c) => c.key === category) : null;
 
   return (
-    <AppShell
-      title={group.name}
-      back="/"
-      width="wide"
-      members={members}
-      me={myMemberId}
-      action={<MembersLink groupId={groupId} members={members} />}
-      nav={<GroupNav groupId={groupId} current="insights" hasExpenses={Boolean(group.lastExpenseAt)} />}
-    >
-      {!hasAnySpending ? (
+        !hasAnySpending ? (
         <EmptyState
           title="Nothing spent yet"
           body="Once expenses are added, you'll see who spent what, on what, and when."
@@ -135,8 +104,7 @@ export function InsightsPage() {
             perPerson={memberId === null}
           />
         </div>
-      )}
-    </AppShell>
+            )
   );
 }
 

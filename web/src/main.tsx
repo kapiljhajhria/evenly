@@ -7,6 +7,7 @@ import { router } from './routes/index.js';
 import { UpdateTicker } from './components/UpdateTicker.js';
 import { OfflineBar } from './components/OfflineBar.js';
 import { ReceiptUploads } from './features/receipt/ReceiptSection.js';
+import { Moments } from './features/moments/MomentCard.js';
 import { PushRefresher } from './features/notifications/NotificationsCard.js';
 import './index.css';
 import { recoverFromStaleApp } from './lib/update.js';
@@ -15,12 +16,17 @@ import { usePreferences } from './stores/preferences.js';
 
 // Before the first render, so the first frame is already in the right theme.
 const paintTheme = () => {
-  const { theme, appearance, materialColor } = usePreferences.getState();
-  applyTheme(theme, appearance, materialColor);
+  const { theme, appearance, darkStyle, materialColor } = usePreferences.getState();
+  applyTheme(theme, appearance, darkStyle, materialColor);
 };
 paintTheme();
 usePreferences.subscribe((state, prev) => {
-  if (state.theme !== prev.theme || state.appearance !== prev.appearance || state.materialColor !== prev.materialColor) {
+    if (
+    state.theme !== prev.theme ||
+    state.appearance !== prev.appearance ||
+    state.darkStyle !== prev.darkStyle ||
+    state.materialColor !== prev.materialColor
+  ) {
     paintTheme();
   }
 });
@@ -45,6 +51,7 @@ createRoot(container).render(
     <OfflineBar />
     <ReceiptUploads />
     <PushRefresher />
-    <RouterProvider router={router} />
+        <RouterProvider router={router} />
+    <Moments />
   </StrictMode>,
 );

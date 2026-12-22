@@ -198,7 +198,8 @@ export function ExpenseForm({
 
   // Most-used first, optional extras last; Save stays at the thumb throughout.
   return (
-    <form onSubmit={submit} className="space-y-6">
+        <form onSubmit={submit} className="space-y-6">
+      <AutoLocationNotice capture={locationCapture} />
       {settlementMode ? (
         <div className="space-y-5">
           {whatFor}
@@ -314,11 +315,11 @@ export function ExpenseForm({
       </div>
 
       {/* Save, docked: errors sit just above it, where the tap was. */}
-      <div className="sticky bottom-0 z-20 -mx-4 space-y-2 border-t border-slate-200 bg-paper px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:mx-0 sm:px-0">
-        <AutoLocationNotice capture={locationCapture} />
+      <div className="vt-dock sticky bottom-0 z-20 -mx-4 space-y-2 border-t border-slate-200 bg-paper px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:mx-0 sm:px-0">
+        
         <ErrorNote>{error}</ErrorNote>
         {!online && <p className="text-sm text-slate-500">{OFFLINE_HINT}</p>}
-        <Button type="submit" busy={busy} disabled={!canSubmit} className={`${DOCK_BUTTON} lg:max-w-72`}>
+        <Button type="submit" busy={busy} disabled={!canSubmit} className={`vt-action ${DOCK_BUTTON} lg:max-w-72`}>
           {submitLabel}
         </Button>
       </div>
