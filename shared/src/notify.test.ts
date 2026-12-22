@@ -6,7 +6,6 @@ import {
   notificationsForDelete,
   notificationsForDigest,
   notificationsForGroup,
-  wants,
   type GroupFacts,
 } from './notify.js';
 
@@ -42,6 +41,8 @@ describe('notificationsForCreate', () => {
       {
         uid: 'u-asha',
         kind: 'expenses',
+        groupId: 'g',
+        groupName: 'Goa trip',
         title: 'Goa trip',
         body: 'Bilal added Lunch · ₹900.00 · your share ₹300.00',
         url: '/group/g/expense/e1',
@@ -96,6 +97,8 @@ describe('notificationsForDelete', () => {
       {
         uid: 'u-bilal',
         kind: 'deletions',
+        groupId: 'g',
+        groupName: 'Goa trip',
         title: 'Goa trip',
         body: 'Asha deleted Lunch (₹900.00) — it no longer counts',
         url: '/group/g/deleted',
@@ -121,15 +124,6 @@ describe('notificationsForComment', () => {
   it('trims long comments', () => {
     const [n] = notificationsForComment(group, lunch, { uid: 'u-asha', text: 'x'.repeat(300) }, []);
     expect(n?.body).toBe(`Asha: ${'x'.repeat(99)}…`);
-  });
-});
-
-describe('wants', () => {
-  it('defaults every kind to on', () => {
-    expect(wants(undefined, 'comments')).toBe(true);
-    expect(wants({}, 'comments')).toBe(true);
-    expect(wants({ comments: false }, 'comments')).toBe(false);
-    expect(wants({ comments: false }, 'expenses')).toBe(true);
   });
 });
 

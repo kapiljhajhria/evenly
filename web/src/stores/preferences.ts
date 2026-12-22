@@ -5,6 +5,13 @@ import { readLocal, writeLocal } from '../lib/storage.js';
 import type { Appearance, DarkStyle, MaterialColor, ThemeChoice } from '../lib/theme.js';
 import { isAppearance, isDarkStyle, isMaterialColor, isThemeChoice } from '../lib/theme.js';
 
+/** The card that plays after you save something (features/moments). */
+export const SAVE_ANIMATIONS = ['full', 'short', 'off'] as const;
+export type SaveAnimation = (typeof SAVE_ANIMATIONS)[number];
+/** On top of the size the browser itself is set to. */
+export const TEXT_SIZES = ['normal', 'large', 'larger'] as const;
+export type TextSize = (typeof TEXT_SIZES)[number];
+
 /**
  * Per-device display preferences. Kept in localStorage, not Firestore: they
  * change how THIS phone shows things, never what is stored, and nobody else
@@ -18,6 +25,14 @@ const THEME_KEY = 'evenly.theme';
 const APPEARANCE_KEY = 'evenly.appearance';
 const DARK_STYLE_KEY = 'evenly.theme.dark';
 const MATERIAL_COLOR_KEY = 'evenly.theme.material';
+const LAST_SPLIT_KEY = 'evenly.startWithLastSplit';
+const SAVE_ANIMATION_KEY = 'evenly.saveAnimation';
+const TEXT_SIZE_KEY = 'evenly.textSize';
+
+const loadOne = <T extends string>(key: string, allowed: readonly T[]): T => {
+  const saved = readLocal(key);
+  return allowed.find((value) => value === saved) ?? allowed[0]!;
+};
 
 const load = (key: string, fallback: DateFormat): DateFormat => {
   const saved = readLocal(key);
@@ -34,6 +49,13 @@ interface PreferencesState {
   /** Attach the current location to new expenses without a tap. On unless turned off. */
   autoLocation: boolean;
   setAutoLocation: (on: boolean) => void;
+  /** Start a new expense from your last split in that group. On unless turned off. */
+  startWithLastSplit: boolean;
+  setStartWithLastSplit: (on: boolean) => void;
+  saveAnimation: SaveAnimation;
+  setSaveAnimation: (value: SaveAnimation) => void;
+  textSize: TextSize;
+  setTextSize: (value: TextSize) => void;
   /** Look: Automatic picks the iPhone theme on iPhone / iPad, the Android one on Android. */
   theme: ThemeChoice;
   setTheme: (theme: ThemeChoice) => void;
@@ -80,6 +102,21 @@ export const usePreferences = create<PreferencesState>((set) => ({
     writeLocal(AUTO_LOCATION_KEY, on ? 'on' : 'off');
     set({ autoLocation: on });
   },
+    startWithLastSplit: readLocal(LAST_SPLIT_KEY) !== 'off',
+  setStartWithLastSplit: (on) => {
+    writeLocal(LAST_SPLIT_KEY, on ? 'on' : 'off');
+    set({ startWithLastSplit: on });
+  },
+  saveAnimation: loadOne(SAVE_ANIMATION_KEY, SAVE_ANIMATIONS),
+  setSaveAnimation: (saveAnimation) => {
+    writeLocal(SAVE_ANIMATION_KEY, saveAnimation);
+    set({ saveAnimation });
+  },
+  textSize: loadOne(TEXT_SIZE_KEY, TEXT_SIZES),
+  setTextSize: (textSize) => {
+    writeLocal(TEXT_SIZE_KEY, textSize);
+    set({ textSize });
+  },
   theme: loadTheme(),
   setTheme: (theme) => {
     writeLocal(THEME_KEY, theme);
@@ -111,7 +148,8 @@ if (typeof window !== 'undefined') {
         inputDateFormat: load(INPUT_KEY, DEFAULT_INPUT_DATE_FORMAT),
       });
     }
-        if ([THEME_KEY, APPEARANCE_KEY, DARK_STYLE_KEY, MATERIAL_COLOR_KEY].includes(event.key ?? '')) {
+        if (event.key === TEXT_SIZE_KEY) usePreferences.setState({ textSize: loadOne(TEXT_SIZE_KEY, TEXT_SIZES) });
+    if ([THEME_KEY, APPEARANCE_KEY, DARK_STYLE_KEY, MATERIAL_COLOR_KEY].includes(event.key ?? '')) {
       usePreferences.setState({
         theme: loadTheme(),
         appearance: loadAppearance(),

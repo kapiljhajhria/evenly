@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { onSnapshot, setDoc } from 'firebase/firestore';
-import type { NotificationKind, NotificationPrefs } from '@app/shared';
+import type { NotificationKind } from '@app/shared';
 import { NOTIFICATION_KINDS, wants } from '@app/shared';
-import { Button, Card, ErrorNote, Heading, Switch } from '../../components/ui.js';
+import { SettingSwitch } from '../../components/SettingRow.js';
+import { Button, Card, ErrorNote, Heading } from '../../components/ui.js';
 import { useAuth } from '../../hooks/useAuth.js';
-import { notificationPrefsDoc } from '../../lib/paths.js';
+import { setKind, useNotificationPrefs } from './prefs.js';
+import { QuietSettings } from './QuietSettings.js';
 import { currentEnv, disablePush, enablePush, pushState, sendTestNotification, type PushState } from './push.js';
 import {
   beforeTapHint,
@@ -29,7 +30,7 @@ const KIND_LABELS: Record<NotificationKind, { label: string; hint: string }> = {
 export function NotificationsCard() {
   const { user } = useAuth();
   const [state, setState] = useState<PushState | null>(null);
-  const [prefs, setPrefs] = useState<NotificationPrefs>({});
+  const prefs = useNotificationPrefs();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<string | null>(null);
@@ -40,14 +41,7 @@ export function NotificationsCard() {
     void currentEnv().then(setEnv);
   }, []);
 
-  useEffect(() => {
-    if (!user) return;
-    return onSnapshot(
-      notificationPrefsDoc(user.uid),
-      (snap) => setPrefs((snap.data() as NotificationPrefs | undefined) ?? {}),
-      () => setPrefs({}),
-    );
-  }, [user]);
+  
 
   if (!user || state === null || env === null) return null;
   const hint = beforeTapHint(env);
@@ -122,22 +116,16 @@ export function NotificationsCard() {
           <ul className="divide-y divide-slate-200 border-y border-slate-200">
             {NOTIFICATION_KINDS.map((kind) => (
               <li key={kind}>
-                <label className="flex cursor-pointer items-center min-h-[60px] gap-4 py-2.5">
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-base font-semibold">{KIND_LABELS[kind].label}</span>
-                    <span className="block text-sm text-slate-500">{KIND_LABELS[kind].hint}</span>
-                  </span>
-                  <Switch
-                    label={KIND_LABELS[kind].label}
-                    checked={wants(prefs, kind)}
-                    onChange={(on) =>
-                      void act(`pref-${kind}`, () => setDoc(notificationPrefsDoc(user.uid), { [kind]: on }, { merge: true }))
-                    }
-                  />
-                </label>
+                                <SettingSwitch
+                  label={KIND_LABELS[kind].label}
+                  hint={KIND_LABELS[kind].hint}
+                  checked={wants(prefs, kind)}
+                  onChange={(on) => void act(`pref-${kind}`, () => setKind(user.uid, kind, on))}
+                />
               </li>
             ))}
           </ul>
+                    <QuietSettings uid={user.uid} act={act} />
           <p className="text-sm text-slate-500">These choices apply to all your devices.</p>
           <div className="flex flex-wrap gap-2">
             <Button

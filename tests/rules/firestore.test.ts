@@ -948,6 +948,21 @@ describe('push devices and notification settings', () => {
     await assertFails(setDoc(prefs(BOB), { comments: 'off' }));
   });
 
+    it('lets you mute groups and set quiet hours', async () => {
+    const quiet = { from: '22:00', to: '08:00', timeZone: 'Asia/Kolkata' };
+    await assertSucceeds(setDoc(prefs(BOB), { mutedGroups: [GROUP_ID], quiet }));
+    await assertSucceeds(setDoc(prefs(BOB), { quiet: null }, { merge: true }));
+  });
+
+  it.each([
+    ['a muted list that is not a list', { mutedGroups: 'all' }],
+    ['a time that is no time', { quiet: { from: '25:00', to: '08:00', timeZone: 'Asia/Kolkata' } }],
+    ['quiet hours without a time zone', { quiet: { from: '22:00', to: '08:00' } }],
+    ['anything extra in quiet hours', { quiet: { from: '22:00', to: '08:00', timeZone: 'UTC', days: [1] } }],
+  ])('rejects %s', async (_label, data) => {
+    await assertFails(setDoc(prefs(BOB), data));
+  });
+
   it('allows no other settings documents', async () => {
     await assertFails(setDoc(doc(as(BOB), 'users', BOB, 'settings', 'other'), { comments: false }));
   });

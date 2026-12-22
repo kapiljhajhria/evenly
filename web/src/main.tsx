@@ -20,7 +20,12 @@ const paintTheme = () => {
   applyTheme(theme, appearance, darkStyle, materialColor);
 };
 paintTheme();
+const sizeText = () => {
+  document.documentElement.dataset.text = usePreferences.getState().textSize;
+};
+sizeText();
 usePreferences.subscribe((state, prev) => {
+  if (state.textSize !== prev.textSize) sizeText();
     if (
     state.theme !== prev.theme ||
     state.appearance !== prev.appearance ||

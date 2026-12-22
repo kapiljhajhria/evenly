@@ -22,7 +22,7 @@ export function Button({
     <button
       {...props}
       disabled={props.disabled || busy}
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-btn px-5 text-base font-bold transition active:scale-[0.96] disabled:opacity-50 disabled:active:scale-100 ${BUTTON_STYLES[variant]} ${className}`}
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-btn px-[min(1.25rem,5vw)] text-[length:min(1rem,5vw)] font-bold transition active:scale-[0.96] disabled:opacity-50 disabled:active:scale-100 ${BUTTON_STYLES[variant]} ${className}`}
     >
       {busy && <Spinner className="size-4" />}
       {children}
@@ -99,7 +99,7 @@ export function Segmented<T extends string>({
           role="tab"
           aria-selected={value === key}
           onClick={() => onChange(key)}
-          className="relative min-h-11 min-w-0 flex-1 rounded-lg px-1 text-base font-semibold text-slate-700 transition aria-selected:text-slate-900"
+          className="relative min-h-11 min-w-0 flex-1 rounded-lg px-0.5 text-[length:min(1rem,5vw)] font-semibold text-slate-700 transition aria-selected:text-slate-900"
         >
           {text}
         </button>
@@ -133,7 +133,7 @@ export function Switch({
       />
       <span
         aria-hidden
-        className="relative block h-[30px] w-[52px] rounded-full bg-slate-500 transition peer-checked:bg-brand-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-600 peer-disabled:opacity-50 after:absolute after:top-[3px] after:left-[3px] after:size-6 after:rounded-full after:bg-paper after:transition after:duration-300 after:ease-(--spring) peer-checked:after:translate-x-[22px] peer-checked:after:bg-on-solid"
+        className="relative block h-[30px] w-[52px] rounded-full bg-slate-500 transition peer-checked:bg-brand-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-600 peer-disabled:opacity-50 after:absolute after:top-[3px] after:left-[3px] after:size-[24px]  after:rounded-full after:bg-paper after:transition after:duration-300 after:ease-(--spring) peer-checked:after:translate-x-[22px] peer-checked:after:bg-on-solid"
       />
     </span>
   );

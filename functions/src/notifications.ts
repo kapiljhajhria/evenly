@@ -1,10 +1,12 @@
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { logger } from 'firebase-functions';
 import type { Timestamp } from 'firebase-admin/firestore';
 import type { Expense, ExpenseComment } from '@app/shared';
 import { isDeleted, notificationsForComment } from '@app/shared';
 import { expensesRef, groupRef } from './common.js';
-import { deliver, groupFacts, sendTest } from './push.js';
+import { deliver, groupFacts, releaseHeld, sendTest } from './push.js';
 
 /**
  * A new comment notifies everyone the expense involves plus anyone already
@@ -26,6 +28,12 @@ export const onCommentCreated = onDocumentCreated('groups/{groupId}/comments/{co
 
   const earlier = thread.docs.filter((doc) => doc.id !== event.params.commentId).map((doc) => doc.data()['uid'] as string);
   await deliver(notificationsForComment(facts, { ...expense, id: expenseSnap.id }, comment, earlier));
+});
+
+/** Quiet hours end at any quarter of the hour someone picks, so look that often. */
+export const releaseHeldPushes = onSchedule({ schedule: 'every 15 minutes', timeoutSeconds: 120 }, async () => {
+  const count = await releaseHeld(Date.now());
+  if (count > 0) logger.info('released held notifications', { count });
 });
 
 /** "Send me a test notification" from Settings: every device of the caller. */

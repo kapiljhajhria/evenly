@@ -13,14 +13,14 @@ import { UNUSED_CLOSE_DAYS } from './lifecycle.js';
 export const NOTIFICATION_KINDS = ['expenses', 'payments', 'confirmations', 'deletions', 'comments', 'groups', 'digest'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
-/** `users/{uid}/settings/notifications`. Missing doc or field = on. */
-export type NotificationPrefs = Partial<Record<NotificationKind, boolean>>;
 
-export const wants = (prefs: NotificationPrefs | undefined, kind: NotificationKind): boolean => prefs?.[kind] !== false;
 
 export interface OutgoingNotification {
-  uid: string;
+    uid: string;
   kind: NotificationKind;
+  /** The group it is about, so it can be muted on its own. */
+  groupId: string;
+  groupName: string;
   title: string;
   body: string;
   /** Path inside the app. */
@@ -49,6 +49,8 @@ export interface GroupFacts {
 }
 
 const COMMENT_PREVIEW = 100;
+
+const about = ({ groupId, groupName }: GroupFacts) => ({ groupId, groupName });
 
 const memberOfUid = (group: GroupFacts, uid: string): string | undefined =>
   Object.keys(group.uidOf).find((memberId) => group.uidOf[memberId] === uid);
@@ -94,7 +96,7 @@ export function notificationsForCreate(group: GroupFacts, expense: ExpenseFacts,
           : actorMember === receiver
             ? `${actor} recorded receiving ${amount} from you`
             : `${actor} recorded that you paid ${memberName(group, receiver)} ${amount}`;
-      out.push({ uid, kind: 'payments', title: group.groupName, body, url, tag });
+      out.push({ uid, kind: 'payments', ...about(group), title: group.groupName, body, url, tag });
       continue;
     }
 
@@ -103,6 +105,7 @@ export function notificationsForCreate(group: GroupFacts, expense: ExpenseFacts,
       out.push({
         uid,
         kind: 'confirmations',
+        ...about(group),
         title: group.groupName,
         body: `${actor} thinks you paid for ${expense.description} (${formatPaise(expense.amountPaise)}) — please check and confirm`,
         url,
@@ -115,6 +118,7 @@ export function notificationsForCreate(group: GroupFacts, expense: ExpenseFacts,
     out.push({
       uid,
       kind: 'expenses',
+      ...about(group),
       title: group.groupName,
       body:
         `${actor} added ${expense.description} · ${formatPaise(expense.amountPaise)}` +
@@ -139,6 +143,7 @@ export function notificationsForDelete(group: GroupFacts, expense: ExpenseFacts,
     .map((uid) => ({
       uid,
       kind: 'deletions' as const,
+      ...about(group),
       title: group.groupName,
       body: `${actor} deleted ${what} (${formatPaise(expense.amountPaise)}) — it no longer counts`,
       url: `/group/${group.groupId}/deleted`,
@@ -164,6 +169,7 @@ export function notificationsForComment(
   return [...recipients].map((uid) => ({
     uid,
     kind: 'comments' as const,
+      ...about(group),
     title,
     body: `${author}: ${text}`,
     url: expenseUrl(group, expense.id),
@@ -204,6 +210,7 @@ export function notificationsForGroup(
     .map((uid) => ({
       uid,
       kind: 'groups' as const,
+      ...about(group),
       title: group.groupName,
       body,
       url: `/group/${group.groupId}`,
@@ -228,6 +235,7 @@ export function notificationsForDigest(
     out.push({
       uid,
       kind: 'digest',
+      ...about(group),
       title: group.groupName,
       body: `${week.expenseCount === 1 ? '1 expense' : `${week.expenseCount} expenses`} added this week · ${formatPaise(week.spentPaise)} · ${standing}`,
       url: `/group/${group.groupId}`,

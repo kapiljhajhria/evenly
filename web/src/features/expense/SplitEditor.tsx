@@ -28,6 +28,8 @@ export interface SplitEditorProps {
   value: Record<string, number>;
   onSplitTypeChange: (type: SplitType) => void;
   onChange: (next: Record<string, number>) => void;
+  /** For a group's usual split: portions and nothing else, with no amount to share out. */
+  portionsOnly?: boolean;
 }
 
 /**
@@ -41,7 +43,8 @@ export function SplitEditor({
   splitType,
   value,
   onSplitTypeChange,
-  onChange,
+    onChange,
+  portionsOnly = false,
 }: SplitEditorProps) {
   const personStyle = usePersonStyle();
   const included = members.filter((m) => m.id in value);
@@ -84,15 +87,19 @@ export function SplitEditor({
 
   return (
     <section className="space-y-3">
-      <Heading aside={summary(splitType, included.length, amountPaise, typed, preview !== null)}>Split</Heading>
-      <Segmented
-        label="Split type"
-        value={splitType}
-        options={(Object.keys(SPLIT_LABELS) as SplitType[]).map((type) => [type, SPLIT_LABELS[type]] as const)}
-        onChange={changeType}
-      />
+      {!portionsOnly && (
+        <>
+          <Heading aside={summary(splitType, included.length, amountPaise, typed, preview !== null)}>Split</Heading>
+          <Segmented
+            label="Split type"
+            value={splitType}
+            options={(Object.keys(SPLIT_LABELS) as SplitType[]).map((type) => [type, SPLIT_LABELS[type]] as const)}
+            onChange={changeType}
+          />
+        </>
+      )}
 
-      {splitType === 'portions' && (
+      {splitType === 'portions' && !portionsOnly && (
         <p className="text-sm text-pretty text-slate-500">
           Give someone 2 portions if they’re covering a partner who isn’t in the group.
         </p>
@@ -126,7 +133,7 @@ export function SplitEditor({
                   </span>
                 )}
                 <span className={`tabular relative text-base ${isIn ? 'font-bold' : 'text-slate-500'}`}>
-                  {isIn ? (preview ? rupees(preview[member.id] ?? 0) : '—') : 'not in it'}
+                  {!isIn ? 'not in it' : preview ? rupees(preview[member.id] ?? 0) : portionsOnly ? '' : '—'}
                 </span>
               </label>
 

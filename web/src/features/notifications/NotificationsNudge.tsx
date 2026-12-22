@@ -72,7 +72,7 @@ export function NotificationsNudge() {
       {hint && <p className="text-sm text-pretty text-slate-500">{hint}</p>}
       <p className="text-sm text-slate-500">
         Per device. Change your mind any time in{' '}
-        <Link to="/settings" className="underline underline-offset-2 hover:text-slate-600">
+        <Link to="/settings/notifications" className="underline underline-offset-2 hover:text-slate-600">
           Settings
         </Link>
         .

@@ -84,12 +84,23 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
     }
 
-    // What to be notified about (NOTIFICATION_KINDS in shared/src/notify.ts).
-    // A missing doc or field means "on".
+    // What to be notified about, and when (NotificationPrefs in
+    // shared/src/quiet.ts). A missing doc or field means "on".
+    function validQuiet(quiet) {
+      return quiet == null || (quiet is map
+        && quiet.keys().hasOnly(['from', 'to', 'timeZone'])
+        && quiet.keys().hasAll(['from', 'to', 'timeZone'])
+        && quiet.from is string && quiet.from.matches('([01][0-9]|2[0-3]):[0-5][0-9]')
+        && quiet.to is string && quiet.to.matches('([01][0-9]|2[0-3]):[0-5][0-9]')
+        && quiet.timeZone is string && quiet.timeZone.size() <= 64);
+    }
     match /users/{userId}/settings/notifications {
       allow read: if isSignedIn() && uid() == userId;
       allow create, update: if isSignedIn() && uid() == userId
-        && request.resource.data.keys().hasOnly(['expenses', 'payments', 'confirmations', 'deletions', 'comments', 'groups', 'digest'])
+        && request.resource.data.keys().hasOnly(['expenses', 'payments', 'confirmations', 'deletions', 'comments', 'groups', 'digest', 'mutedGroups', 'quiet'])
+        && request.resource.data.get('mutedGroups', []) is list
+        && request.resource.data.get('mutedGroups', []).size() <= 500
+        && validQuiet(request.resource.data.get('quiet', null))
         && request.resource.data.get('expenses', true) is bool
         && request.resource.data.get('payments', true) is bool
         && request.resource.data.get('confirmations', true) is bool

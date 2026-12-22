@@ -35,3 +35,13 @@ describe('navKind', () => {
     ['/group/g1/expense/e1', '/group/g1/expense/e1?edit=1', 'fade'],
   ])('%s to %s: %s', (from, to, kind) => expect(navKind(at(from), at(to))).toBe(kind));
 });
+
+describe('navKind, in settings', () => {
+  const at = (pathname: string) => ({ pathname, search: '' });
+  it('goes into a part and back out of it, and only fades between two', () => {
+    expect(navKind(at('/settings'), at('/settings/dates'))).toBe('forward');
+    expect(navKind(at('/settings/dates'), at('/settings'))).toBe('back');
+    expect(navKind(at('/settings/dates'), at('/settings/app'))).toBe('fade');
+    expect(navKind(at('/group/g'), at('/group/g/settings'))).toBe('forward');
+  });
+});

@@ -38,7 +38,9 @@ const isForm = ({ pathname }: Place) => pathname === '/new' || /^\/group\/[^/]+\
 
 function depth(place: Place): number {
   if (place.pathname === '/') return 0;
-  return sectionOf(place) ? 1 : 2;
+    if (sectionOf(place)) return 1;
+  // One setting's page, inside Settings.
+  return /^\/settings\/[^/]+/.test(place.pathname) ? 3 : 2;
 }
 
 export function navKind(from: Place, to: Place): NavKind {

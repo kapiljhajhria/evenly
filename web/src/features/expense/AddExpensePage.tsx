@@ -8,7 +8,8 @@ import { celebrate } from '../moments/moments.js';
 import { sceneFor } from '../moments/scenes.js';
 import { addExpense } from './api.js';
 import { ExpenseForm } from './ExpenseForm.js';
-import { loadLastSplit, restoreSplit, saveLastSplit } from './lastSplit.js';
+import { loadLastSplit, saveLastSplit } from './lastSplit.js';
+import { startingSplit } from './startingSplit.js';
 import { pendingFor, queuePicked } from '../receipt/queue.js';
 import { AppShell } from '../../components/Layout.js';
 import { FullPageSpinner } from '../../components/ui.js';
@@ -22,17 +23,19 @@ export function AddExpensePage() {
   // The most recent page is enough to surface the group's custom categories.
   const { expenses } = useExpenses(groupId);
   const autoLocation = usePreferences((state) => state.autoLocation);
+  const startWithLastSplit = usePreferences((state) => state.startWithLastSplit);
 
   if (groupLoading || membersLoading) return <FullPageSpinner />;
   if (!group || !groupId || !user) return null;
 
   const myMemberId = members.find((m) => m.uid === user.uid)?.id ?? null;
-  const defaults = group.defaultSplit;
-  const memberIds = members.map((m) => m.id);
-  // Your last expense here wins over the group default: it is how you
-  // actually split things. Kept on this device only.
-  const saved = loadLastSplit(user.uid, groupId);
-  const last = saved ? restoreSplit(saved, memberIds) : null;
+    const memberIds = members.map((m) => m.id);
+  const start = startingSplit({
+    defaults: group.defaultSplit,
+    // Kept on this device only.
+    last: startWithLastSplit ? loadLastSplit(user.uid, groupId) : null,
+        memberIds,
+  });
 
   return (
     <AppShell title="Add expense" back={`/group/${groupId}`} width="wide" members={members} me={myMemberId}>
@@ -44,17 +47,7 @@ export function AddExpensePage() {
         customCategories={customCategoriesIn(expenses)}
         autoLocate={autoLocation}
         recentPlaces={recentPlaces(expenses)}
-        initial={{
-          // Your last split here, else the group default; either stays editable.
-          ...(last
-            ? last
-            : defaults?.entries.length
-            ? {
-                splitType: 'portions' as const,
-                splitValue: Object.fromEntries(defaults.entries.map((e) => [e.memberId, e.portions])),
-              }
-            : {}),
-        }}
+        initial={start ?? {}}
         onSubmit={async (values) => {
           const pending = pendingFor(values.receipts);
           const expenseId = await addExpense({

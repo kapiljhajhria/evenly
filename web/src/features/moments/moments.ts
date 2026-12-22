@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { Timestamp } from 'firebase/firestore';
 import type { Member, WithId } from '@app/shared';
+import { usePreferences } from '../../stores/preferences.js';
 
 /** Which little scene plays. Preset category ids have one each. */
 export type SceneName =
@@ -32,6 +33,8 @@ interface MomentState {
   dismiss: () => void;
 }
 
+/** Let the page finish sliding first, so the two do not compete. */
+export const AFTER_PAGE_MS = 340;
 /** As long as .arrive in motion.css: coming back later must not light it up again. */
 const FRESH_FOR_MS = 1800;
 let fading: ReturnType<typeof setTimeout> | undefined;
@@ -40,15 +43,27 @@ export const useMoments = create<MomentState>((set) => ({
   moment: null,
   freshId: null,
     dismiss: () => {
-    set((state) => ({ moment: null, freshId: state.moment?.entryId ?? null }));
-    clearTimeout(fading);
-    fading = setTimeout(() => set({ freshId: null }), FRESH_FOR_MS);
+    const entryId = useMoments.getState().moment?.entryId ?? null;
+    set({ moment: null });
+    lightUp(entryId);
   },
 }));
+
+function lightUp(entryId: string | null): void {
+  useMoments.setState({ freshId: entryId });
+  clearTimeout(fading);
+  fading = setTimeout(() => useMoments.setState({ freshId: null }), FRESH_FOR_MS);
+}
 
 let serial = 0;
 
 export function celebrate(moment: Moment): void {
+    // No card, but the list still shows which entry is the new one.
+  if (usePreferences.getState().saveAnimation === 'off') {
+    clearTimeout(fading);
+    fading = setTimeout(() => lightUp(moment.entryId ?? null), AFTER_PAGE_MS);
+    return;
+  }
   serial += 1;
     useMoments.setState({ moment: { ...moment, serial }, freshId: null });
 }

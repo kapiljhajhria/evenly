@@ -5,7 +5,7 @@ export { removeMember } from './removeMember.js';
 export { deleteGroup } from './deleteGroup.js';
 export { autoClose } from './autoClose.js';
 export { weeklyDigest } from './weeklyDigest.js';
-export { onCommentCreated, sendTestNotification } from './notifications.js';
+export { onCommentCreated, releaseHeldPushes, sendTestNotification } from './notifications.js';
 export { setGroupClosed } from './closeGroup.js';
 export { resolveMapLink } from './resolveMapLink.js';
 export { reopenTab } from './reopenTab.js';

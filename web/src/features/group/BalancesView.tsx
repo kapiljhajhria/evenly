@@ -114,9 +114,9 @@ function Debts({
         const iOwe = debt.from === myMemberId;
         const mine = iOwe || debt.to === myMemberId;
         return (
-          <li key={`${debt.from}-${debt.to}`} className="flex min-h-[58px] items-center gap-2.5 border-t border-slate-200 py-1">
+          <li key={`${debt.from}-${debt.to}`} className="flex min-h-[58px] flex-wrap items-center gap-2.5 border-t border-slate-200 py-1">
             <Avatar id={debt.from} name={name(debt.from)} className="size-9" />
-            <span className="min-w-0 flex-1 text-base leading-tight font-semibold break-words">
+            <span className="min-w-16 flex-1 text-base leading-tight font-semibold break-words">
               {iOwe ? 'You owe' : `${name(debt.from)} owes`} {debt.to === myMemberId ? 'you' : name(debt.to)}
             </span>
             <Money
@@ -126,7 +126,7 @@ function Debts({
             {canAct && mine && (
               <Link
                 to={`/group/${groupId}/settle`}
-                className="grid min-h-11 min-w-16 place-items-center rounded-btn bg-btn2 px-2 text-sm font-bold text-on-btn2 ring-1 ring-slate-200 ring-inset hover:ring-slate-400"
+                className="ml-auto grid min-h-11 min-w-16 place-items-center rounded-btn bg-btn2 px-2 text-sm font-bold text-on-btn2 ring-1 ring-slate-200 ring-inset hover:ring-slate-400"
               >
                 Settle
               </Link>
@@ -168,7 +168,7 @@ function WhyThese({
 }
 
 /** Creator-only switch between direct debts and the fewest-payments plan. */
-function SimplifySetting({ groupId, simplify }: { groupId: string; simplify: boolean }) {
+export function SimplifySetting({ groupId, simplify }: { groupId: string; simplify: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const change = async (next: boolean) => {

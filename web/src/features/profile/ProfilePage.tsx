@@ -177,7 +177,7 @@ export function ProfilePage() {
         <Link to="/settings" className="flex min-h-14 items-center justify-between border-y border-slate-200 text-base font-semibold">
           <span>
             Settings
-            <span className="block text-sm font-normal text-slate-500">Theme, notifications and dates</span>
+            <span className="block text-sm font-normal text-slate-500">Look, notifications, splits and dates</span>
           </span>
           <ChevronIcon />
         </Link>

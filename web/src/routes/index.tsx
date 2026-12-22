@@ -8,6 +8,7 @@ import { ProfilePage } from '../features/profile/ProfilePage.js';
 import { GroupShell } from '../features/group/GroupShell.js';
 import { GroupPage } from '../features/group/GroupPage.js';
 import { MembersPage } from '../features/group/MembersPage.js';
+import { GroupSettingsPage } from '../features/group/GroupSettingsPage.js';
 import { AddExpensePage } from '../features/expense/AddExpensePage.js';
 import { EditExpensePage } from '../features/expense/EditExpensePage.js';
 import { SettleUpPage } from '../features/expense/SettleUpPage.js';
@@ -75,7 +76,7 @@ export const router = createBrowserRouter([
       { path: '/', element: <Root />, loader: preload((_, uid) => myGroupsSource(uid)) },
       { path: '/new', element: protect(<CreateGroupPage />) },
       { path: '/profile', element: protect(<ProfilePage />) },
-      { path: '/settings', element: protect(<SettingsPage />) },
+      { path: '/settings/:part?', element: protect(<SettingsPage />) },
       {
         path: '/group/:id',
         element: protect(<GroupShell />),
@@ -87,6 +88,7 @@ export const router = createBrowserRouter([
         ],
       },
       { path: '/group/:id/members', element: protect(<MembersPage />), loader: preload(group, members) },
+      { path: '/group/:id/settings', element: protect(<GroupSettingsPage />), loader: preload(group, members) },
       { path: '/group/:id/add', element: protect(<AddExpensePage />), loader: preload(group, members, recent) },
       { path: '/group/:id/settle', element: protect(<SettleUpPage />), loader: preload(group, members) },
       { path: '/group/:id/deleted', element: protect(<DeletedPage />), loader: preload(group, members) },

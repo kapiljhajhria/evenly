@@ -1,13 +1,17 @@
-import { FieldValue, type Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { logger } from 'firebase-functions';
 import type { Group, Member, NotificationPrefs, OutgoingNotification } from '@app/shared';
-import { wants, type GroupFacts } from '@app/shared';
+import { afterQuiet, verdictFor, type GroupFacts } from '@app/shared';
 import { db, groupRef, membersRef } from './common.js';
 
 /**
  * Push delivery. Recipients and wording are decided in shared/src/notify.ts;
  * this only looks up each recipient's preferences and devices and sends.
+ *
+ * What arrives in someone's quiet hours waits in `_heldPushes` (uid, note,
+ * sendAt) until they end; releaseHeldPushes then sends it. A later one with
+ * the same tag takes the earlier one's place, as it would on the device.
  *
  * Devices live at users/{uid}/devices/{id} = { token, platform, updatedAt }.
  * A token FCM says is dead (app uninstalled, permission revoked) is deleted.
@@ -46,7 +50,7 @@ async function devicesOf(uid: string): Promise<{ id: string; token: string }[]> 
 }
 
 /** Send one notification to every device of one person. Returns how many devices it went to. */
-async function sendToUser(note: Omit<OutgoingNotification, 'kind'> & { kind: string }): Promise<number> {
+async function sendToUser(note: Omit<OutgoingNotification, 'kind' | 'groupId' | 'groupName'> & { kind: string }): Promise<number> {
   const devices = await devicesOf(note.uid);
   if (devices.length === 0) return 0;
 
@@ -76,28 +80,60 @@ async function sendToUser(note: Omit<OutgoingNotification, 'kind'> & { kind: str
   return response.successCount;
 }
 
+const heldPushes = () => db.collection('_heldPushes');
+
+async function prefsOf(uid: string): Promise<NotificationPrefs | undefined> {
+  const snap = await db.collection('users').doc(uid).collection('settings').doc('notifications').get();
+  return snap.data() as NotificationPrefs | undefined;
+}
+
 /** Deliver a batch, honouring each person's settings. Never throws. */
-export async function deliver(notes: OutgoingNotification[]): Promise<void> {
+export async function deliver(notes: OutgoingNotification[], { released = false } = {}): Promise<void> {
   if (notes.length === 0) return;
   try {
+    const now = Date.now();
     const uids = [...new Set(notes.map((n) => n.uid))];
-    const prefs = new Map<string, NotificationPrefs | undefined>(
-      await Promise.all(
-        uids.map(
-          async (uid) =>
-            [
-              uid,
-              (await db.collection('users').doc(uid).collection('settings').doc('notifications').get()).data() as
-                | NotificationPrefs
-                | undefined,
-            ] as const,
-        ),
-      ),
+    await Promise.all(
+      uids.map(async (uid) => {
+        const prefs = await prefsOf(uid);
+        const ready: OutgoingNotification[] = [];
+        for (const note of notes.filter((n) => n.uid === uid)) {
+          const verdict = verdictFor(prefs, note, now);
+          if (verdict.send) ready.push(note);
+          else if (verdict.holdUntilMs !== null) {
+            await heldPushes()
+              .doc(encodeURIComponent(`${uid} ${note.tag}`))
+              .set({ uid, note, sendAt: Timestamp.fromMillis(verdict.holdUntilMs) });
+          }
+        }
+        await Promise.all((released ? afterQuiet(uid, ready) : ready).map((note) => sendToUser(note)));
+      }),
     );
-    await Promise.all(notes.filter((n) => wants(prefs.get(n.uid), n.kind)).map((n) => sendToUser(n)));
   } catch (error) {
     // A notification is never worth failing the write that caused it.
     logger.warn('push delivery failed', { error });
+  }
+}
+
+const RELEASE_BATCH = 400;
+
+/**
+ * Send what was held and is now due. Taken off the list first: if this dies
+ * halfway, someone misses a notification rather than getting it every quarter
+ * of an hour. `deliver` looks at the settings again, so a group muted
+ * overnight stays quiet, and longer quiet hours hold it further.
+ */
+export async function releaseHeld(nowMs: number): Promise<number> {
+  let released = 0;
+  for (;;) {
+    const due = await heldPushes().where('sendAt', '<=', Timestamp.fromMillis(nowMs)).orderBy('sendAt').limit(RELEASE_BATCH).get();
+    if (due.empty) return released;
+    const batch = db.batch();
+    for (const doc of due.docs) batch.delete(doc.ref);
+    await batch.commit();
+    await deliver(due.docs.map((doc) => doc.data()['note'] as OutgoingNotification), { released: true });
+    released += due.size;
+    if (due.size < RELEASE_BATCH) return released;
   }
 }
 

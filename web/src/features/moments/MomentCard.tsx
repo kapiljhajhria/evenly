@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
 import { PeopleProvider, usePersonStyle } from '../../components/people.js';
 import { rupees } from '../../components/ui.js';
-import { useMoments, type Moment } from './moments.js';
+import { usePreferences } from '../../stores/preferences.js';
+import { AFTER_PAGE_MS, useMoments, type Moment } from './moments.js';
 import { Scene, SCENE_COLORS } from './scenes.js';
 
-/** Let the page finish sliding first, so the two do not compete. */
-const AFTER_PAGE_MS = 340;
-/** Long enough for every scene to finish and the line to be read. */
-const SHOW_FOR_MS = 3000;
+/** Full is long enough for every scene to finish; short for the line to be read. */
+const SHOW_FOR_MS = { full: 3000, short: 1400, off: 0 } as const;
 const LEAVE_MS = 220;
 
 /**
@@ -26,7 +25,7 @@ export function Moments() {
     setStage('waiting');
     const timers = [
       setTimeout(() => setStage('playing'), AFTER_PAGE_MS),
-      setTimeout(() => setStage('leaving'), AFTER_PAGE_MS + SHOW_FOR_MS),
+      setTimeout(() => setStage('leaving'), AFTER_PAGE_MS + SHOW_FOR_MS[usePreferences.getState().saveAnimation]),
     ];
     return () => timers.forEach(clearTimeout);
   }, [serial]);

@@ -29,6 +29,8 @@ export type PushState =
 const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY as string | undefined;
 const DEVICE_KEY = 'evenly.push.deviceId';
 const SW_READY_MS = 10_000;
+/** Sent on window when this device is turned on, off or blocked. */
+export const PUSH_CHANGED = 'evenly:push';
 
 function browserCanPush(): boolean {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -116,11 +118,10 @@ async function explainPushFailure(error: unknown): Promise<string> {
  * while the gesture is still live, so the prompt comes before any await.
  */
 export async function enablePush(uid: string): Promise<PushState> {
-  const permission = await Notification.requestPermission();
-  if (permission === 'denied') return 'blocked';
-  if (permission !== 'granted') return 'off';
-  await register(uid);
-  return 'on';
+    const permission = await Notification.requestPermission();
+  if (permission === 'granted') await register(uid);
+  window.dispatchEvent(new Event(PUSH_CHANGED));
+  return permission === 'granted' ? 'on' : permission === 'denied' ? 'blocked' : 'off';
 }
 
 export async function disablePush(uid: string): Promise<void> {
@@ -132,7 +133,8 @@ export async function disablePush(uid: string): Promise<void> {
     // Already gone; the stored entry is what matters.
   }
   if (id) await deleteDoc(deviceDoc(uid, id)).catch(() => undefined);
-  writeLocal(DEVICE_KEY, '');
+    writeLocal(DEVICE_KEY, '');
+  window.dispatchEvent(new Event(PUSH_CHANGED));
 }
 
 /** On app start: tokens can rotate, so re-store this device's current one. */

@@ -1,9 +1,10 @@
 import type { ChangeEvent, ReactNode } from 'react';
-import { Card, Heading } from '../../components/ui.js';
+import { Card, Heading, Segmented } from '../../components/ui.js';
 import type { Appearance, DarkStyle, MaterialColor, ThemeChoice, ThemeFamily } from '../../lib/theme.js';
 import { APPEARANCES, DARK_STYLES, MATERIAL_COLORS, THEME_CHOICES, currentPlatform, resolveFamily } from '../../lib/theme.js';
 import { revealTheme } from '../../lib/transitions.js';
-import { usePreferences } from '../../stores/preferences.js';
+import { usePreferences, type SaveAnimation, type TextSize } from '../../stores/preferences.js';
+import { celebrate } from '../moments/moments.js';
 
 /** Literal colours: each swatch must show its own theme, not the one in use. */
 const PREVIEWS: Record<ThemeFamily, { page: string; head: string; bar: string; button: string; radius: number }> = {
@@ -44,6 +45,16 @@ const DARK_LABELS: Record<DarkStyle, { name: string; hint: string; page: string;
   black: { name: 'Pitch black', hint: 'For AMOLED screens', page: '#000000', bar: '#26292d' },
 };
 
+const TEXT_LABELS: readonly (readonly [TextSize, string])[] = [['normal', 'Normal'], ['large', 'Large'], ['larger', 'Larger']];
+const SAVE_LABELS: readonly (readonly [SaveAnimation, string])[] = [['full', 'Full'], ['short', 'Short'], ['off', 'Off']];
+
+/** How the look is set now, in a few words for the settings list. */
+export function useLookSummary(): string {
+  const { theme, appearance, darkStyle, textSize } = usePreferences();
+  const light = { system: 'like your device', light: 'light', dark: DARK_LABELS[darkStyle].name.toLowerCase() }[appearance];
+  return `${THEME_LABELS[theme]}, ${light}${textSize === 'normal' ? '' : `, ${textSize} text`}`;
+}
+
 /** Repaint from where the tap was; from the keyboard, from the middle. */
 const from = (event: ChangeEvent<HTMLInputElement>) => {
   const box = event.target.closest('label')?.getBoundingClientRect();
@@ -51,12 +62,15 @@ const from = (event: ChangeEvent<HTMLInputElement>) => {
 };
 
 export function AppearanceCard() {
-  const { theme, setTheme, appearance, setAppearance, darkStyle, setDarkStyle, materialColor, setMaterialColor } =
-    usePreferences();
+  const {
+    theme, setTheme, appearance, setAppearance, darkStyle, setDarkStyle, materialColor, setMaterialColor,
+    textSize, setTextSize, saveAnimation, setSaveAnimation,
+  } = usePreferences();
   const platform = currentPlatform();
   const family = resolveFamily(theme, platform);
 
   return (
+    <>
     <Card className="space-y-4">
       <Heading aside="this device">Theme</Heading>
 
@@ -161,9 +175,37 @@ export function AppearanceCard() {
               </label>
             ))}
           </div>
-        </fieldset>
+                </fieldset>
       )}
     </Card>
+
+    <Card className="space-y-3">
+      <div>
+        <Heading>Text size</Heading>
+        <p className="text-sm text-pretty text-slate-500">On top of the size your phone or browser is set to.</p>
+      </div>
+      <Segmented label="Text size" value={textSize} options={TEXT_LABELS} onChange={setTextSize} />
+    </Card>
+
+    <Card className="space-y-3">
+      <div>
+        <Heading>Animation after saving</Heading>
+        <p className="text-sm text-pretty text-slate-500">
+          The little scene when you add an expense or settle up. Pick one to see it. Off, the new entry just lights up in
+          the list.
+        </p>
+      </div>
+      <Segmented
+        label="Animation after saving"
+        value={saveAnimation}
+        options={SAVE_LABELS}
+        onChange={(value) => {
+          setSaveAnimation(value);
+          celebrate({ scene: 'food', title: 'Lunch', amountPaise: 120000, note: 'This is how it plays' });
+        }}
+      />
+    </Card>
+    </>
   );
 }
 

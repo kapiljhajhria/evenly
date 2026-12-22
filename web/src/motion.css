@@ -18,6 +18,10 @@ html {
   background: var(--t-bg);
 }
 
+/* Settings → Text size. Everything is measured in rem, so it all grows together. */
+[data-text='large'] { font-size: 112.5%; }
+[data-text='larger'] { font-size: 125%; }
+
 /* ── 1. Between pages ── */
 .vt-head { view-transition-name: app-head; }
 /* These hold still only between a group's parts; otherwise they leave with their page. */

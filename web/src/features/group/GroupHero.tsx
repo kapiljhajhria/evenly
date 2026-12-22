@@ -104,7 +104,7 @@ export function GroupHero({
   const rest = others.slice(named.length);
 
   return (
-    <div className="grid gap-3 lg:grid-cols-2 lg:items-end lg:gap-10">
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-end lg:gap-10">
       <Bars key={groupId} id={`${groupId}/${me}`} net={net} sides={sides} open={others.length + otherWay.length > 0} />
       {others.length + otherWay.length > 0 && (
         <div className="space-y-3">
@@ -123,7 +123,7 @@ export function GroupHero({
           </div>}
           <ul className="flex divide-x divide-current/25">
             {named.map((other) => (
-              <li key={other.id} className="min-w-0 flex-1 px-3 first:pl-0 last:pr-0">
+              <li key={other.id} className="min-w-0 flex-1 px-2 first:pl-0 last:pr-0 min-[380px]:px-3">
                 <Link to={`/group/${groupId}/settle`} className="block min-h-11 rounded-sm">
                   <span className="flex items-center gap-1.5 text-sm">
                     <span
@@ -133,17 +133,18 @@ export function GroupHero({
                     />
                     <span className="truncate">{net > 0 ? `${nameOf(other.id)} owes` : `to ${nameOf(other.id)}`}</span>
                   </span>
-                  <span className="tabular block text-[19px] leading-snug font-bold">{rupees(other.paise)}</span>
+                  <span className="tabular block text-[17px] leading-snug font-bold min-[380px]:text-[19px]">{rupees(other.paise)}</span>
                 </Link>
               </li>
             ))}
             {rest.length > 0 && (
-              <li className="min-w-0 flex-1 pl-3">
+              <li className="min-w-0 flex-1 pl-2 min-[380px]:pl-3">
                 <Link to={`/group/${groupId}?view=balances`} replace className="block min-h-11 rounded-sm">
                   <span className="block truncate text-sm">
                     {rest.length} more{net > 0 ? ' owe' : ''}
                   </span>
-                  <span className="tabular block text-[19px] leading-snug font-bold">
+                  <span className="tabular block text-[17px] leading-snug font-bold min-[380px]:text-[19px]">
+
                     {rupees(rest.reduce((sum, other) => sum + other.paise, 0))}
                   </span>
                 </Link>

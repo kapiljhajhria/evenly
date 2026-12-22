@@ -3,7 +3,7 @@
  * Functions emulator decide who is told what, and — because the emulator has
  * no FCM — record each message in `_pushLog` instead of sending it.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { deleteApp, initializeApp, type App } from 'firebase-admin/app';
 import { FieldValue, getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { computeSplits, settlementSplits } from '@app/shared';
@@ -145,6 +145,40 @@ describe('push notifications', () => {
     expect(asha[0]).toMatchObject({ kind: 'comments', title: 'Goa trip · Lunch', tag: `comments:${ref.id}` });
     await settle();
     expect(await pushesFor(CHITRA, 0, 0)).toEqual([]);
+  });
+});
+
+describe('what someone asked not to hear', () => {
+  const settingsOf = (uid: string) => db.collection('users').doc(uid).collection('settings').doc('notifications');
+  const heldFor = async (uid: string) =>
+    (await db.collection('_heldPushes').where('uid', '==', uid).get()).docs
+      .map((d) => d.data())
+      .filter((d) => d['note'].groupId === groupId);
+  const clock = (ms: number) => new Date(ms).toISOString().slice(11, 16);
+
+  afterEach(async () => {
+    await settingsOf(BILAL).delete();
+  });
+
+  it('says nothing about a muted group, and does not keep it for later', async () => {
+    await settingsOf(BILAL).set({ mutedGroups: [groupId] });
+    await addExpense();
+    await settle();
+    expect(await pushesFor(BILAL, 0, 0)).toHaveLength(0);
+    expect(await heldFor(BILAL)).toHaveLength(0);
+  });
+
+  it('holds what arrives in quiet hours until they end', async () => {
+    const hour = 3_600_000;
+    const now = Date.now();
+    await settingsOf(BILAL).set({ quiet: { from: clock(now - hour), to: clock(now + 2 * hour), timeZone: 'UTC' } });
+    const ref = await addExpense();
+    await settle();
+    expect(await pushesFor(BILAL, 0, 0)).toHaveLength(0);
+    const [held] = await heldFor(BILAL);
+    expect(held?.['note']).toMatchObject({ uid: BILAL, tag: `expense:${ref.id}` });
+    expect(held?.['sendAt'].toMillis()).toBeGreaterThan(now + hour);
+    expect(held?.['sendAt'].toMillis()).toBeLessThanOrEqual(now + 2 * hour);
   });
 });
 
