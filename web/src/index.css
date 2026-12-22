@@ -1,53 +1,107 @@
 @import 'tailwindcss';
-/* Self-hosted so they ship in the precache and the app looks the same offline. */
-@import '@fontsource-variable/fraunces/opsz.css';
-@import '@fontsource-variable/fraunces/opsz-italic.css';
-@import '@fontsource-variable/instrument-sans/wght.css';
-/* Light / dark, iOS and Material: re-points the tokens below per theme. */
+/* Self-hosted so it ships in the precache and the app looks the same offline.
+   "standard" carries the width axis: amounts are set condensed (.tabular). */
+@import '@fontsource-variable/anek-latin/standard.css';
+/* The themes: a short list of --t-* roles each. */
 @import './themes.css';
 
 /*
- * Paper, ink and one marigold accent. "slate" is re-tinted warm so every
- * existing gray in the app moves with it; "brand" is the ink used for primary
- * actions; "accent" (marigold) is kept for the mark and a few highlights.
- * Green and red stay purely semantic: owed / owe.
+ * Every colour, corner and font name components use, derived from the theme's
+ * roles. "slate" runs from faint fill to strong text, "white" is the raised
+ * surface, "brand" the primary action, "accent" a highlight. Emerald and red
+ * stay purely semantic: owed / owe.
  */
-@theme {
-  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Fraunces Variable', ui-serif, Georgia, serif;
+@theme static {
+  --font-sans: var(--t-font);
+  --font-display: var(--t-font);
 
-  --color-slate-50: oklch(0.978 0.006 85);
-  --color-slate-100: oklch(0.955 0.008 80);
-  --color-slate-200: oklch(0.91 0.01 78);
-  --color-slate-300: oklch(0.85 0.012 75);
-  --color-slate-400: oklch(0.68 0.014 70);
-  --color-slate-500: oklch(0.55 0.014 65);
-  --color-slate-600: oklch(0.44 0.013 60);
-  --color-slate-700: oklch(0.36 0.012 60);
-  --color-slate-800: oklch(0.27 0.01 60);
-  --color-slate-900: oklch(0.21 0.008 60);
-  --color-slate-950: oklch(0.16 0.006 60);
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.4;
 
-  --color-brand-50: oklch(0.965 0.035 85);
-  --color-brand-500: oklch(0.45 0.015 60);
-  --color-brand-600: oklch(0.23 0.01 60);
-  --color-brand-700: oklch(0.15 0.008 60);
+  --radius-md: calc(var(--t-r) / 2);
+  --radius-lg: max(2px, calc(var(--t-r) - 3px));
+  --radius-xl: var(--t-r);
+  --radius-2xl: var(--t-r);
+  --radius-3xl: var(--t-r);
+  --radius-btn: var(--t-rb);
 
-  --color-accent-100: oklch(0.95 0.06 88);
-  --color-accent-200: oklch(0.91 0.1 86);
-  --color-accent-300: oklch(0.86 0.14 82);
-  --color-accent-400: oklch(0.8 0.16 75);
-  --color-accent-600: oklch(0.6 0.14 60);
+  --color-paper: var(--t-bg);
+  --color-white: var(--t-surf);
+  --color-head: var(--t-head);
+  --color-on-head: var(--t-on-head);
+  --color-bar: var(--t-bar);
+  --color-on-bar: var(--t-on-bar);
+  --color-track: var(--t-track);
+  --color-edge: var(--t-edge);
+  --color-btn2: var(--t-btn2);
+  --color-on-btn2: var(--t-on-btn2);
+  --color-on-person: var(--on-person);
 
-  --color-paper: oklch(0.975 0.01 85);
+  --color-slate-50: color-mix(in oklab, var(--t-track) 45%, var(--t-bg));
+  --color-slate-100: var(--t-track);
+  --color-slate-200: var(--t-line);
+  --color-slate-300: color-mix(in oklab, var(--t-line) 65%, var(--t-mut));
+  --color-slate-400: var(--t-mut);
+  --color-slate-500: var(--t-mut);
+  --color-slate-600: color-mix(in oklab, var(--t-mut) 55%, var(--t-ink));
+  --color-slate-700: color-mix(in oklab, var(--t-mut) 25%, var(--t-ink));
+  --color-slate-800: color-mix(in oklab, var(--t-mut) 10%, var(--t-ink));
+  --color-slate-900: var(--t-ink);
+  --color-slate-950: var(--t-ink);
 
-  /* Text on a solid brand / red / emerald / amber fill, and the bright
-     highlight that sits on brand. Kept apart from "white" (the card surface)
-     so dark themes can flip one without the other. */
-  --color-on-solid: oklch(0.99 0.004 85);
-  --color-on-solid-accent: oklch(0.86 0.14 82);
-  /* Text on an accent-300 fill: always ink. */
-  --color-on-accent: oklch(0.2 0.01 60);
+  --color-brand-50: color-mix(in oklab, var(--t-btn) 12%, var(--t-surf));
+  --color-brand-500: var(--t-btn);
+  --color-brand-600: var(--t-btn);
+  --color-brand-700: color-mix(in oklab, var(--t-btn) 88%, var(--t-bg));
+  /* As text, the link colour: some fills are too dark to read as text. */
+  --text-color-brand-600: var(--t-link, var(--t-btn));
+  --text-color-brand-700: var(--t-link, var(--t-btn));
+
+  --color-accent-100: color-mix(in oklab, var(--t-note) 42%, var(--t-bg));
+  --color-accent-200: color-mix(in oklab, var(--t-note) 75%, var(--t-bg));
+  --color-accent-300: #ffd23f;
+  --color-accent-400: #ffa63d;
+  --color-accent-600: var(--t-ink);
+
+  /* Text on a brand fill; on a red / emerald / amber fill; on accent-300. */
+  --color-on-solid: var(--t-on-btn);
+  --color-on-solid-accent: var(--t-on-btn);
+  --color-on-tone: var(--t-on-tone);
+  --color-on-accent: #172027;
+
+  --color-red-50: color-mix(in oklab, var(--t-neg) 9%, var(--t-bg));
+  --color-red-100: color-mix(in oklab, var(--t-neg) 18%, var(--t-bg));
+  --color-red-200: color-mix(in oklab, var(--t-neg) 30%, var(--t-bg));
+  --color-red-300: color-mix(in oklab, var(--t-neg) 50%, var(--t-bg));
+  --color-red-500: var(--t-neg);
+  --color-red-600: var(--t-neg);
+  --color-red-700: color-mix(in oklab, var(--t-neg) 88%, var(--t-ink));
+  --color-red-800: color-mix(in oklab, var(--t-neg) 75%, var(--t-ink));
+  --color-red-900: color-mix(in oklab, var(--t-neg) 50%, var(--t-ink));
+
+  --color-emerald-50: color-mix(in oklab, var(--t-pos) 9%, var(--t-bg));
+  --color-emerald-100: color-mix(in oklab, var(--t-pos) 18%, var(--t-bg));
+  --color-emerald-200: color-mix(in oklab, var(--t-pos) 30%, var(--t-bg));
+  --color-emerald-300: color-mix(in oklab, var(--t-pos) 50%, var(--t-bg));
+  --color-emerald-500: var(--t-pos);
+  --color-emerald-600: var(--t-pos);
+  --color-emerald-700: color-mix(in oklab, var(--t-pos) 88%, var(--t-ink));
+  --color-emerald-800: color-mix(in oklab, var(--t-pos) 75%, var(--t-ink));
+  --color-emerald-900: color-mix(in oklab, var(--t-pos) 50%, var(--t-ink));
+
+  /* 50 is the notice fill, 800–950 text on it; 600 and 700 are text on the page. */
+  --color-amber-50: var(--t-note);
+  --color-amber-100: color-mix(in oklab, var(--t-on-note) 8%, var(--t-note));
+  --color-amber-200: color-mix(in oklab, var(--t-on-note) 14%, var(--t-note));
+  --color-amber-300: color-mix(in oklab, var(--t-on-note) 28%, var(--t-note));
+  --color-amber-400: #ffa63d;
+  --color-amber-600: var(--t-warn);
+  --color-amber-700: var(--t-warn);
+  --color-amber-800: var(--t-on-note);
+  --color-amber-900: var(--t-on-note);
+  --color-amber-950: var(--t-on-note);
 }
 
 @layer base {
@@ -63,20 +117,37 @@
   h2,
   h3,
   .font-display {
-    font-family: var(--font-display);
-    font-optical-sizing: auto;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.01em;
   }
   ::selection {
-    background: var(--color-accent-200);
+    background: var(--color-accent-300);
+    color: var(--color-on-accent);
   }
   :focus-visible {
     outline: 2px solid var(--color-brand-600);
     outline-offset: 2px;
   }
-  /* Amounts line up in columns only with tabular figures. */
+  /* The browser's own arrow sits on the box's edge and ignores the theme. */
+  select {
+    appearance: none;
+    background-image:
+      linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%);
+    background-position:
+      right 18px center,
+      right 13px center;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+    padding-right: 2.25rem !important;
+  }
+  /* The head can be a strong colour, where the brand outline would vanish. */
+  .bg-head :focus-visible {
+    outline-color: currentColor;
+  }
+  /* Amounts: figures of equal width so columns line up, and condensed so a
+     long one still fits beside a name. */
   .tabular {
     font-variant-numeric: tabular-nums;
+    font-stretch: var(--t-num-stretch);
   }
   @media (prefers-reduced-motion: reduce) {
     *,

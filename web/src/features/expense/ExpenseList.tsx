@@ -1,10 +1,12 @@
+import type { ReactNode } from 'react';
 import type { Timestamp } from 'firebase/firestore';
 import type { Expense, Member, WithId } from '@app/shared';
-import { categoryInfo, formatDate, formatPaise, formatTime, receiptFilePaths, usableParts } from '@app/shared';
+import { categoryInfo, formatDate, formatTime, receiptFilePaths, usableParts } from '@app/shared';
 import { dayLabel, groupByDay, involvementOf, type Involvement } from './days.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { Link } from 'react-router';
-import { Avatar, Button, EmptyState } from '../../components/ui.js';
+import { Avatar, Button, EmptyState, rupees } from '../../components/ui.js';
+import { SplitBars } from '../../components/SplitBars.js';
 import { deleteExpense, expensePermissions } from './api.js';
 import { LocationSummary } from './LocationField.js';
 import { ReceiptLink } from '../receipt/ReceiptViewer.js';
@@ -16,9 +18,9 @@ import { UnconfirmedNotice } from './UnconfirmedNotice.js';
 import { useExpenseTabs } from '../tab/api.js';
 
 /**
- * The running list, one section per day — a large day heading, then that
- * day's entries as cards. Each card leads with what it was and who paid,
- * and says on the right what it means for you: lent, owe, paid, got.
+ * The running list, one section per day: a day heading, then that day's
+ * entries as rows. Each row leads with who paid and what it was, and says on
+ * the right what it means for you: lent, owe, paid, got.
  */
 
 export function ExpenseList({
@@ -59,19 +61,18 @@ export function ExpenseList({
   const days = groupByDay(expenses);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {days.map((day) => (
-        <section key={day.date} aria-label={formatDate(day.date, dateFormat)} className="space-y-2">
-          <div className="flex items-baseline justify-between gap-3 px-1">
-            <h3 className="text-xl font-semibold text-slate-900">
-              {formatDate(day.date, dateFormat)}
-              <span className="ml-2 font-sans text-sm font-medium tracking-normal text-slate-400">{dayLabel(day.date)}</span>
-            </h3>
+        <section key={day.date} aria-label={formatDate(day.date, dateFormat)}>
+          <div className="flex items-baseline justify-between gap-3 pb-2">
+            <h2 className="text-lg leading-snug font-bold">
+              {dayLabel(day.date)}, {formatDate(day.date, dateFormat)}
+            </h2>
             {day.spentPaise > 0 && (
-              <span className="tabular shrink-0 text-xs text-slate-400">{formatPaise(day.spentPaise)} spent</span>
+              <span className="tabular shrink-0 text-sm text-slate-500">{rupees(day.spentPaise)} spent</span>
             )}
           </div>
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgb(60_40_10/0.04)] ring-1 ring-slate-200">
+          <ul>
             {day.items.map((expense) => {
               const payer = membersById[expense.paidBy];
               const tab = tabOf(expense);
@@ -110,56 +111,40 @@ export function ExpenseList({
                 !isSettlement;
 
               return (
-                <li key={expense.id} className={unsure ? 'border-l-4 border-amber-400 bg-amber-50/70' : ''}>
+                <li key={expense.id} className="border-t border-slate-200">
                   <details className="group">
                     <summary
-                      className={`flex cursor-pointer list-none items-start gap-3 p-3 transition sm:px-4 ${
-                        unsure ? 'hover:bg-amber-100/60' : 'hover:bg-slate-50'
-                      }`}
+                      className="-mx-2 flex min-h-[66px] cursor-pointer list-none items-center gap-3 rounded-xl px-2 py-2.5 transition hover:bg-slate-50 [&::-webkit-details-marker]:hidden"
                     >
                       {isSettlement ? (
-                        <span
-                          className="grid size-10 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100"
-                          aria-hidden
-                        >
+                        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-track">
                           <PaymentIcon />
                         </span>
                       ) : (
-                        <Avatar name={payer?.name ?? '?'} photoURL={payer?.photoURL} className="size-10" />
+                        <Avatar id={expense.paidBy} name={payer?.name ?? '?'} photoURL={payer?.photoURL} className="size-10" />
                       )}
                       <div className="min-w-0 flex-1">
-                        {unsure && (
-                          <span className="mb-0.5 inline-block rounded-full bg-amber-200/80 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                            Not confirmed
-                          </span>
-                        )}
-                        <p className="truncate font-semibold text-slate-900">{title}</p>
-                        <p className="truncate text-sm text-slate-500">
+                        <p className="text-lg leading-tight font-semibold break-words">{title}</p>
+                        <p className="text-sm text-slate-500">
                           {isSettlement ? (
                             <>
-                              <span className="tabular">{formatPaise(expense.amountPaise)}</span>
+                              <span className="tabular">{rupees(expense.amountPaise)}</span>
                               {parts ? ` in ${parts.length} transfers` : ' payment'}
                             </>
                           ) : (
                             <>
-                              {whoIs(expense.paidBy)} paid <span className="tabular">{formatPaise(expense.amountPaise)}</span>
+                              {whoIs(expense.paidBy)} paid <span className="tabular">{rupees(expense.amountPaise)}</span>
                             </>
                           )}
                         </p>
-                        <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-slate-400">
+                        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 empty:hidden">
+                          {unsure && <Tag>Not confirmed</Tag>}
                           {(involvement.kind === 'own' || involvement.kind === 'theirs') && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-1.5 font-medium text-slate-600">
-                              <span aria-hidden>👤</span> Personal
-                            </span>
+                            <span className="rounded-md bg-track px-1.5 py-0.5 font-semibold text-slate-700">Personal</span>
                           )}
-                          {tab && (
-                            <span className="inline-flex max-w-[14rem] items-center gap-1 rounded-full bg-accent-100 px-1.5 font-medium text-slate-700 ring-1 ring-accent-200">
-                              <span aria-hidden>🧾</span>
-                              <span className="truncate">Tab · {tab.name}</span>
-                            </span>
-                          )}
+                          {tab && <Tag>Tab · {tab.name}</Tag>}
                           {category?.value && (
-                            <span className="inline-flex items-center gap-1 text-slate-500">
+                            <span className="inline-flex items-center gap-1">
                               <span aria-hidden>{category.emoji}</span>
                               {category.label}
                             </span>
@@ -195,7 +180,7 @@ export function ExpenseList({
                       {hasDetail && (
                         <svg
                           viewBox="0 0 24 24"
-                          className="mt-1 size-4 shrink-0 text-slate-300 transition group-open:rotate-180"
+                          className="-ml-1 size-4 shrink-0 text-slate-400 transition group-open:rotate-180"
                           fill="none"
                           stroke="currentColor"
                           strokeWidth="2"
@@ -206,7 +191,7 @@ export function ExpenseList({
                       )}
                     </summary>
 
-                    <div className="space-y-3 border-t border-slate-100 bg-slate-50/60 px-3 py-3 pl-15 sm:pr-4 sm:pl-16">
+                    <div className="space-y-4 pt-1 pb-4 sm:pl-13">
                       {unsure && (
                         <UnconfirmedNotice
                           groupId={groupId}
@@ -230,7 +215,7 @@ export function ExpenseList({
                       {tab && <FromTabNote groupId={groupId} tabId={tab.id} name={tab.name} />}
 
                       {expense.note && (
-                        <p className="text-sm whitespace-pre-wrap text-slate-600">{expense.note}</p>
+                        <p className="text-base whitespace-pre-wrap">{expense.note}</p>
                       )}
 
                       {(expense.location || files.length > 0) && (
@@ -255,21 +240,14 @@ export function ExpenseList({
                                 <span className="tabular mr-2 text-slate-400">{index + 1}.</span>
                                 {part.note ?? 'Transfer'}
                               </span>
-                              <span className="tabular text-slate-600">{formatPaise(part.amountPaise)}</span>
+                              <span className="tabular font-semibold">{rupees(part.amountPaise)}</span>
                             </li>
                           ))}
                         </ol>
                       )}
 
                       {!isSettlement && (
-                        <ul className="space-y-1 text-sm">
-                          {expense.splits.map((split) => (
-                            <li key={split.memberId} className="flex justify-between gap-3">
-                              <span className="truncate text-slate-500">{nameOf(split.memberId)}</span>
-                              <span className="tabular text-slate-600">{formatPaise(split.owedPaise)}</span>
-                            </li>
-                          ))}
-                        </ul>
+                        <SplitBars splits={expense.splits} nameOf={whoIs} />
                       )}
 
                       <CommentThread
@@ -282,11 +260,11 @@ export function ExpenseList({
                         groupActive={groupActive}
                       />
 
-                      <div className="flex items-center gap-4 text-xs">
+                      <div className="flex items-center gap-2">
                         {canEdit && (
                           <Link
                             to={`/group/${groupId}/expense/${expense.id}?edit=1`}
-                            className="font-medium text-brand-600 hover:underline"
+                            className={ROW_ACTION}
                           >
                             Edit
                           </Link>
@@ -294,21 +272,21 @@ export function ExpenseList({
                         {!canEdit && canCategorize && (
                           <Link
                             to={`/group/${groupId}/expense/${expense.id}`}
-                            className="font-medium text-brand-600 hover:underline"
+                            className={ROW_ACTION}
                           >
                             {category?.value ? 'Change category' : 'Add category'}
                           </Link>
                         )}
                         <Link
                           to={`/group/${groupId}/expense/${expense.id}`}
-                          className="text-slate-400 underline underline-offset-2 hover:text-slate-600"
+                          className={ROW_ACTION}
                         >
                           History
                         </Link>
                         {canDelete && (
                           <button
                             type="button"
-                            className="text-slate-400 underline underline-offset-2 hover:text-red-600"
+                            className={`${ROW_ACTION} text-red-600`}
                             onClick={() => {
                               if (
                                 confirm(
@@ -341,12 +319,23 @@ export function ExpenseList({
   );
 }
 
-const PART_STYLE: Record<Exclude<Involvement['kind'], 'none' | 'theirs'>, { label: string; tone: string }> = {
-  lent: { label: 'you lent', tone: 'text-emerald-600' },
-  owe: { label: 'you owe', tone: 'text-orange-600' },
-  paid: { label: 'you paid', tone: 'text-slate-700' },
-  received: { label: 'you got', tone: 'text-emerald-600' },
-  own: { label: 'just you', tone: 'text-slate-700' },
+/** The actions under an opened entry: small, but a full thumb's height. */
+const ROW_ACTION =
+  'inline-flex min-h-11 items-center rounded-btn px-3.5 text-sm font-bold ring-1 ring-slate-300 ring-inset transition hover:ring-slate-400';
+
+/** A yellow label: something about this entry to know before trusting it. */
+function Tag({ children }: { children: ReactNode }) {
+  return (
+    <span className="max-w-56 truncate rounded-md bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-900">{children}</span>
+  );
+}
+
+const PART_STYLE: Record<Exclude<Involvement['kind'], 'none' | 'theirs'>, { label: string; sign: string; tone: string }> = {
+  lent: { label: 'you lent', sign: '+', tone: 'text-emerald-600' },
+  owe: { label: 'you owe', sign: '−', tone: 'text-red-600' },
+  paid: { label: 'you paid', sign: '', tone: '' },
+  received: { label: 'you got', sign: '', tone: 'text-emerald-600' },
+  own: { label: 'just you', sign: '', tone: '' },
 };
 
 /** Where a tab's expense is changed: in its tab, which re-spreads into it. Exported for the expense page. */
@@ -354,15 +343,13 @@ export function FromTabNote({ groupId, tabId, name }: { groupId: string; tabId: 
   return (
     <Link
       to={`/group/${groupId}/tabs/${tabId}`}
-      className="flex items-center gap-2 rounded-xl bg-accent-100/70 px-3 py-2 text-sm text-slate-700 ring-1 ring-accent-200 hover:ring-accent-300"
+      className="flex min-h-12 items-center gap-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900"
     >
       <span className="min-w-0 flex-1 text-pretty">
-        From the tab <span className="font-medium">{name}</span>. It changes only there: edit a bill in the tab and
-        this updates to match.
+        From the tab <span className="font-bold">{name}</span>. It changes only there: edit a bill in the tab and this
+        updates to match.
       </span>
-      <span aria-hidden className="font-medium text-brand-700">
-        Open ›
-      </span>
+      <span aria-hidden className="font-bold">Open</span>
     </Link>
   );
 }
@@ -370,22 +357,25 @@ export function FromTabNote({ groupId, tabId, name }: { groupId: string; tabId: 
 /** The right-hand column: what this entry means for you. */
 function YourPart({ involvement, nameOf }: { involvement: Involvement; nameOf: (memberId: string) => string }) {
   if (involvement.kind === 'none') {
-    return <span className="shrink-0 self-center text-xs text-slate-400">not involved</span>;
+    return <span className="shrink-0 text-sm text-slate-500">not involved</span>;
   }
   if (involvement.kind === 'theirs') {
     // Someone's personal spend: named, and muted — it moves nothing for you.
     return (
-      <div className="max-w-28 shrink-0 text-right text-slate-400">
-        <p className="truncate text-xs">just {nameOf(involvement.memberId)}</p>
-        <p className="tabular font-display text-[1.05rem] font-semibold">{formatPaise(involvement.paise)}</p>
+      <div className="max-w-28 shrink-0 text-right text-slate-500">
+        <p className="tabular text-xl leading-tight font-bold">{rupees(involvement.paise)}</p>
+        <p className="truncate text-sm leading-tight">just {nameOf(involvement.memberId)}</p>
       </div>
     );
   }
-  const { label, tone } = PART_STYLE[involvement.kind];
+  const { label, sign, tone } = PART_STYLE[involvement.kind];
   return (
     <div className={`shrink-0 text-right ${tone}`}>
-      <p className="text-xs">{label}</p>
-      <p className="tabular font-display text-[1.05rem] font-semibold">{formatPaise(involvement.paise)}</p>
+      <p className="tabular text-xl leading-tight font-bold">
+        {sign}
+        {rupees(involvement.paise)}
+      </p>
+      <p className="text-sm leading-tight">{label}</p>
     </div>
   );
 }
@@ -397,7 +387,7 @@ const ICONS = {
   receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6M9 12h6M9 16h3',
 } as const;
 
-/** One-stroke icons for the card's meta row, same weight as the rest of the app. */
+/** One-stroke icons for the row's meta line, same weight as the rest of the app. */
 function MetaIcon({ d, label }: { d: string; label?: string }) {
   return (
     <svg

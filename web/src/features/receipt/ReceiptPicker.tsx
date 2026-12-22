@@ -89,7 +89,7 @@ export function ReceiptPicker({
         }}
       />
       {children(() => inputRef.current?.click())}
-      {problem && <p className="text-xs text-amber-700">{problem}</p>}
+      {problem && <p className="text-sm text-amber-700">{problem}</p>}
       {current && (
         <ReceiptCropper
           // A fresh cropper per photo, not the last one's crop box.
@@ -136,7 +136,7 @@ export function ReceiptField({
 
   return (
     <div className="space-y-1.5">
-      <span className="text-sm font-medium text-slate-700">Receipts</span>
+      <span className="block text-sm font-semibold">Receipts</span>
       {value.length > 0 && (
         <ul className="space-y-2">
           {value.map((receipt, index) => (
@@ -162,7 +162,7 @@ export function ReceiptField({
                 {value.length ? 'Add another' : 'Add receipts or bills'}
               </Button>
               {value.length === 0 && (
-                <p className="text-xs text-slate-500">
+                <p className="text-sm text-pretty text-slate-500">
                   Optional, up to {MAX_RECEIPTS}. Photos, screenshots, or PDF invoices up to 5 MB each. It saves
                   straight away; the files follow.
                 </p>
@@ -179,7 +179,7 @@ function PickedReceipt({ receipt, onRemove }: { receipt: EncodedReceipt; onRemov
   const isPdf = receipt.ext === 'pdf';
   const preview = useObjectUrl(isPdf ? null : receipt.blob);
   return (
-    <li className="flex items-center gap-3 rounded-xl bg-white p-2 ring-1 ring-slate-200">
+    <li className="flex items-center gap-3 rounded-xl bg-white p-2 ring-1 ring-slate-200 ring-inset">
       {isPdf ? (
         <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-red-50 text-xs font-bold text-red-700">
           PDF
@@ -187,12 +187,12 @@ function PickedReceipt({ receipt, onRemove }: { receipt: EncodedReceipt; onRemov
       ) : (
         <img src={preview ?? ''} alt="Receipt preview" className="size-12 rounded-lg object-cover" />
       )}
-      <div className="min-w-0 flex-1 text-xs text-slate-500">
-        {receipt.blob instanceof File && <span className="block truncate text-slate-700">{receipt.blob.name}</span>}
+      <div className="min-w-0 flex-1 text-sm text-slate-500">
+        {receipt.blob instanceof File && <span className="block truncate font-semibold text-slate-900">{receipt.blob.name}</span>}
         {formatSize(receipt.blob.size)} · uploads after you save
       </div>
-      <button type="button" onClick={onRemove} className="px-1 text-xs text-slate-500 hover:text-red-600">
-        remove
+      <button type="button" onClick={onRemove} className="min-h-11 px-2 text-sm font-semibold text-slate-600 underline underline-offset-4 hover:text-red-600">
+        Remove
       </button>
     </li>
   );

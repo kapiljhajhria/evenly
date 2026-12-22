@@ -1,31 +1,35 @@
 import type { ReactNode } from 'react';
-import { Card } from '../../components/ui.js';
+import { Card, Heading } from '../../components/ui.js';
 import type { Appearance, MaterialColor, ThemeChoice, ThemeFamily } from '../../lib/theme.js';
 import { APPEARANCES, MATERIAL_COLORS, THEME_CHOICES, currentPlatform, resolveFamily } from '../../lib/theme.js';
 import { usePreferences } from '../../stores/preferences.js';
 
 /** Literal colours: each swatch must show its own theme, not the one in use. */
-const PREVIEWS: Record<ThemeFamily, { page: string; card: string; solid: string; line: string }> = {
-  evenly: { page: '#f8f5ee', card: '#fffdf9', solid: '#2b2723', line: '#e9c46a' },
-  ios: { page: '#f2f2f7', card: '#ffffff', solid: '#007aff', line: '#c7c7cc' },
-  material: { page: '#e6efe8', card: '#f7fbf8', solid: '#3f6b54', line: '#a9c7e8' },
+const PREVIEWS: Record<ThemeFamily, { page: string; head: string; bar: string; button: string; radius: number }> = {
+  evenly: { page: '#f2f5f6', head: '#f2f5f6', bar: '#172027', button: '#172027', radius: 5 },
+  marigold: { page: '#f6f8f5', head: '#ffb81c', bar: '#15211b', button: '#15211b', radius: 3 },
+  monsoon: { page: '#eef4f1', head: '#0f5a52', bar: '#f5e6a8', button: '#0f5a52', radius: 4 },
+  ios: { page: '#f2f2f7', head: '#f2f2f7', bar: '#0062cc', button: '#0062cc', radius: 5 },
+  material: { page: '#f5fbf5', head: '#cfe9d9', bar: '#1e6b4c', button: '#1e6b4c', radius: 6 },
+  contrast: { page: '#ffffff', head: '#ffffff', bar: '#000000', button: '#000000', radius: 0 },
 };
 
-const FAMILY_NAMES: Record<ThemeFamily, string> = { evenly: 'Evenly', ios: 'iOS', material: 'Material' };
-
-const THEME_LABELS: Record<ThemeChoice, { name: string; note: string }> = {
-  auto: { name: 'Automatic', note: 'iOS on iPhone and iPad, Material on Android' },
-  evenly: { name: 'Evenly', note: 'Paper and ink, the house style' },
-  ios: { name: 'iOS', note: 'System fonts and colours, like Settings' },
-  material: { name: 'Material', note: 'Tonal colours, rounder corners' },
+const THEME_LABELS: Record<ThemeChoice, string> = {
+  auto: 'Automatic',
+  evenly: 'Table',
+  marigold: 'Marigold',
+  monsoon: 'Monsoon',
+  ios: 'iPhone',
+  material: 'Android',
+  contrast: 'High contrast',
 };
 
-const APPEARANCE_LABELS: Record<Appearance, string> = { system: 'System', light: 'Light', dark: 'Dark' };
+const APPEARANCE_LABELS: Record<Appearance, string> = { system: 'Like my device', light: 'Light', dark: 'Dark' };
 
 const MATERIAL_SWATCHES: Record<MaterialColor, { name: string; color: string }> = {
-  sage: { name: 'Sage', color: '#3f6b54' },
-  clay: { name: 'Clay', color: '#8a5a3c' },
-  teal: { name: 'Teal', color: '#2f6a73' },
+  sage: { name: 'Sage', color: '#1e6b4c' },
+  clay: { name: 'Clay', color: '#854a2e' },
+  teal: { name: 'Teal', color: '#03696d' },
 };
 
 export function AppearanceCard() {
@@ -34,19 +38,16 @@ export function AppearanceCard() {
   const family = resolveFamily(theme, platform);
 
   return (
-    <Card className="space-y-5">
-      <div>
-        <p className="font-display text-lg font-semibold">Appearance</p>
-        <p className="text-sm text-slate-500">Only changes how Evenly looks on this device. Nothing moves.</p>
-      </div>
+    <Card className="space-y-4">
+      <Heading aside="this device">Theme</Heading>
 
       <fieldset>
-        <legend className="mb-2 text-sm font-medium text-slate-700">Light or dark</legend>
-        <div className="grid grid-cols-3 gap-1 rounded-full bg-slate-100 p-1 ring-1 ring-slate-200">
+        <legend className="sr-only">Light or dark</legend>
+        <div className="flex gap-1 rounded-xl bg-track p-1">
           {APPEARANCES.map((value) => (
             <label
               key={value}
-              className="flex min-h-11 cursor-pointer items-center justify-center rounded-full text-sm font-medium text-slate-600 transition has-[:checked]:bg-white has-[:checked]:text-slate-900 has-[:checked]:shadow-[0_1px_3px_rgb(0_0_0/0.12)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-600"
+              className="flex min-h-11 flex-auto cursor-pointer items-center justify-center rounded-lg px-2 text-base font-semibold text-slate-700 transition has-[:checked]:bg-white has-[:checked]:text-slate-900 has-[:checked]:ring-1 has-[:checked]:ring-slate-200 has-[:checked]:ring-inset has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-600"
             >
               <input
                 type="radio"
@@ -63,8 +64,8 @@ export function AppearanceCard() {
       </fieldset>
 
       <fieldset>
-        <legend className="mb-2 text-sm font-medium text-slate-700">Style</legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <legend className="sr-only">Style</legend>
+        <div className="grid grid-cols-3 gap-x-3 gap-y-4 pt-1 sm:grid-cols-4">
           {THEME_CHOICES.map((value) => (
             <Choice
               key={value}
@@ -73,23 +74,24 @@ export function AppearanceCard() {
               onChange={() => setTheme(value)}
               preview={<Preview family={resolveFamily(value, platform)} />}
             >
-              <span className="block font-medium text-slate-900">{THEME_LABELS[value].name}</span>
-              <span className="block text-xs text-pretty text-slate-500">
-                {value === 'auto' ? `Here: ${FAMILY_NAMES[family]}. ${THEME_LABELS.auto.note}` : THEME_LABELS[value].note}
-              </span>
+              {THEME_LABELS[value]}
             </Choice>
           ))}
         </div>
+        <p className="mt-3 text-sm text-pretty text-slate-500">
+          Automatic is the iPhone theme on iPhone and iPad, Android on Android, and Table elsewhere. Here it is{' '}
+          {THEME_LABELS[resolveFamily('auto', platform)]}. Only the look changes; nothing moves.
+        </p>
       </fieldset>
 
       {family === 'material' && (
         <fieldset>
-          <legend className="mb-2 text-sm font-medium text-slate-700">Material colour</legend>
+          <legend className="mb-2 text-sm font-semibold">Android theme colour</legend>
           <div className="flex flex-wrap gap-2">
             {MATERIAL_COLORS.map((value) => (
               <label
                 key={value}
-                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-white py-1 pr-4 pl-1.5 text-sm ring-1 ring-slate-200 transition hover:bg-slate-50 has-[:checked]:bg-brand-50 has-[:checked]:ring-2 has-[:checked]:ring-brand-500 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-600"
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-btn bg-white py-1 pr-4 pl-2 text-base ring-1 ring-slate-300 transition ring-inset hover:ring-slate-400 has-[:checked]:bg-brand-50 has-[:checked]:font-semibold has-[:checked]:ring-2 has-[:checked]:ring-brand-500 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-600"
               >
                 <input
                   type="radio"
@@ -99,11 +101,7 @@ export function AppearanceCard() {
                   onChange={() => setMaterialColor(value)}
                   className="sr-only"
                 />
-                <span
-                  aria-hidden
-                  className="size-8 rounded-full ring-2 ring-white"
-                  style={{ background: MATERIAL_SWATCHES[value].color }}
-                />
+                <span aria-hidden className="size-7 rounded-full" style={{ background: MATERIAL_SWATCHES[value].color }} />
                 {MATERIAL_SWATCHES[value].name}
               </label>
             ))}
@@ -128,27 +126,41 @@ function Choice({
   children: ReactNode;
 }) {
   return (
-    <label
-      className={`flex cursor-pointer flex-col gap-2 rounded-xl p-2 text-sm ring-1 transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-600 ${
-        checked ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-slate-200 hover:bg-slate-50'
-      }`}
-    >
-      <input type="radio" name={name} checked={checked} onChange={onChange} className="sr-only" />
-      {preview}
-      <span className="px-1 pb-1">{children}</span>
+    <label className="group/choice block cursor-pointer text-sm font-semibold">
+      <input type="radio" name={name} checked={checked} onChange={onChange} className="peer sr-only" />
+      <span
+        className={`block overflow-hidden rounded-xl transition peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-brand-600 ${
+          checked ? 'shadow-[0_0_0_2px_var(--color-paper),0_0_0_5px_var(--color-slate-900)]' : 'ring-1 ring-slate-300 group-hover/choice:ring-slate-400'
+        }`}
+      >
+        {preview}
+      </span>
+      <span className="mt-2 block">{children}</span>
     </label>
   );
 }
 
-/** A thumbnail of the theme: page, one card with a line of text, one button. */
+/** The theme in miniature: the group page's bars on its head colour, a button below. */
 function Preview({ family }: { family: ThemeFamily }) {
   const c = PREVIEWS[family];
-  const round = family === 'material' ? 10 : family === 'ios' ? 7 : 6;
+  const piece = (background: string, flex: number) => (
+    <span className="h-3" style={{ background, flex, borderRadius: c.radius }} />
+  );
   return (
-    <span aria-hidden className="block h-16 overflow-hidden rounded-lg p-2" style={{ background: c.page }}>
-      <span className="flex h-full flex-col justify-between p-1.5" style={{ background: c.card, borderRadius: round }}>
-        <span className="block h-1.5 w-3/5 rounded-full" style={{ background: c.line }} />
-        <span className="block h-3 w-2/5 self-end rounded-full" style={{ background: c.solid }} />
+    <span aria-hidden className="block" style={{ background: c.page }}>
+      <span className="block space-y-1 px-2.5 pt-2.5 pb-2" style={{ background: c.head }}>
+        <span className="flex">{piece(c.bar, 1)}</span>
+        <span className="flex gap-1">
+          {piece(c.bar, 2)}
+          <span className="flex flex-[4.5] overflow-hidden" style={{ borderRadius: c.radius }}>
+            <span className="h-3 flex-1 bg-[var(--person-3)]" />
+            <span className="h-3 flex-1 bg-[var(--person-1)]" />
+            <span className="h-3 flex-1 bg-[var(--person-2)]" />
+          </span>
+        </span>
+      </span>
+      <span className="flex px-2.5 pt-1.5 pb-2.5">
+        <span className="h-2.5 flex-1" style={{ background: c.button, borderRadius: c.radius }} />
       </span>
     </span>
   );

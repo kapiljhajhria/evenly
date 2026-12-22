@@ -28,7 +28,7 @@ export function ReceiptLink({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`inline-flex items-center gap-1 font-medium text-brand-600 hover:underline ${className}`}
+        className={`inline-flex min-h-11 items-center gap-1.5 font-semibold text-brand-600 underline underline-offset-4 ${className}`}
       >
         <ReceiptIcon />
         {label ?? (only ? (receiptKind(only) === 'pdf' ? 'View bill (PDF)' : 'View receipt') : `View ${paths.length} receipts`)}
@@ -84,7 +84,7 @@ function ReceiptViewer({ paths, onClose }: { paths: string[]; onClose: () => voi
             target="_blank"
             rel="noreferrer"
             onClick={(event) => event.stopPropagation()}
-            className="text-sm text-slate-300 underline underline-offset-2 hover:text-white"
+            className="inline-flex min-h-11 items-center text-base text-slate-300 underline underline-offset-4 hover:text-white"
           >
             Open full size
           </a>
@@ -96,7 +96,7 @@ function ReceiptViewer({ paths, onClose }: { paths: string[]; onClose: () => voi
             {Math.min(index, paths.length - 1) + 1} of {paths.length}
           </span>
         )}
-        <button type="button" onClick={onClose} className="text-sm font-semibold">
+        <button type="button" onClick={onClose} className="-mr-2 min-h-11 px-2 text-base font-bold">
           Close
         </button>
       </div>

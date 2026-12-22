@@ -1,17 +1,19 @@
 /*
- * Themes. Components only ever say "slate-500", "bg-white", "brand-600"…;
- * each block below re-points those names, so a theme changes paint and never
- * layout. Roles, so every theme keeps them:
+ * Themes. Each block below is a short list of roles (--t-*); index.css turns
+ * the roles into the colour, radius and font names components use, once, for
+ * every theme. So a theme changes paint and never layout.
  *
- *   paper        page background          white      card / raised surface
- *   slate-50…950 neutrals, light → strong text (inverted in dark modes)
- *   brand-600    primary solid fill and link colour; brand-50 selected tint
- *   on-solid     text on brand / red / emerald / amber solid fills
- *   accent-*     the highlight family; accent-300 must stay bright
- *   red / emerald / amber   owe / owed / warning — meaning never changes
+ *   bg / surf      page background / raised surface (fields, menus)
+ *   head / on-head the coloured top of each page, and text on it
+ *   ink / mut      text / secondary text        line   hairlines
+ *   bar / on-bar   "you": your bars and tile    edge   outline round person
+ *                  colours, only where the head is itself a strong colour
+ *   btn, btn2      primary / secondary button   track  empty part of a bar
+ *   pos / neg      owed to you / you owe        note   notices
+ *   warn           amber text on the page       r / rb corners / buttons
  *
- * Selectors: data-theme (evenly | ios | material) × data-mode (light | dark)
- * on <html>, set by lib/theme.ts. Evenly light is the @theme default.
+ * Selectors: data-theme (evenly | marigold | monsoon | ios | material |
+ * contrast) × data-mode (light | dark) on <html>, set by lib/theme.ts.
  */
 
 :root {
@@ -21,247 +23,376 @@
   color-scheme: dark;
 }
 
-/* ── Shared dark semantics: tints become deep washes, solids lift so they
-      read on dark surfaces and carry dark text. ─────────────────────────── */
+/* One colour per person, the same in every theme; text on them is always ink. */
+:root {
+  --person-0: #3cc2b0;
+  --person-1: #ff7a59;
+  --person-2: #ffd23f;
+  --person-3: #7db8f0;
+  --person-4: #8ccb5e;
+  --person-5: #f59bb4;
+  --person-6: #ffa63d;
+  --person-7: #c9b08f;
+  --person-8: #a9bcc6;
+  --on-person: #172027;
+}
+
+/* ── Table (the house style) ── */
+:root {
+  --t-bg: #f2f5f6;
+  --t-surf: #ffffff;
+  --t-head: #f2f5f6;
+  --t-on-head: #172027;
+  --t-ink: #172027;
+  --t-mut: #53606a;
+  --t-line: #d5dde1;
+  --t-bar: #172027;
+  --t-on-bar: #ffffff;
+  --t-pos: #08664f;
+  --t-neg: #b0350c;
+  --t-btn: #172027;
+  --t-on-btn: #ffffff;
+  --t-btn2: #dce4e7;
+  --t-on-btn2: #172027;
+  --t-track: #dce4e7;
+  --t-note: #ffe58f;
+  --t-on-note: #172027;
+  --t-edge: transparent;
+  --t-warn: #7a4a00;
+  --t-on-tone: #ffffff;
+  --t-r: 12px;
+  --t-rb: 14px;
+  --t-font: 'Anek Latin Variable', ui-sans-serif, system-ui, sans-serif;
+  --t-num-stretch: 80%;
+}
 :root[data-mode='dark'] {
-  --color-red-50: oklch(0.25 0.04 25);
-  --color-red-100: oklch(0.29 0.055 25);
-  --color-red-200: oklch(0.36 0.07 25);
-  --color-red-300: oklch(0.46 0.1 25);
-  --color-red-500: oklch(0.66 0.17 25);
-  --color-red-600: oklch(0.72 0.15 25);
-  --color-red-700: oklch(0.79 0.12 25);
-  --color-red-800: oklch(0.85 0.09 25);
-  --color-red-900: oklch(0.9 0.06 25);
-
-  --color-emerald-50: oklch(0.25 0.035 162);
-  --color-emerald-100: oklch(0.29 0.05 162);
-  --color-emerald-200: oklch(0.36 0.065 162);
-  --color-emerald-300: oklch(0.46 0.09 162);
-  --color-emerald-500: oklch(0.68 0.14 162);
-  --color-emerald-600: oklch(0.76 0.14 162);
-  --color-emerald-700: oklch(0.82 0.12 162);
-  --color-emerald-800: oklch(0.87 0.09 162);
-  --color-emerald-900: oklch(0.91 0.06 162);
-
-  --color-amber-50: oklch(0.26 0.04 75);
-  --color-amber-100: oklch(0.3 0.055 75);
-  --color-amber-200: oklch(0.37 0.07 75);
-  --color-amber-300: oklch(0.47 0.09 75);
-  --color-amber-400: oklch(0.7 0.14 75);
-  --color-amber-600: oklch(0.78 0.14 75);
-  --color-amber-700: oklch(0.83 0.12 75);
-  --color-amber-800: oklch(0.88 0.09 75);
-  --color-amber-900: oklch(0.92 0.06 80);
-  --color-amber-950: oklch(0.95 0.04 85);
+  --t-bg: #12181d;
+  --t-surf: #1d262d;
+  --t-head: #12181d;
+  --t-on-head: #edf2f4;
+  --t-ink: #edf2f4;
+  --t-mut: #a3b0b8;
+  --t-line: #2d3942;
+  --t-bar: #edf2f4;
+  --t-on-bar: #172027;
+  --t-pos: #5ad6a8;
+  --t-neg: #ff9878;
+  --t-btn: #edf2f4;
+  --t-on-btn: #172027;
+  --t-btn2: #2b363e;
+  --t-on-btn2: #edf2f4;
+  --t-track: #2b363e;
+  --t-note: #4a3d12;
+  --t-on-note: #ffe9a8;
+  --t-warn: #ffc266;
+  --t-on-tone: #12181d;
 }
 
-/* ── Evenly, dark: the same ink and paper, swapped. Primary actions are paper
-      on ink, exactly as they are ink on paper by day. ───────────────────── */
-:root[data-mode='dark']:not([data-theme='ios']):not([data-theme='material']) {
-  --color-paper: oklch(0.165 0.006 60);
-  --color-white: oklch(0.205 0.007 60);
-
-  --color-slate-50: oklch(0.225 0.007 60);
-  --color-slate-100: oklch(0.255 0.008 60);
-  --color-slate-200: oklch(0.3 0.009 60);
-  --color-slate-300: oklch(0.38 0.01 62);
-  --color-slate-400: oklch(0.55 0.012 65);
-  --color-slate-500: oklch(0.69 0.012 70);
-  --color-slate-600: oklch(0.77 0.012 72);
-  --color-slate-700: oklch(0.83 0.011 75);
-  --color-slate-800: oklch(0.89 0.009 78);
-  --color-slate-900: oklch(0.935 0.008 80);
-  --color-slate-950: oklch(0.965 0.006 85);
-
-  --color-brand-50: oklch(0.27 0.03 80);
-  --color-brand-500: oklch(0.72 0.02 75);
-  --color-brand-600: oklch(0.92 0.015 85);
-  --color-brand-700: oklch(0.97 0.01 85);
-  --color-on-solid: oklch(0.2 0.008 60);
-  --color-on-solid-accent: oklch(0.5 0.12 60);
-
-  --color-accent-100: oklch(0.29 0.045 80);
-  --color-accent-200: oklch(0.37 0.07 80);
-  --color-accent-300: oklch(0.83 0.14 82);
-  --color-accent-400: oklch(0.76 0.15 75);
-  --color-accent-600: oklch(0.8 0.13 72);
+/* ── Marigold ── */
+:root[data-theme='marigold'] {
+  --t-bg: #f6f8f5;
+  --t-surf: #ffffff;
+  --t-head: #ffb81c;
+  --t-on-head: #15211b;
+  --t-ink: #15211b;
+  --t-mut: #55615a;
+  --t-line: #d9dfd8;
+  --t-bar: #15211b;
+  --t-on-bar: #ffffff;
+  --t-pos: #0a6b47;
+  --t-neg: #ae360b;
+  --t-btn: #15211b;
+  --t-on-btn: #ffffff;
+  --t-btn2: #e3e8e1;
+  --t-on-btn2: #15211b;
+  --t-track: #e3e8e1;
+  --t-note: #ffe3a3;
+  --t-on-note: #15211b;
+  --t-edge: #15211b;
+  --t-r: 6px;
+  --t-rb: 6px;
+}
+:root[data-theme='marigold'][data-mode='dark'] {
+  --t-bg: #0f1613;
+  --t-surf: #1a2520;
+  --t-head: #1a2520;
+  --t-on-head: #edf2ec;
+  --t-ink: #edf2ec;
+  --t-mut: #9daba2;
+  --t-line: #2c3a33;
+  --t-bar: #ffb81c;
+  --t-on-bar: #15211b;
+  --t-pos: #5fd39b;
+  --t-neg: #ff9a6b;
+  --t-btn: #ffb81c;
+  --t-on-btn: #15211b;
+  --t-btn2: #26332c;
+  --t-on-btn2: #edf2ec;
+  --t-track: #26332c;
+  --t-note: #47370e;
+  --t-on-note: #ffe3a3;
+  --t-edge: transparent;
 }
 
-/* ── iOS: system grouped backgrounds, SF, systemBlue, 12pt corners,
-      capsule buttons (already the app's button shape). ────────────────── */
+/* ── Monsoon ── */
+:root[data-theme='monsoon'] {
+  --t-bg: #eef4f1;
+  --t-surf: #ffffff;
+  --t-head: #0f5a52;
+  --t-on-head: #ffffff;
+  --t-ink: #10312d;
+  --t-mut: #4b645f;
+  --t-line: #cfddd8;
+  --t-bar: #f5e6a8;
+  --t-on-bar: #10312d;
+  --t-pos: #0b6650;
+  --t-neg: #a93a16;
+  --t-btn: #0f5a52;
+  --t-on-btn: #ffffff;
+  --t-btn2: #d6e5e0;
+  --t-on-btn2: #10312d;
+  --t-track: #d6e5e0;
+  --t-note: #f5e6a8;
+  --t-on-note: #10312d;
+  --t-r: 10px;
+  --t-rb: 10px;
+}
+:root[data-theme='monsoon'][data-mode='dark'] {
+  --t-bg: #0a1a18;
+  --t-surf: #12302c;
+  --t-head: #0f3a35;
+  --t-on-head: #eaf5f1;
+  --t-ink: #eaf5f1;
+  --t-mut: #9db8b1;
+  --t-line: #20423d;
+  --t-bar: #f5e6a8;
+  --t-on-bar: #10312d;
+  --t-pos: #6fddb6;
+  --t-neg: #ffa07e;
+  --t-btn: #f5e6a8;
+  --t-on-btn: #10312d;
+  --t-btn2: #1b413b;
+  --t-on-btn2: #eaf5f1;
+  --t-track: #1b413b;
+  --t-note: #463f1c;
+  --t-on-note: #f5e6a8;
+}
+
+/* ── iPhone ── */
 :root[data-theme='ios'] {
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
-  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
-  --radius-lg: 0.5rem;
-  --radius-xl: 0.625rem;
-  --radius-2xl: 0.75rem;
-  --radius-3xl: 1rem;
-
-  --color-paper: #f2f2f7;
-  --color-white: #ffffff;
-
-  --color-slate-50: #f6f6f9;
-  --color-slate-100: #eeeef2;
-  --color-slate-200: #e3e3e8;
-  --color-slate-300: #c7c7cc;
-  --color-slate-400: #aeaeb2;
-  --color-slate-500: #76767b;
-  --color-slate-600: #5e5e63;
-  --color-slate-700: #48484a;
-  --color-slate-800: #2c2c2e;
-  --color-slate-900: #1c1c1e;
-  --color-slate-950: #0b0b0c;
-
-  --color-brand-50: #e6f1ff;
-  --color-brand-500: #3d97ff;
-  --color-brand-600: #007aff;
-  --color-brand-700: #0062cc;
-  --color-on-solid: #ffffff;
-  --color-on-solid-accent: #ffe27a;
-
-  --color-accent-100: #fff5d6;
-  --color-accent-200: #ffe7a3;
-  --color-accent-300: #ffcc00;
-  --color-accent-400: #ffb340;
-  --color-accent-600: #b86e00;
-
-  --color-red-500: #ff3b30;
-  --color-red-600: #e0281e;
-  --color-red-700: #c41d14;
-  --color-emerald-500: #34c759;
-  --color-emerald-600: #1f8a3c;
-  --color-emerald-700: #19702f;
-  --color-amber-600: #c96f00;
-}
-:root[data-theme='ios'] h1,
-:root[data-theme='ios'] h2,
-:root[data-theme='ios'] h3,
-:root[data-theme='ios'] .font-display {
-  letter-spacing: -0.022em;
+  --t-bg: #f2f2f7;
+  --t-surf: #ffffff;
+  --t-head: #f2f2f7;
+  --t-on-head: #111114;
+  --t-ink: #111114;
+  --t-mut: #5d5d66;
+  --t-line: #d6d6dc;
+  --t-bar: #0062cc;
+  --t-on-bar: #ffffff;
+  --t-pos: #1b6e36;
+  --t-neg: #c4281c;
+  --t-btn: #0062cc;
+  --t-on-btn: #ffffff;
+  --t-btn2: #e1e1e8;
+  --t-on-btn2: #0057b5;
+  --t-track: #e1e1e8;
+  --t-note: #ffefc2;
+  --t-on-note: #111114;
+  --t-r: 12px;
+  --t-rb: 14px;
+  --t-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  --t-num-stretch: normal;
 }
 :root[data-theme='ios'][data-mode='dark'] {
-  --color-paper: #000000;
-  --color-white: #1c1c1e;
-
-  --color-slate-50: #232325;
-  --color-slate-100: #2c2c2e;
-  --color-slate-200: #38383a;
-  --color-slate-300: #48484a;
-  --color-slate-400: #636366;
-  --color-slate-500: #98989f;
-  --color-slate-600: #aeaeb2;
-  --color-slate-700: #c7c7cc;
-  --color-slate-800: #e5e5ea;
-  --color-slate-900: #f2f2f7;
-  --color-slate-950: #ffffff;
-
-  --color-brand-50: #0a2a4d;
-  --color-brand-500: #409cff;
-  --color-brand-600: #0a84ff;
-  --color-brand-700: #409cff;
-  --color-on-solid: #ffffff;
-  --color-on-solid-accent: #ffd60a;
-
-  --color-accent-100: #3a2f0a;
-  --color-accent-200: #574510;
-  --color-accent-300: #ffd60a;
-  --color-accent-400: #ffb340;
-  --color-accent-600: #ffcc4d;
-
-  --color-red-500: #ff453a;
-  --color-red-600: #ff453a;
-  --color-red-700: #ff6961;
-  --color-emerald-500: #30d158;
-  --color-emerald-600: #30d158;
-  --color-emerald-700: #5fe07f;
-  --color-amber-600: #ff9f0a;
+  --t-bg: #050506;
+  --t-surf: #1c1c1e;
+  --t-head: #050506;
+  --t-on-head: #f5f5f7;
+  --t-ink: #f5f5f7;
+  --t-mut: #a4a4ad;
+  --t-line: #303034;
+  --t-bar: #0b6fdb;
+  --t-on-bar: #ffffff;
+  --t-pos: #4cd471;
+  --t-neg: #ff8078;
+  --t-btn: #0b6fdb;
+  --t-on-btn: #ffffff;
+  --t-btn2: #2a2a2e;
+  --t-on-btn2: #7db9ff;
+  --t-track: #2a2a2e;
+  --t-note: #46380f;
+  --t-on-note: #ffefc2;
+  --t-link: var(--t-on-btn2);
 }
 
-/* ── Material: tonal surfaces from one seed hue (--seed-h), a tertiary
-      highlight (--seed-t), the device's own sans, big soft corners. ────── */
+/* ── Android ── */
 :root[data-theme='material'] {
-  --seed-h: 150;
-  --seed-t: 220;
-}
-:root[data-theme='material'][data-seed='clay'] {
-  --seed-h: 45;
-  --seed-t: 110;
-}
-:root[data-theme='material'][data-seed='teal'] {
-  --seed-h: 192;
-  --seed-t: 285;
-}
-:root[data-theme='material'] {
-  --font-sans: system-ui, 'Segoe UI', sans-serif;
-  --font-display: system-ui, 'Segoe UI', sans-serif;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-  --radius-2xl: 1.5rem;
-  --radius-3xl: 1.75rem;
-
-  --color-paper: oklch(0.955 0.014 var(--seed-h));
-  --color-white: oklch(0.99 0.006 var(--seed-h));
-
-  --color-slate-50: oklch(0.97 0.01 var(--seed-h));
-  --color-slate-100: oklch(0.935 0.014 var(--seed-h));
-  --color-slate-200: oklch(0.895 0.016 var(--seed-h));
-  --color-slate-300: oklch(0.83 0.018 var(--seed-h));
-  --color-slate-400: oklch(0.67 0.02 var(--seed-h));
-  --color-slate-500: oklch(0.54 0.02 var(--seed-h));
-  --color-slate-600: oklch(0.44 0.02 var(--seed-h));
-  --color-slate-700: oklch(0.36 0.018 var(--seed-h));
-  --color-slate-800: oklch(0.27 0.015 var(--seed-h));
-  --color-slate-900: oklch(0.21 0.012 var(--seed-h));
-  --color-slate-950: oklch(0.16 0.01 var(--seed-h));
-
-  --color-brand-50: oklch(0.92 0.045 var(--seed-h));
-  --color-brand-500: oklch(0.55 0.09 var(--seed-h));
-  --color-brand-600: oklch(0.45 0.09 var(--seed-h));
-  --color-brand-700: oklch(0.38 0.08 var(--seed-h));
-  --color-on-solid: oklch(0.99 0.006 var(--seed-h));
-  --color-on-solid-accent: oklch(0.86 0.1 var(--seed-t));
-
-  --color-accent-100: oklch(0.93 0.04 var(--seed-t));
-  --color-accent-200: oklch(0.88 0.07 var(--seed-t));
-  --color-accent-300: oklch(0.82 0.1 var(--seed-t));
-  --color-accent-400: oklch(0.72 0.11 var(--seed-t));
-  --color-accent-600: oklch(0.5 0.1 var(--seed-t));
-}
-:root[data-theme='material'] h1,
-:root[data-theme='material'] h2,
-:root[data-theme='material'] h3,
-:root[data-theme='material'] .font-display {
-  letter-spacing: -0.01em;
+  --t-bg: #f5fbf5;
+  --t-surf: #e6efe7;
+  --t-head: #cfe9d9;
+  --t-on-head: #0e2017;
+  --t-ink: #161d19;
+  --t-mut: #48554d;
+  --t-line: #cbd6ce;
+  --t-bar: #1e6b4c;
+  --t-on-bar: #ffffff;
+  --t-pos: #146443;
+  --t-neg: #a6331f;
+  --t-btn: #1e6b4c;
+  --t-on-btn: #ffffff;
+  --t-btn2: #cfe9d9;
+  --t-on-btn2: #0e2017;
+  --t-track: #dde7df;
+  --t-note: #f9e3a6;
+  --t-on-note: #161d19;
+  --t-r: 18px;
+  --t-rb: 27px;
+  --t-font: Roboto, 'Google Sans', system-ui, sans-serif;
+  --t-num-stretch: normal;
 }
 :root[data-theme='material'][data-mode='dark'] {
-  --color-paper: oklch(0.15 0.012 var(--seed-h));
-  --color-white: oklch(0.2 0.014 var(--seed-h));
+  --t-bg: #0f1511;
+  --t-surf: #1b231e;
+  --t-head: #17382a;
+  --t-on-head: #ddf3e5;
+  --t-ink: #dfe8e1;
+  --t-mut: #a9b7ae;
+  --t-line: #303b34;
+  --t-bar: #8fd8b4;
+  --t-on-bar: #0b3322;
+  --t-pos: #8fd8b4;
+  --t-neg: #ffb09f;
+  --t-btn: #8fd8b4;
+  --t-on-btn: #0b3322;
+  --t-btn2: #264536;
+  --t-on-btn2: #ddf3e5;
+  --t-track: #2a352f;
+  --t-note: #4a3f14;
+  --t-on-note: #f9e3a6;
+}
+:root[data-theme='material'][data-seed='clay'] {
+  --t-bg: #fff7f4;
+  --t-surf: #f5e9e4;
+  --t-head: #f7dbcf;
+  --t-on-head: #271710;
+  --t-ink: #201916;
+  --t-mut: #5c4e48;
+  --t-line: #dcd0ca;
+  --t-bar: #854a2e;
+  --t-on-bar: #ffffff;
+  --t-pos: #146443;
+  --t-neg: #a6331f;
+  --t-btn: #854a2e;
+  --t-on-btn: #ffffff;
+  --t-btn2: #f7dbcf;
+  --t-on-btn2: #271710;
+  --t-track: #ede1dc;
+  --t-note: #f9e3a6;
+  --t-on-note: #161d19;
+}
+:root[data-theme='material'][data-mode='dark'][data-seed='clay'] {
+  --t-bg: #18120f;
+  --t-surf: #271f1b;
+  --t-head: #44291c;
+  --t-on-head: #ffe7dd;
+  --t-ink: #eee3de;
+  --t-mut: #bfafa9;
+  --t-line: #413530;
+  --t-bar: #f7b395;
+  --t-on-bar: #412113;
+  --t-pos: #8fd8b4;
+  --t-neg: #ffb09f;
+  --t-btn: #f7b395;
+  --t-on-btn: #412113;
+  --t-btn2: #523629;
+  --t-on-btn2: #ffe7dd;
+  --t-track: #3a2f2a;
+  --t-note: #4a3f14;
+  --t-on-note: #f9e3a6;
+}
+:root[data-theme='material'][data-seed='teal'] {
+  --t-bg: #f2fbfc;
+  --t-surf: #e2eff0;
+  --t-head: #c8e9eb;
+  --t-on-head: #082021;
+  --t-ink: #141d1d;
+  --t-mut: #445556;
+  --t-line: #c7d6d7;
+  --t-bar: #03696d;
+  --t-on-bar: #ffffff;
+  --t-pos: #146443;
+  --t-neg: #a6331f;
+  --t-btn: #03696d;
+  --t-on-btn: #ffffff;
+  --t-btn2: #c8e9eb;
+  --t-on-btn2: #082021;
+  --t-track: #d9e7e8;
+  --t-note: #f9e3a6;
+  --t-on-note: #161d19;
+}
+:root[data-theme='material'][data-mode='dark'][data-seed='teal'] {
+  --t-bg: #0d1515;
+  --t-surf: #182324;
+  --t-head: #0b383a;
+  --t-on-head: #d7f3f4;
+  --t-ink: #dce8e9;
+  --t-mut: #a5b7b8;
+  --t-line: #2d3b3c;
+  --t-bar: #7ad7dc;
+  --t-on-bar: #013234;
+  --t-pos: #8fd8b4;
+  --t-neg: #ffb09f;
+  --t-btn: #7ad7dc;
+  --t-on-btn: #013234;
+  --t-btn2: #1c4547;
+  --t-on-btn2: #d7f3f4;
+  --t-track: #273536;
+  --t-note: #4a3f14;
+  --t-on-note: #f9e3a6;
+}
 
-  --color-slate-50: oklch(0.225 0.014 var(--seed-h));
-  --color-slate-100: oklch(0.255 0.015 var(--seed-h));
-  --color-slate-200: oklch(0.3 0.016 var(--seed-h));
-  --color-slate-300: oklch(0.38 0.018 var(--seed-h));
-  --color-slate-400: oklch(0.55 0.02 var(--seed-h));
-  --color-slate-500: oklch(0.69 0.02 var(--seed-h));
-  --color-slate-600: oklch(0.77 0.018 var(--seed-h));
-  --color-slate-700: oklch(0.83 0.016 var(--seed-h));
-  --color-slate-800: oklch(0.89 0.012 var(--seed-h));
-  --color-slate-900: oklch(0.935 0.01 var(--seed-h));
-  --color-slate-950: oklch(0.965 0.008 var(--seed-h));
-
-  --color-brand-50: oklch(0.3 0.05 var(--seed-h));
-  --color-brand-500: oklch(0.72 0.1 var(--seed-h));
-  --color-brand-600: oklch(0.8 0.1 var(--seed-h));
-  --color-brand-700: oklch(0.86 0.08 var(--seed-h));
-  --color-on-solid: oklch(0.24 0.05 var(--seed-h));
-  --color-on-solid-accent: oklch(0.4 0.1 var(--seed-t));
-
-  --color-accent-100: oklch(0.3 0.05 var(--seed-t));
-  --color-accent-200: oklch(0.38 0.07 var(--seed-t));
-  --color-accent-300: oklch(0.84 0.1 var(--seed-t));
-  --color-accent-400: oklch(0.76 0.11 var(--seed-t));
-  --color-accent-600: oklch(0.82 0.09 var(--seed-t));
+/* ── High contrast ── */
+:root[data-theme='contrast'] {
+  --t-bg: #ffffff;
+  --t-surf: #ffffff;
+  --t-head: #ffffff;
+  --t-on-head: #000000;
+  --t-ink: #000000;
+  --t-mut: #2b2b2b;
+  --t-line: #000000;
+  --t-bar: #000000;
+  --t-on-bar: #ffffff;
+  --t-pos: #004d33;
+  --t-neg: #8a1f00;
+  --t-btn: #000000;
+  --t-on-btn: #ffffff;
+  --t-btn2: #ffffff;
+  --t-on-btn2: #000000;
+  --t-track: #d9d9d9;
+  --t-note: #fff19a;
+  --t-on-note: #000000;
+  --t-r: 2px;
+  --t-rb: 2px;
+}
+:root[data-theme='contrast'][data-mode='dark'] {
+  --t-bg: #000000;
+  --t-surf: #000000;
+  --t-head: #000000;
+  --t-on-head: #ffffff;
+  --t-ink: #ffffff;
+  --t-mut: #dcdcdc;
+  --t-line: #ffffff;
+  --t-bar: #ffffff;
+  --t-on-bar: #000000;
+  --t-pos: #7dffc8;
+  --t-neg: #ffb49c;
+  --t-btn: #ffffff;
+  --t-on-btn: #000000;
+  --t-btn2: #000000;
+  --t-on-btn2: #ffffff;
+  --t-track: #3d3d3d;
+  --t-note: #fff19a;
+  --t-on-note: #000000;
 }
 
 /*
@@ -271,40 +402,10 @@
  */
 .chrome-dark {
   --color-white: #ffffff;
-  --color-slate-300: oklch(0.85 0.006 70);
-  --color-slate-400: oklch(0.7 0.008 70);
-  --color-slate-800: oklch(0.29 0.008 60);
-  --color-slate-900: oklch(0.23 0.008 60);
-  --color-slate-950: oklch(0.16 0.006 60);
+  --color-slate-300: #d3dadd;
+  --color-slate-400: #a3b0b8;
+  --color-slate-800: #2b363e;
+  --color-slate-900: #1d262d;
+  --color-slate-950: #12181d;
   color-scheme: dark;
-}
-
-/*
- * Initials avatars (no photo). Each person has a hue (--avatar-h, set by
- * <Avatar>); each theme decides how to paint it.
- */
-.avatar-fallback {
-  background: oklch(0.94 0.045 var(--avatar-h));
-  color: oklch(0.37 0.09 var(--avatar-h));
-}
-:root[data-mode='dark'] .avatar-fallback {
-  background: oklch(0.33 0.06 var(--avatar-h));
-  color: oklch(0.9 0.06 var(--avatar-h));
-}
-/* Material: Google's own fallback — a solid circle, white letter. */
-:root[data-theme='material'] .avatar-fallback {
-  background: oklch(0.56 0.12 var(--avatar-h));
-  color: #ffffff;
-}
-:root[data-theme='material'][data-mode='dark'] .avatar-fallback {
-  background: oklch(0.74 0.1 var(--avatar-h));
-  color: oklch(0.22 0.04 var(--avatar-h));
-}
-/* iOS: Contacts' gradient monogram, tinted per person so faces stay apart. */
-:root[data-theme='ios'] .avatar-fallback {
-  background: linear-gradient(oklch(0.76 0.07 var(--avatar-h)), oklch(0.62 0.08 var(--avatar-h)));
-  color: #ffffff;
-}
-:root[data-theme='ios'][data-mode='dark'] .avatar-fallback {
-  background: linear-gradient(oklch(0.6 0.07 var(--avatar-h)), oklch(0.47 0.07 var(--avatar-h)));
 }

@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import type { Timestamp } from 'firebase/firestore';
+import type { Member, WithId } from '@app/shared';
 import { formatDateTimeOf } from '@app/shared';
 import { AccountControls } from './AccountControls.js';
+import { PeopleProvider } from './people.js';
 
 /** The mark keeps its own colours in every theme — it is the app icon. */
 const LOGO_INK = 'oklch(0.23 0.01 60)';
@@ -22,7 +25,7 @@ export function Logo({ className = '' }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2 ${className}`}>
       <LogoMark />
-      <span className="font-display text-xl font-semibold tracking-tight">Evenly</span>
+      <span className="text-2xl font-bold tracking-tight">Evenly</span>
     </span>
   );
 }
@@ -36,52 +39,105 @@ const WIDTHS = {
   wide: 'max-w-6xl',
 } as const;
 
+const NO_ONE: readonly WithId<Member<Timestamp>>[] = [];
+
+/**
+ * Every page's frame. Top to bottom: the bar (title, theme, account), the
+ * `hero` under it on the same colour, the `nav`, the page, and the `dock`: the
+ * page's main actions, always at the thumb.
+ */
 export function AppShell({
   title,
   back,
   action,
   width = 'narrow',
+  members = NO_ONE,
+  me = null,
+  hero,
+  nav,
+  dock,
   children,
 }: {
   title: ReactNode;
   back?: string;
   action?: ReactNode;
   width?: keyof typeof WIDTHS;
+  /** The group's members and which one you are, so each has one colour on the page. */
+  members?: readonly WithId<Member<Timestamp>>[];
+  me?: string | null;
+  hero?: ReactNode;
+  nav?: ReactNode;
+  dock?: ReactNode;
   children: ReactNode;
 }) {
   const container = `mx-auto w-full ${WIDTHS[width]} px-4 sm:px-6 lg:px-8`;
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-10 border-b border-slate-200/80 bg-paper/85 backdrop-blur-md">
-        <div className={`${container} flex h-14 items-center gap-2 sm:h-16 sm:gap-3`}>
-          <Link
-            to="/"
-            aria-label="Evenly — your groups"
-            className="mr-1 hidden shrink-0 rounded-lg md:block"
-          >
-            <LogoMark className="size-8" />
-          </Link>
-          {back && (
-            <Link
-              to={back}
-              aria-label="Back"
-              className="-ml-2 grid size-9 shrink-0 place-items-center rounded-full text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-900 md:ml-0"
-            >
-              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+    <PeopleProvider members={members} me={me}>
+      <div className="flex min-h-dvh flex-col">
+        <header
+          className={`sticky top-0 z-20 bg-head text-on-head ${hero || nav ? '' : 'shadow-[0_1px_0_var(--color-slate-200)]'}`}
+        >
+          <div className={`${container} flex h-14 items-center gap-1 sm:gap-3`}>
+            <Link to="/" aria-label="Evenly — your groups" className="mr-1 hidden shrink-0 rounded-lg md:block">
+              <LogoMark className="size-8" />
             </Link>
-          )}
-          <h1 className="flex min-w-0 flex-1 text-xl font-semibold sm:text-2xl">
-            {typeof title === 'string' ? <span className="truncate">{title}</span> : title}
-          </h1>
-          {action}
-          <AccountControls />
-        </div>
-      </header>
-      <main className={`${container} flex-1 space-y-4 py-4 sm:py-6 lg:py-8`}>{children}</main>
-      <BuildStamp className={container} />
-    </div>
+            {back && (
+              <Link
+                to={back}
+                aria-label="Back"
+                className="-ml-3 grid size-11 shrink-0 place-items-center rounded-xl transition hover:bg-current/10 md:ml-0"
+              >
+                <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                  <path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </Link>
+            )}
+            <h1 className="flex min-w-0 flex-1 text-2xl leading-tight font-bold">
+              {typeof title === 'string' ? <span className="truncate">{title}</span> : title}
+            </h1>
+            {action}
+            <AccountControls />
+          </div>
+        </header>
+        {hero && (
+          <div className="bg-head text-on-head">
+            <div className={`${container} pt-1 pb-4`}>{hero}</div>
+          </div>
+        )}
+        {nav && (
+          <div className="sticky top-14 z-10 border-b border-slate-200 bg-paper">
+            <div className={container}>{nav}</div>
+          </div>
+        )}
+        <main className={`${container} flex-1 space-y-5 py-5 sm:py-6 lg:py-8`}>{children}</main>
+        <BuildStamp className={container} />
+        {dock && (
+          // The body keeps a gap for the iOS home indicator; the dock covers it.
+          <div className="sticky bottom-0 z-20 mb-[calc(env(safe-area-inset-bottom)*-1)] border-t border-slate-200 bg-paper pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+            <div className={`${container} flex gap-2`}>{dock}</div>
+          </div>
+        )}
+      </div>
+    </PeopleProvider>
+  );
+}
+
+/** Buttons in a dock: bigger than elsewhere, sharing the row. */
+export const DOCK_BUTTON = 'min-h-[54px] w-full px-3 text-base whitespace-nowrap min-[360px]:text-lg';
+
+export function PlusIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+export function ChevronIcon({ className = 'size-5 text-slate-400' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={`shrink-0 ${className}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="m9 5 7 7-7 7" />
+    </svg>
   );
 }
 
@@ -94,7 +150,7 @@ export function BuildStamp({ className = '' }: { className?: string }) {
   const at = new Date(__BUILD__.at);
   const when = Number.isNaN(at.getTime()) ? __BUILD__.at : formatDateTimeOf(at);
   return (
-    <footer className={`${className} pt-6 pb-4 text-center text-[11px] text-slate-400`}>
+    <footer className={`${className} pt-6 pb-4 text-xs text-slate-400`}>
       <span title={__BUILD__.at}>
         Evenly · {__BUILD__.commit ? `version ${__BUILD__.commit}` : 'dev build'} · updated {when}
       </span>

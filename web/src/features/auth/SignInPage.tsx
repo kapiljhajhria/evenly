@@ -35,25 +35,25 @@ export function SignInPage() {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1fr_minmax(0,36rem)]">
       {/* Laptop and up: the brand side. A phone goes straight to the form. */}
-      <aside className="hidden bg-brand-600 p-12 text-on-solid lg:flex lg:flex-col lg:justify-between">
-        <Link to="/about" className="w-fit text-on-solid">
+      <aside className="hidden bg-head p-12 text-on-head lg:flex lg:flex-col lg:justify-between">
+        <Link to="/about" className="w-fit">
           <Logo />
         </Link>
-        <div className="max-w-md space-y-6">
-          <p className="font-display text-5xl leading-[1.05] font-medium tracking-tight">
+        <div className="max-w-lg space-y-8">
+          <p className="text-6xl leading-[1.02] font-extrabold tracking-tight">
             Split the bill.
             <br />
             Settle over UPI.
             <br />
-            <span className="text-on-solid-accent italic">Stay friends.</span>
+            Stay friends.
           </p>
-          <ul className="space-y-2 text-sm text-on-solid/70">
+          <ul className="space-y-2 text-base">
             <li>Four ways to split — equally, exact amounts, percentages or portions.</li>
             <li>Balances that update the moment anyone adds an expense.</li>
             <li>Receipts, comments and a full edit history on every entry.</li>
           </ul>
         </div>
-        <Link to="/about" className="w-fit text-sm text-on-solid/60 underline underline-offset-4 hover:text-on-solid">
+        <Link to="/about" className="flex min-h-11 w-fit items-center text-base font-semibold underline underline-offset-4">
           See everything Evenly does
         </Link>
       </aside>
@@ -63,8 +63,8 @@ export function SignInPage() {
           <Link to="/about" className="lg:hidden">
             <Logo />
           </Link>
-          <h1 className="pt-4 text-3xl font-semibold">{mode === 'signin' ? 'Welcome back' : 'Create your account'}</h1>
-          <p className="text-sm text-slate-500">Split the bill, settle over UPI, stay friends.</p>
+          <h1 className="pt-4 text-4xl leading-tight font-bold">{mode === 'signin' ? 'Welcome back' : 'Create your account'}</h1>
+          <p className="text-base text-slate-500">Split the bill, settle over UPI, stay friends.</p>
         </div>
 
         {inWebview && <WebviewBanner />}
@@ -84,13 +84,13 @@ export function SignInPage() {
           Continue with Google
         </Button>
 
-        <div className="flex items-center gap-3 text-xs text-slate-400">
+        <div className="flex items-center gap-3 text-sm text-slate-500">
           <span className="h-px flex-1 bg-slate-200" />
           or use email
           <span className="h-px flex-1 bg-slate-200" />
         </div>
 
-        <form onSubmit={submit} className="space-y-3">
+        <form onSubmit={submit} className="space-y-4">
           {mode === 'register' && (
             <Field label="Your name">
               <Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required />
@@ -116,7 +116,7 @@ export function SignInPage() {
 
         <button
           type="button"
-          className="text-sm text-slate-500 underline underline-offset-4"
+          className="min-h-11 text-base font-semibold underline underline-offset-4 text-slate-600"
           onClick={() => {
             clearError();
             setMode(mode === 'signin' ? 'register' : 'signin');

@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import type { DateFormat, InsightRange, RangeExpense } from '@app/shared';
 import { formatDate, formatTime, rangeIndices, stepAtOrAfter, stepAtOrBefore } from '@app/shared';
-import { Button, Card, Field, Input } from '../../components/ui.js';
+import { Button, Card, Field, Heading, Input } from '../../components/ui.js';
 import { DateField } from '../../components/DateField.js';
 import './time-range.css';
 
@@ -62,14 +62,11 @@ export function TimeRange({
 
   return (
     <Card className="space-y-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-xl font-semibold text-slate-900">Time range</h2>
-        <p className="tabular text-sm text-slate-500" aria-live="polite">
-          {whole ? `All ${steps.length} expenses` : `${selected} of ${steps.length} expenses`}
-        </p>
+      <div aria-live="polite">
+        <Heading aside={whole ? `All ${steps.length} expenses` : `${selected} of ${steps.length} expenses`}>Time range</Heading>
       </div>
 
-      <div className="flex items-start justify-between gap-4 text-sm">
+      <div className="flex items-start justify-between gap-4 text-base">
         <Boundary label="From" step={first} dateFormat={dateFormat} />
         <Boundary label="To" step={last} dateFormat={dateFormat} alignEnd />
       </div>
@@ -118,7 +115,7 @@ export function TimeRange({
         <Button
           type="button"
           variant="ghost"
-          className="px-3"
+          className="-ml-3 px-3"
           aria-expanded={exactOpen}
           aria-controls={`${id}-exact`}
           onClick={() => setExactOpen((open) => !open)}
@@ -159,9 +156,9 @@ function Boundary({
 }) {
   return (
     <div className={`min-w-0 flex-1 ${alignEnd ? 'text-right' : ''}`}>
-      <p className="text-xs font-medium tracking-[0.14em] text-slate-500 uppercase">{label}</p>
-      <p className="tabular font-semibold text-slate-900">{whenOf(step, dateFormat)}</p>
-      <p className="truncate text-slate-500">{step.description || 'Untitled expense'}</p>
+      <p className="text-sm text-slate-500">{label}</p>
+      <p className="tabular font-bold">{whenOf(step, dateFormat)}</p>
+      <p className="truncate text-sm text-slate-500">{step.description || 'Untitled expense'}</p>
     </div>
   );
 }
@@ -203,8 +200,8 @@ function ExactRange({
   };
 
   return (
-    <form id={formId} onSubmit={submit} className="space-y-3 rounded-xl bg-slate-50 p-3">
-      <div className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 sm:grid-cols-[1fr_auto_1fr_auto]">
+    <form id={formId} onSubmit={submit} className="space-y-3 rounded-xl bg-white p-4 ring-1 ring-slate-200 ring-inset">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,8rem)] items-end gap-3 sm:grid-cols-[1fr_8rem_1fr_8rem]">
         <Field label="From date">
           <DateField value={fromDate} onChange={setFromDate} label="From date" />
         </Field>
@@ -218,7 +215,7 @@ function ExactRange({
           <Input type="time" value={toTime} onChange={(e) => setToTime(e.target.value)} />
         </Field>
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-sm text-pretty text-slate-500">
         Without a time, a date covers the whole day. Expenses with no time of their own count at the moment they
         were added, or at the start of their day if added later.
       </p>

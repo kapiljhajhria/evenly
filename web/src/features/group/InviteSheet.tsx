@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Timestamp } from 'firebase/firestore';
 import { formatDateOf } from '@app/shared';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
-import { Button, Card } from '../../components/ui.js';
+import { Button, Card, Heading } from '../../components/ui.js';
 import { inviteUrl, whatsappShareUrl } from '../../lib/invite.js';
 import { rotateInviteToken } from './api.js';
 
@@ -43,7 +43,7 @@ export function InviteSheet({
   return (
     <Card className="space-y-3">
       <div>
-        <p className="font-semibold">Invite link</p>
+        <Heading>Invite link</Heading>
         <p className="text-sm text-slate-500">
           {expired
             ? 'This link has expired. Generate a new one.'
@@ -51,7 +51,7 @@ export function InviteSheet({
         </p>
       </div>
 
-      <p className="tabular truncate rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">{url}</p>
+      <p className="tabular truncate rounded-xl bg-track px-3 py-2.5 text-sm text-slate-700">{url}</p>
 
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => void share()} disabled={expired}>
@@ -77,7 +77,7 @@ export function InviteSheet({
       </div>
 
       {isCreator && (
-        <p className="text-xs text-slate-500">
+        <p className="text-sm text-pretty text-slate-500">
           Generating a new link immediately kills the old one — use it if a link leaked.
         </p>
       )}

@@ -4,15 +4,16 @@ import { netFor } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useOnline } from '../../hooks/useOnline.js';
 import { useMyGroups } from '../../hooks/useMyGroups.js';
-import { AppShell } from '../../components/Layout.js';
-import { Button, Card, EmptyState, ErrorNote, Money, Spinner } from '../../components/ui.js';
+import { AppShell, DOCK_BUTTON, PlusIcon } from '../../components/Layout.js';
+import { Button, EmptyState, ErrorNote, Heading, Money, rupees, Spinner } from '../../components/ui.js';
 import { NewActivityPill } from '../activity/WhatsNew.js';
 import { setAppBadge } from '../activity/badge.js';
+import { AmountBar, Figure, TwoBars } from './GroupHero.js';
 import { InstallCard } from '../install/InstallCard.js';
 import { NotificationsNudge } from '../notifications/NotificationsNudge.js';
 
 export function HomePage() {
-  const { user, displayName } = useAuth();
+  const { user } = useAuth();
   const { groups, loading, error } = useMyGroups(user?.uid);
   const online = useOnline();
 
@@ -33,16 +34,27 @@ export function HomePage() {
     .map(({ group, memberId }) => netFor(group.balances ?? {}, memberId));
   const owedTotal = nets.filter((n) => n > 0).reduce((sum, n) => sum + n, 0);
   const oweTotal = nets.filter((n) => n < 0).reduce((sum, n) => sum - n, 0);
+  const largest = Math.max(1, ...nets.map(Math.abs));
 
   return (
     <AppShell
       title="Your groups"
       width="wide"
+      hero={live.length > 0 ? <Overall owed={owedTotal} owe={oweTotal} /> : undefined}
+      dock={
+        groups.length > 0 && (
+          <Link to="/new" className="w-full sm:max-w-72">
+            <Button className={DOCK_BUTTON}>
+              <PlusIcon /> New group
+            </Button>
+          </Link>
+        )
+      }
       action={
         <Link
             to="/settings"
             aria-label="Settings"
-            className="grid size-11 place-items-center rounded-full text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
+            className="grid size-11 place-items-center rounded-xl transition hover:bg-current/10"
           >
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <circle cx="12" cy="12" r="3" />
@@ -53,36 +65,7 @@ export function HomePage() {
     >
       <ErrorNote>{error?.message}</ErrorNote>
 
-      {live.length > 0 && (
-        <section
-          aria-label="Across all your groups"
-          className="grid gap-px overflow-hidden rounded-3xl bg-slate-200 ring-1 ring-slate-200 sm:grid-cols-[1.4fr_1fr_1fr]"
-        >
-          <div className="bg-brand-600 p-5 text-on-solid sm:p-6">
-            <p className="text-xs font-medium tracking-[0.14em] text-on-solid/60 uppercase">Hello{displayName ? `, ${displayName.split(' ')[0]}` : ''}</p>
-            <p className="font-display mt-2 text-2xl leading-snug text-pretty sm:text-[1.7rem]">
-              {owedTotal === oweTotal ? (
-                'You are square with everyone, overall.'
-              ) : (
-                <>
-                  Overall, you {owedTotal > oweTotal ? 'are owed' : 'owe'}{' '}
-                  <Money paise={Math.abs(owedTotal - oweTotal)} className="text-on-solid-accent" />
-                </>
-              )}
-            </p>
-          </div>
-          <div className="flex items-center justify-between gap-3 bg-white p-5 sm:block sm:p-6">
-            <p className="text-sm text-slate-500">You are owed</p>
-            <Money paise={owedTotal} className={`font-display text-2xl font-semibold sm:mt-2 sm:block sm:text-3xl ${owedTotal > 0 ? 'text-emerald-600' : 'text-slate-300'}`} />
-          </div>
-          <div className="flex items-center justify-between gap-3 bg-white p-5 sm:block sm:p-6">
-            <p className="text-sm text-slate-500">You owe</p>
-            <Money paise={oweTotal} className={`font-display text-2xl font-semibold sm:mt-2 sm:block sm:text-3xl ${oweTotal > 0 ? 'text-red-600' : 'text-slate-300'}`} />
-          </div>
-        </section>
-      )}
-
-      <InstallCard />
+            <InstallCard />
       <NotificationsNudge />
 
       {/* Offline with nothing loaded, Firestore answers with an EMPTY result
@@ -90,7 +73,7 @@ export function HomePage() {
       {!online && (loading || groups.length === 0) ? (
         <EmptyState
           title="You're offline"
-          body="Your groups will appear as soon as you're connected again."
+          body="Your groups will appear as soon as you’re connected again."
         />
       ) : loading ? (
         <div className="flex justify-center py-10 text-slate-400"><Spinner className="size-6" /></div>
@@ -100,63 +83,59 @@ export function HomePage() {
           body="Start one, add everyone's name, then share the invite link on WhatsApp."
           action={<Link to="/new"><Button>Create a group</Button></Link>}
         />
-      ) : (
-        <ul className="grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
-          {live.map(({ group, memberId }) => {
+      ) : live.length === 0 ? null : (
+        <section>
+          <Heading className="pb-2.5">
+            {live.length} {live.length === 1 ? 'group' : 'groups'}
+          </Heading>
+          <ul className="divide-y divide-slate-200 border-y border-slate-200 lg:grid lg:grid-cols-2 lg:gap-x-12">
+            {live.map(({ group, memberId }) => {
               const net = netFor(group.balances ?? {}, memberId);
+              const open = group.status === 'active' && net !== 0;
               return (
-                <li key={group.id}>
-                  <Link to={`/group/${group.id}`} className="group block h-full">
-                    <Card className="flex h-full items-center gap-3 transition group-hover:-translate-y-0.5 group-hover:shadow-[0_8px_24px_-12px_rgb(60_40_10/0.25)] group-hover:ring-slate-300 sm:min-h-28 sm:flex-col sm:items-stretch sm:justify-between">
-                      <div className="min-w-0 flex-1 sm:flex-none">
-                        <p className="flex items-center gap-2">
-                          <span className="font-display truncate text-lg font-semibold">{group.name}</span>
-                          {user && (
-                            <NewActivityPill groupId={group.id} uid={user.uid} myMemberId={memberId} onCount={onCount} />
-                          )}
-                        </p>
-                        <p className="text-sm text-slate-500">
-                          {group.status === 'closed'
-                            ? 'Closed'
-                            : net === 0
-                              ? 'All settled up'
-                              : net > 0
-                                ? 'you are owed'
-                                : 'you owe'}
-                        </p>
-                      </div>
-                      {group.status === 'active' && net !== 0 && (
-                        <Money
-                          paise={Math.abs(net)}
-                          colored
-                          className={`font-display text-lg font-semibold sm:text-2xl ${net > 0 ? 'text-emerald-600' : 'text-red-600'}`}
-                        />
-                      )}
-                    </Card>
+                <li key={group.id} className="lg:-mt-px lg:border-t lg:border-b-0 lg:border-slate-200">
+                  <Link
+                    to={`/group/${group.id}`}
+                    className="group flex min-h-[88px] items-center gap-3.5 py-3 transition active:opacity-70"
+                  >
+                    <GapBars gap={open ? net / largest : 0} quiet={group.status !== 'active'} />
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 text-lg leading-snug font-semibold break-words group-hover:underline group-hover:underline-offset-4">
+                        {group.name}
+                      </span>
+                      <span className="flex items-center gap-2 text-sm text-slate-500">
+                        {group.status === 'closed' ? 'Closed' : net === 0 ? 'All settled up' : net > 0 ? 'You are owed' : 'You owe'}
+                        {user && (
+                          <NewActivityPill groupId={group.id} uid={user.uid} myMemberId={memberId} onCount={onCount} />
+                        )}
+                      </span>
+                    </span>
+                    {open ? (
+                      <Money paise={Math.abs(net)} className={`text-xl font-bold ${net > 0 ? 'text-emerald-600' : 'text-red-600'}`} />
+                    ) : (
+                      group.status === 'active' && <span className="tabular text-xl font-bold">Even</span>
+                    )}
                   </Link>
                 </li>
               );
             })}
-        </ul>
+          </ul>
+        </section>
       )}
 
       {/* Deleted groups stay listed — clearly — until the creator removes
           them for good, so nobody wonders where a group went. */}
       {groups.some(({ group }) => group.status === 'deleted') && (
         <section className="space-y-2">
-          <p className="px-1 pt-2 text-xs font-medium tracking-[0.14em] text-slate-400 uppercase">Deleted groups</p>
-          <ul className="grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+          <Heading className="pt-3">Deleted groups</Heading>
+          <ul className="divide-y divide-slate-200 border-y border-slate-200">
             {groups
               .filter(({ group }) => group.status === 'deleted')
               .map(({ group }) => (
                 <li key={group.id}>
-                  <Link to={`/group/${group.id}`} className="block">
-                    <Card className="flex items-center gap-3 bg-red-50/60 ring-red-100 transition hover:ring-red-300">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold text-slate-500 line-through">{group.name}</p>
-                        <p className="text-sm text-red-700">Deleted · read-only · can be restored</p>
-                      </div>
-                    </Card>
+                  <Link to={`/group/${group.id}`} className="block py-3.5">
+                    <span className="block truncate text-lg font-semibold text-slate-500 line-through">{group.name}</span>
+                    <span className="block text-sm text-red-700">Deleted · read-only · can be restored</span>
                   </Link>
                 </li>
               ))}
@@ -164,13 +143,62 @@ export function HomePage() {
         </section>
       )}
 
-      {groups.length > 0 && (
-        <Link to="/new" className="block sm:inline-block">
-          <Button variant="secondary" className="w-full sm:w-auto">
-            <span aria-hidden className="text-lg leading-none">+</span> Create another group
-          </Button>
-        </Link>
-      )}
-    </AppShell>
+          </AppShell>
+  );
+}
+
+/** Every group together: what you are owed over what you owe, and the difference. */
+function Overall({ owed, owe }: { owed: number; owe: number }) {
+  if (owed === owe) {
+    return (
+      <div className="max-w-2xl space-y-4">
+        {owed > 0 && (
+          <div className="space-y-[7px]">
+            <AmountBar label="Owed to you" amount={rupees(owed)} />
+            <AmountBar label="You owe" amount={rupees(owe)} />
+          </div>
+        )}
+        <Figure figure="Even." note={owed > 0 ? 'overall, with payments still to make' : 'You are square with everyone'} />
+      </div>
+    );
+  }
+  const ahead = owed > owe;
+  const smaller = Math.min(owed, owe);
+  if (smaller === 0) {
+    return (
+      <div className="py-2">
+        <Figure
+          figure={rupees(Math.max(owed, owe))}
+          note={ahead ? 'owed to you, and you owe nothing' : 'you owe, and nobody owes you'}
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="max-w-2xl">
+      <TwoBars
+        label={ahead ? 'Owed to you' : 'You owe'}
+        amount={Math.max(owed, owe)}
+        part={smaller}
+        partClassName="bg-(--person-1)"
+        figure={rupees(Math.abs(owed - owe))}
+        note={ahead ? `ahead, after the ${rupees(owe)} you owe` : `to pay, after the ${rupees(owed)} owed to you`}
+      />
+    </div>
+  );
+}
+
+/** Two bars as uneven as the group is for you, against your largest balance; level when it is settled. */
+function GapBars({ gap, quiet }: { gap: number; quiet: boolean }) {
+  const short = `${100 - Math.min(1, Math.abs(gap)) * 82}%`;
+  return (
+    <span aria-hidden className={`block w-[58px] shrink-0 space-y-1 ${quiet ? 'opacity-40' : ''}`}>
+      <span className="block h-[17px] rounded-[5px] bg-track">
+        <span className="block h-full rounded-[5px] bg-slate-900" style={{ width: gap < 0 ? short : '100%' }} />
+      </span>
+      <span className="block h-[17px] rounded-[5px] bg-track">
+        <span className="block h-full rounded-[5px] bg-(--person-0)" style={{ width: gap > 0 ? short : '100%' }} />
+      </span>
+    </span>
   );
 }

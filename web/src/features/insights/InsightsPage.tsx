@@ -9,7 +9,8 @@ import { useGroup, useMembers } from '../../hooks/useGroup.js';
 import { useAllExpenses } from '../../hooks/useExpenses.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { AppShell } from '../../components/Layout.js';
-import { Avatar, Card, EmptyState, ErrorNote, FullPageSpinner } from '../../components/ui.js';
+import { Avatar, Card, EmptyState, ErrorNote, FullPageSpinner, Heading, rupees } from '../../components/ui.js';
+import { GroupNav, MembersLink } from '../group/GroupNav.js';
 import { dayLabel } from '../expense/days.js';
 import { PlacesSection } from './PlacesSection.js';
 import { TimeRange } from './TimeRange.js';
@@ -49,7 +50,7 @@ export function InsightsPage() {
   if (!online && (groupLoading || !group)) {
     return (
       <AppShell title="Insights" back={back}>
-        <EmptyState title="You're offline" body="Insights will load as soon as you're connected again." />
+        <EmptyState title="You’re offline" body="Insights will load as soon as you’re connected again." />
       </AppShell>
     );
   }
@@ -70,17 +71,23 @@ export function InsightsPage() {
   const activeCategory = category ? insights.categories.find((c) => c.key === category) : null;
 
   return (
-    <AppShell title={`${group.name} · Insights`} back={back} width="wide">
+    <AppShell
+      title={group.name}
+      back="/"
+      width="wide"
+      members={members}
+      me={myMemberId}
+      action={<MembersLink groupId={groupId} members={members} />}
+      nav={<GroupNav groupId={groupId} current="insights" hasExpenses={Boolean(group.lastExpenseAt)} />}
+    >
       {!hasAnySpending ? (
         <EmptyState
           title="Nothing spent yet"
           body="Once expenses are added, you'll see who spent what, on what, and when."
         />
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-6">
           <ErrorNote>{error?.message}</ErrorNote>
-
-          <TimeRange steps={steps} range={range} onChange={setRange} dateFormat={dateFormat} />
 
           <ScopePicker
             members={ordered}
@@ -99,7 +106,9 @@ export function InsightsPage() {
             onClearCategory={() => setCategory(null)}
           />
 
-          <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+          <TimeRange steps={steps} range={range} onChange={setRange} dateFormat={dateFormat} />
+
+          <div className="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-12 lg:[&>*]:border-t lg:[&>*]:pt-5">
             <CategoryBreakdown
               categories={insights.categories}
               selected={category}
@@ -140,12 +149,6 @@ function groupTotalFor(
   return computeInsights(expenses, memberIds, { category }).totalPaise;
 }
 
-/** Headline figures drop a bare ".00" — ₹96,110 reads faster than ₹96,110.00. */
-function money(paise: number): string {
-  const text = formatPaise(paise);
-  return paise % 100 === 0 ? text.replace(/\.00$/, '') : text;
-}
-
 // ------------------------------------------------------------------ scope
 
 function ScopePicker({
@@ -160,13 +163,13 @@ function ScopePicker({
   onChange: (memberId: string | null) => void;
 }) {
   const chip = (on: boolean) =>
-    `inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full pr-3.5 text-sm transition active:scale-[0.97] ${
-      on ? 'bg-brand-600 font-medium text-on-solid' : 'bg-white text-slate-700 ring-1 ring-slate-300/80 hover:bg-slate-50'
+    `inline-flex min-h-11 shrink-0 items-center gap-2 rounded-btn pr-3.5 text-base transition active:scale-[0.97] ${
+      on ? 'bg-brand-600 font-bold text-on-solid' : 'bg-white ring-1 ring-slate-200 ring-inset hover:ring-slate-400'
     }`;
   return (
     <div role="radiogroup" aria-label="Show spending for" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
       <button type="button" role="radio" aria-checked={value === null} onClick={() => onChange(null)} className={`${chip(value === null)} pl-3.5`}>
-        <span aria-hidden>👥</span> Everyone
+        Everyone
       </button>
       {members.map((member) => (
         <button
@@ -175,9 +178,9 @@ function ScopePicker({
           role="radio"
           aria-checked={value === member.id}
           onClick={() => onChange(member.id)}
-          className={`${chip(value === member.id)} pl-1`}
+          className={`${chip(value === member.id)} pl-1.5`}
         >
-          <Avatar name={member.name} photoURL={member.photoURL} className="size-8" />
+          <Avatar id={member.id} name={member.name} photoURL={member.photoURL} className="size-8" />
           {member.id === myMemberId ? 'You' : member.name}
         </button>
       ))}
@@ -209,54 +212,53 @@ function Hero({
   const fraction = groupTotal ? Math.round((insights.totalPaise / groupTotal) * 100) : null;
 
   return (
-    <Card className="relative overflow-hidden">
-      <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-accent-300" />
-      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5 pt-1">
+    <section>
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
         <div className="min-w-0">
-          <p className="text-xs font-medium tracking-[0.14em] text-slate-500 uppercase">{eyebrow}</p>
-          <p className="font-display tabular mt-1 text-5xl font-semibold tracking-tight sm:text-6xl">
-            {money(insights.totalPaise)}
+          <p className="text-base font-semibold">{eyebrow}</p>
+          <p className="tabular mt-0.5 text-[clamp(3rem,15vw,4rem)] leading-none font-extrabold tracking-tight">
+            {rupees(insights.totalPaise)}
           </p>
           {activeCategory && (
             <button
               type="button"
               onClick={onClearCategory}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-accent-100 px-3 py-1 text-sm text-slate-800 ring-1 ring-accent-300 hover:bg-accent-200"
+              className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-btn bg-amber-50 px-3.5 text-base font-semibold text-amber-900"
               aria-label={`Showing ${activeCategory.label} only. Show all categories`}
             >
               <span aria-hidden>{activeCategory.emoji}</span> {activeCategory.label} only
-              <span aria-hidden className="text-slate-500">✕</span>
+              <span aria-hidden>×</span>
             </button>
           )}
         </div>
 
         <dl className="grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:flex sm:gap-x-10">
           {scopeName !== null && (
-            <Stat label={isMe ? 'You paid' : `${scopeName} paid`} value={money(insights.paidPaise)} />
+            <Stat label={isMe ? 'You paid' : `${scopeName} paid`} value={rupees(insights.paidPaise)} />
           )}
           {fraction !== null && <Stat label="Of the group's spend" value={`${fraction}%`} />}
           <Stat label={insights.count === 1 ? 'Expense' : 'Expenses'} value={String(insights.count)} />
-          {insights.spanDays > 1 && <Stat label="Per day, on average" value={money(perDay)} />}
+          {insights.spanDays > 1 && <Stat label="Per day, on average" value={rupees(perDay)} />}
         </dl>
       </div>
 
       {insights.firstDate && (
-        <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
+        <p className="mt-4 text-sm text-pretty text-slate-500">
           {insights.firstDate === insights.lastDate
             ? `On ${formatDate(insights.firstDate, dateFormat)}`
             : `${formatDate(insights.firstDate, dateFormat)} – ${formatDate(insights.lastDate!, dateFormat)} · ${insights.spanDays} days`}
-          . Payments between members aren't spending, so they're left out.
+          . Payments between members aren’t spending, so they’re left out.
         </p>
       )}
-    </Card>
+    </section>
   );
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-xs text-slate-500">{label}</dt>
-      <dd className="tabular text-lg font-semibold text-slate-900">{value}</dd>
+      <dt className="text-sm text-slate-500">{label}</dt>
+      <dd className="tabular text-xl font-bold">{value}</dd>
     </div>
   );
 }
@@ -285,7 +287,7 @@ function CategoryBreakdown({
         <p className="text-sm text-slate-500">Nothing in this view.</p>
       ) : (
         <ul className="space-y-1">
-          {categories.map((c) => {
+          {categories.map((c, index) => {
             const on = selected === c.key;
             const dim = selected !== null && !on;
             const share = sharePercent(c.paise, total);
@@ -295,15 +297,18 @@ function CategoryBreakdown({
                   type="button"
                   aria-pressed={on}
                   onClick={() => onSelect(c.key)}
-                  className={`w-full rounded-xl px-2 py-2 text-left transition hover:bg-slate-50 ${on ? 'bg-accent-100/70 hover:bg-accent-100' : ''} ${dim ? 'opacity-55' : ''}`}
+                  className={`w-full rounded-xl py-2 text-left transition ${on ? 'bg-track px-2' : ''} ${dim ? 'opacity-55' : ''}`}
                 >
-                  <span className="flex items-baseline gap-2 text-sm">
+                  <span className="flex items-baseline gap-2 text-base">
                     <span aria-hidden className="w-6 text-center text-lg leading-none">{c.emoji}</span>
-                    <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{c.label}</span>
-                    <span className="tabular text-xs text-slate-400">{share}</span>
-                    <span className="tabular w-28 text-right font-semibold text-slate-900">{formatPaise(c.paise)}</span>
+                    <span className="min-w-0 flex-1 truncate font-semibold">{c.label}</span>
+                    <span className="tabular text-sm text-slate-500">{share}</span>
+                    <span className="tabular min-w-20 text-right text-lg font-bold">{rupees(c.paise)}</span>
                   </span>
-                  <Bar fraction={c.paise / max} strong={on} muted={c.key === UNCATEGORIZED} />
+                  <Bar
+                    fraction={c.paise / max}
+                    color={c.key === UNCATEGORIZED ? 'var(--color-slate-400)' : `var(--person-${index % 9})`}
+                  />
                 </button>
               </li>
             );
@@ -311,7 +316,7 @@ function CategoryBreakdown({
         </ul>
       )}
       {untagged && untagged.count > 0 && (
-        <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+        <p className="text-sm text-pretty text-slate-500">
           {untagged.emoji} {untagged.count === 1 ? '1 expense has' : `${untagged.count} expenses have`} no category.
           Open {untagged.count === 1 ? 'it' : 'one'} and pick a category to sharpen this picture.
         </p>
@@ -320,13 +325,13 @@ function CategoryBreakdown({
   );
 }
 
-/** A thin bar under a row; the row's text carries the exact value. */
-function Bar({ fraction, strong = false, muted = false }: { fraction: number; strong?: boolean; muted?: boolean }) {
+/** The bar under a row; the row's text carries the exact value. */
+function Bar({ fraction, color }: { fraction: number; color: string }) {
   return (
-    <span aria-hidden className="mt-1.5 ml-8 block h-1.5 rounded-full bg-slate-100">
+    <span aria-hidden className="mt-1.5 block h-3.5 rounded-[5px] bg-track">
       <span
-        className={`block h-full rounded-full transition-[width] ${strong ? 'bg-brand-600' : muted ? 'bg-slate-300' : 'bg-accent-400'}`}
-        style={{ width: `${Math.max(fraction * 100, fraction > 0 ? 2 : 0)}%` }}
+        className="block h-full rounded-[5px] transition-[width]"
+        style={{ width: `${Math.max(fraction * 100, fraction > 0 ? 2 : 0)}%`, background: color }}
       />
     </span>
   );
@@ -335,8 +340,8 @@ function Bar({ fraction, strong = false, muted = false }: { fraction: number; st
 function SectionTitle({ title, hint }: { title: string; hint?: string }) {
   return (
     <div>
-      <h2 className="text-xl font-semibold text-slate-900">{title}</h2>
-      {hint && <p className="text-sm text-slate-500">{hint}</p>}
+      <Heading>{title}</Heading>
+      {hint && <p className="text-sm text-pretty text-slate-500">{hint}</p>}
     </div>
   );
 }
@@ -372,12 +377,12 @@ function MemberBreakdown({
         title="Who spent what"
         hint="Paid is what came out of their pocket; share is their part of the bills. The gap between the two is what they owe, or are owed."
       />
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600" aria-hidden>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-hidden>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2 w-5 rounded-full bg-brand-600" /> Paid
+          <span className="inline-block h-3 w-6 rounded-sm bg-bar" /> Paid
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2 w-5 rounded-full bg-accent-400" /> Share of bills
+          <span className="inline-block h-3 w-6 rounded-sm bg-slate-400" /> Share of bills
         </span>
       </div>
       {visible.length === 0 ? (
@@ -395,31 +400,31 @@ function MemberBreakdown({
                   type="button"
                   aria-pressed={on}
                   onClick={() => onSelect(m.memberId)}
-                  className={`flex w-full items-start gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-slate-50 ${on ? 'bg-accent-100/70 hover:bg-accent-100' : ''} ${dim ? 'opacity-55' : ''}`}
+                  className={`flex w-full items-start gap-3 rounded-xl py-2.5 text-left transition ${on ? 'bg-track px-2' : ''} ${dim ? 'opacity-55' : ''}`}
                 >
-                  <Avatar name={member?.name ?? '?'} photoURL={member?.photoURL} className="mt-0.5 size-9" />
+                  <Avatar id={m.memberId} name={member?.name ?? '?'} photoURL={member?.photoURL} className="mt-0.5 size-10" />
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline justify-between gap-2 text-sm">
-                      <span className="truncate font-medium text-slate-800">{nameOf(m.memberId)}</span>
+                    <span className="flex items-baseline justify-between gap-2 text-base">
+                      <span className="truncate font-semibold">{nameOf(m.memberId)}</span>
                       {!categoryFiltered && (
                         <span
-                          className={`tabular shrink-0 text-xs font-medium ${gap > 0 ? 'text-red-600' : gap < 0 ? 'text-emerald-600' : 'text-slate-400'}`}
+                          className={`tabular shrink-0 text-base font-bold ${gap > 0 ? 'text-red-600' : gap < 0 ? 'text-emerald-600' : 'text-slate-400'}`}
                         >
-                          {gap > 0 ? `owes ${formatPaise(gap)}` : gap < 0 ? `is owed ${formatPaise(-gap)}` : 'even'}
+                          {gap > 0 ? `owes ${rupees(gap)}` : gap < 0 ? `is owed ${rupees(-gap)}` : 'even'}
                         </span>
                       )}
                     </span>
-                    <span className="mt-1.5 grid grid-cols-[2.5rem_1fr_auto] items-center gap-x-2 gap-y-1 text-xs">
+                    <span className="mt-1.5 grid grid-cols-[2.5rem_1fr_auto] items-center gap-x-2 gap-y-1 text-sm">
                       <span className="text-slate-500">Paid</span>
-                      <span aria-hidden className="block h-1.5 rounded-full bg-slate-100">
-                        <span className="block h-full rounded-full bg-brand-600 transition-[width]" style={{ width: width(m.paidPaise) }} />
+                      <span aria-hidden className="block h-3 rounded-sm bg-track">
+                        <span className="block h-full rounded-sm bg-bar transition-[width]" style={{ width: width(m.paidPaise) }} />
                       </span>
-                      <span className="tabular w-20 text-right font-semibold text-slate-900">{formatPaise(m.paidPaise)}</span>
+                      <span className="tabular w-20 text-right font-bold">{rupees(m.paidPaise)}</span>
                       <span className="text-slate-500">Share</span>
-                      <span aria-hidden className="block h-1.5 rounded-full bg-slate-100">
-                        <span className="block h-full rounded-full bg-accent-400 transition-[width]" style={{ width: width(m.sharePaise) }} />
+                      <span aria-hidden className="block h-3 rounded-sm bg-track">
+                        <span className="block h-full rounded-sm bg-slate-400 transition-[width]" style={{ width: width(m.sharePaise) }} />
                       </span>
-                      <span className="tabular w-20 text-right text-slate-700">{formatPaise(m.sharePaise)}</span>
+                      <span className="tabular w-20 text-right text-slate-700">{rupees(m.sharePaise)}</span>
                     </span>
                   </span>
                 </button>
@@ -428,11 +433,11 @@ function MemberBreakdown({
           })}
         </ul>
       )}
-      <p className="text-xs text-pretty text-slate-500">
+      <p className="text-sm text-pretty text-slate-500">
         {selected !== null ? (
           <>
-            Showing the whole page from <span className="font-medium text-slate-700">{nameOf(selected)}</span>&apos;s side.
-            Tap the name again, or <span className="font-medium text-slate-700">Everyone</span> at the top, to go back.
+            Showing the whole page from <span className="font-semibold text-slate-900">{nameOf(selected)}</span>&apos;s side.
+            Tap the name again, or <span className="font-semibold text-slate-900">Everyone</span> at the top, to go back.
           </>
         ) : (
           'Tap a name to see the whole page from their side: where their share went, by day and by place.'
@@ -477,13 +482,13 @@ function DayBreakdown({
     <Card className="space-y-4">
       <SectionTitle
         title="Day by day"
-        hint={`Busiest: ${formatDate(busiest.date, dateFormat)} (${shortWeekday(busiest.date)}), ${formatPaise(busiest.paise)}.`}
+        hint={`Busiest: ${formatDate(busiest.date, dateFormat)} (${shortWeekday(busiest.date)}), ${rupees(busiest.paise)}.`}
       />
       {days.length > 1 && (
         <DayChart days={days} selected={open} onSelect={(date) => setOpen(date)} dateFormat={dateFormat} />
       )}
 
-      <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl ring-1 ring-slate-200">
+      <ul className="divide-y divide-slate-200 border-y border-slate-200">
         {newestFirst.map((day) => {
           const isOpen = open === day.date;
           return (
@@ -492,27 +497,27 @@ function DayBreakdown({
                 type="button"
                 aria-expanded={isOpen}
                 onClick={() => setOpen(isOpen ? null : day.date)}
-                className={`flex w-full items-center gap-3 px-3 py-3 text-left transition hover:bg-slate-50 sm:px-4 ${isOpen ? 'bg-slate-50' : ''}`}
+                className="flex min-h-16 w-full items-center gap-3 py-3 text-left transition active:opacity-70"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block font-medium text-slate-900">
+                  <span className="block text-base font-semibold">
                     {formatDate(day.date, dateFormat)}
-                    <span className="ml-2 text-sm font-normal text-slate-400">{dayLabel(day.date)}</span>
+                    <span className="ml-2 text-sm font-normal text-slate-500">{dayLabel(day.date)}</span>
                   </span>
-                  <span className="mt-0.5 block truncate text-xs text-slate-500">
+                  <span className="mt-0.5 block truncate text-sm text-slate-500">
                     {day.byCategory.slice(0, 4).map((c) => `${c.emoji} ${c.label}`).join('  ·  ')}
                     {day.byCategory.length > 4 ? `  · +${day.byCategory.length - 4}` : ''}
                   </span>
                 </span>
                 <span className="text-right">
-                  <span className="tabular block font-semibold text-slate-900">{formatPaise(day.paise)}</span>
-                  <span className="block text-xs text-slate-400">
+                  <span className="tabular block text-lg font-bold">{rupees(day.paise)}</span>
+                  <span className="block text-sm text-slate-500">
                     {day.count} {day.count === 1 ? 'expense' : 'expenses'}
                   </span>
                 </span>
                 <svg
                   viewBox="0 0 24 24"
-                  className={`size-4 shrink-0 text-slate-300 transition ${isOpen ? 'rotate-180' : ''}`}
+                  className={`size-5 shrink-0 text-slate-500 transition ${isOpen ? 'rotate-180' : ''}`}
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2"
@@ -523,7 +528,7 @@ function DayBreakdown({
               </button>
 
               {isOpen && (
-                <div className="grid gap-4 border-t border-slate-100 bg-slate-50/60 px-3 py-3 text-sm sm:grid-cols-2 sm:px-4">
+                <div className="grid gap-5 pb-4 text-base sm:grid-cols-2">
                   <BreakdownList
                     title="By category"
                     rows={day.byCategory.map((c) => ({ key: c.key, label: `${c.emoji}  ${c.label}`, paise: c.paise }))}
@@ -549,12 +554,12 @@ function DayBreakdown({
 function BreakdownList({ title, rows }: { title: string; rows: { key: string; label: string; paise: number }[] }) {
   return (
     <div>
-      <p className="mb-1 text-xs font-medium tracking-[0.12em] text-slate-400 uppercase">{title}</p>
+      <p className="mb-1 text-sm font-semibold text-slate-500">{title}</p>
       <ul className="space-y-1">
         {rows.map((row) => (
           <li key={row.key} className="flex justify-between gap-3">
-            <span className="truncate text-slate-700">{row.label}</span>
-            <span className="tabular text-slate-900">{formatPaise(row.paise)}</span>
+            <span className="truncate">{row.label}</span>
+            <span className="tabular font-semibold">{rupees(row.paise)}</span>
           </li>
         ))}
       </ul>
@@ -611,14 +616,14 @@ function DayChart({
 
   return (
     <div>
-      <p className="tabular mb-2 h-5 text-sm text-slate-600" aria-live="polite">
+      <p className="tabular mb-2 h-6 text-base text-slate-600" aria-live="polite">
         {focus ? (
           <>
-            <span className="font-medium text-slate-900">{formatDate(focus.date, dateFormat)}</span>{' '}
-            <span className="text-slate-400">{shortWeekday(focus.date)}</span> · {formatPaise(focus.paise)}
+            <span className="font-bold text-slate-900">{formatDate(focus.date, dateFormat)}</span>{' '}
+            <span className="text-slate-500">{shortWeekday(focus.date)}</span> · {rupees(focus.paise)}
           </>
         ) : (
-          <span className="text-slate-400">Tap a day to see its breakdown</span>
+          <span className="text-slate-500">Tap a day to see its breakdown</span>
         )}
       </p>
       <div className="relative" style={{ height }} onMouseLeave={() => setHover(null)}>
@@ -645,8 +650,8 @@ function DayChart({
                 className="group flex h-full max-w-14 min-w-0 flex-1 items-end disabled:cursor-default"
               >
                 <span
-                  className={`block w-full rounded-t-[4px] transition-colors ${
-                    on ? 'bg-brand-600' : hot ? 'bg-accent-600' : 'bg-accent-400'
+                  className={`block w-full rounded-[5px] transition-colors ${
+                    on ? 'bg-bar' : hot ? 'bg-slate-500' : 'bg-(--person-0)'
                   }`}
                   style={{ height: d.paise === 0 ? 0 : `${Math.max(3, (d.paise / max) * 100)}%` }}
                 />
@@ -657,7 +662,7 @@ function DayChart({
       </div>
       {series.length <= 14 ? (
         // Few enough days to label each column: weekday over day of month.
-        <div className="mt-1.5 flex justify-around text-center text-[11px] leading-tight text-slate-400" style={{ gap }} aria-hidden>
+        <div className="mt-1.5 flex justify-around text-center text-xs leading-tight text-slate-500" style={{ gap }} aria-hidden>
           {series.map((d) => (
             <span key={d.date} className={`max-w-14 min-w-0 flex-1 ${d.date === selected ? 'font-semibold text-slate-900' : ''}`}>
               {shortWeekday(d.date)}
@@ -666,7 +671,7 @@ function DayChart({
           ))}
         </div>
       ) : (
-        <div className="tabular mt-1.5 flex justify-between text-xs text-slate-400">
+        <div className="tabular mt-1.5 flex justify-between text-sm text-slate-500">
           <span>{formatDate(series[0]!.date, dateFormat)}</span>
           <span>{formatDate(series[series.length - 1]!.date, dateFormat)}</span>
         </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { autoCloseAtMs, formatDateOf, formatDateTimeOf, UNUSED_CLOSE_DAYS } from '@app/shared';
-import { Button, Card, ErrorNote } from '../../components/ui.js';
+import { Button, ErrorNote, Panel } from '../../components/ui.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { setGroupClosed } from './api.js';
 
@@ -33,17 +33,17 @@ export function SettledCard({
   if (closesAt === null) return null;
 
   return (
-    <Card className="space-y-3 bg-emerald-50/60 ring-emerald-200">
+    <Panel className="space-y-3 bg-emerald-50 ring-emerald-200">
       <div>
-        <p className="font-display text-lg font-semibold text-emerald-900">Everyone is settled up</p>
-        <p className="text-sm text-emerald-900/80">
+        <p className="text-lg font-bold text-emerald-900">Everyone is settled up</p>
+        <p className="text-sm text-pretty text-emerald-900">
           This group closes automatically around{' '}
           <span className="font-medium">{formatDateOf(new Date(closesAt), dateFormat)}</span> — a week after the last
           change — unless something new is added. Once closed it is read-only.
         </p>
       </div>
       {unconfirmedCount > 0 && (
-        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
+        <p className="rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-pretty text-amber-900">
           {unconfirmedCount === 1 ? '1 expense is' : `${unconfirmedCount} expenses are`} still not confirmed. Sort
           {unconfirmedCount === 1 ? ' it' : ' them'} out first — nothing can be fixed after the group closes.
         </p>
@@ -83,7 +83,7 @@ export function SettledCard({
           </div>
         ))}
       <ErrorNote>{error}</ErrorNote>
-    </Card>
+    </Panel>
   );
 }
 
@@ -108,7 +108,7 @@ export function UnusedGroupNote({ createdAtMs, reopenedAtMs }: { createdAtMs: nu
   // gets a night's notice first, so it closes tomorrow at the earliest.
   const shownAt = Math.max(closesAt, Date.now() + DAY);
   return (
-    <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
+    <p className="rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-pretty text-amber-900">
       No expenses yet. If nothing is added, this group closes automatically around{' '}
       <span className="font-medium">{formatDateOf(new Date(shownAt), dateFormat)}</span>. Add an expense to keep it
       open.
@@ -138,9 +138,9 @@ export function ClosedCard({
   const when = closedAtMs !== null ? ` on ${formatDateTimeOf(new Date(closedAtMs), dateFormat)}` : '';
 
   return (
-    <Card className="space-y-3 bg-slate-100">
+    <Panel className="space-y-3 bg-white ring-slate-200">
       <div className="text-sm text-slate-600">
-        <p className="font-display text-lg font-semibold text-slate-800">This group is closed</p>
+        <p className="text-lg font-bold text-slate-900">This group is closed</p>
         <p>
           {closedByName
             ? `Closed by ${closedByName}${when}`
@@ -170,10 +170,10 @@ export function ClosedCard({
           >
             Reopen group
           </Button>
-          <p className="text-xs text-slate-500">For a late expense. It closes again a week after things settle.</p>
+          <p className="text-sm text-slate-500">For a late expense. It closes again a week after things settle.</p>
         </div>
       )}
       <ErrorNote>{error}</ErrorNote>
-    </Card>
+    </Panel>
   );
 }

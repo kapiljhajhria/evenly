@@ -88,7 +88,7 @@ export function LocationField({
   if (location) {
     return (
       <div className="space-y-2">
-      <div className="space-y-2 rounded-xl bg-white p-3 ring-1 ring-slate-200">
+      <div className="rounded-xl bg-white px-3 pt-1 pb-0.5 ring-1 ring-slate-200 ring-inset">
         <div className="flex items-center gap-2">
           <PinIcon />
           <input
@@ -97,7 +97,7 @@ export function LocationField({
             maxLength={MAX_LOCATION_NAME_LENGTH}
             placeholder="Name this place (optional)"
             aria-label="Place name"
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
+            className="min-h-11 min-w-0 flex-1 bg-transparent text-base font-semibold outline-none placeholder:font-normal placeholder:text-slate-400"
           />
           <button
             type="button"
@@ -105,24 +105,24 @@ export function LocationField({
               clear();
               setMode('buttons');
             }}
-            className="text-xs text-slate-500 hover:text-red-600"
+            className="min-h-11 pl-2 text-sm font-semibold text-slate-600 underline underline-offset-4 hover:text-red-600"
           >
-            remove
+            Remove
           </button>
         </div>
-        <p className="tabular text-xs text-slate-500">
+        <p className="tabular text-sm text-slate-500">
           {formatCoords(location)}
           {location.accuracy !== null ? ` · ±${location.accuracy}m` : ' · entered by hand'}
           {watching && ' · getting more precise…'}
         </p>
         {booked && location.accuracy !== null && (
-          <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-pretty text-amber-900 ring-1 ring-amber-200">
+          <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-pretty text-amber-900">
             This is where you are now. If the hotel is somewhere else, use <span className="font-medium">Adjust on map</span>{' '}
             to put the pin on the hotel.
           </p>
         )}
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          <button type="button" onClick={() => setMode('pick')} className="font-medium text-slate-600 hover:text-slate-900">
+        <span className="flex flex-wrap items-center gap-x-4 text-sm">
+          <button type="button" onClick={() => setMode('pick')} className="min-h-11 font-semibold underline underline-offset-4">
             Adjust on map
           </button>
           <MapLinks location={location} />
@@ -155,13 +155,13 @@ export function LocationField({
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap gap-2">{booked ? [pick, paste, here] : [here, pick, paste]}</div>
-      {error && <p className="text-xs text-amber-700">{error}</p>}
+      {error && <p className="text-sm text-amber-700">{error}</p>}
       {!error && booked && (
-        <p className="text-xs text-pretty text-slate-500">
+        <p className="text-sm text-pretty text-slate-500">
           Optional. Use the hotel's location, not where you booked it from — a stay is where the day ends on the route.
         </p>
       )}
-      {!error && !booked && <p className="text-xs text-slate-500">Optional. Only asked for when you tap it.</p>}
+      {!error && !booked && <p className="text-sm text-slate-500">Optional. Only asked for when you tap it.</p>}
       {chips}
     </div>
   );
@@ -180,7 +180,7 @@ function RecentChips({
   if (recent.length === 0) return null;
   return (
     <div className="space-y-1">
-      <p className="text-xs font-medium text-slate-500">Recent places</p>
+      <p className="text-sm font-semibold">Recent places</p>
       <div className="flex flex-wrap gap-1.5">
         {recent.map((place) => {
           const here = current !== null && distanceMetres(place, current) <= PLACE_RADIUS_METRES;
@@ -190,10 +190,10 @@ function RecentChips({
               type="button"
               aria-pressed={here}
               onClick={() => onPick({ lat: place.lat, lng: place.lng, accuracy: null, name: place.name })}
-              className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full bg-white px-3 text-sm ring-1 ring-slate-300 hover:ring-slate-400 aria-pressed:bg-brand-50 aria-pressed:ring-brand-500"
+              className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-btn bg-white px-3.5 text-base ring-1 ring-slate-200 ring-inset hover:ring-slate-400 aria-pressed:bg-brand-600 aria-pressed:font-bold aria-pressed:text-on-solid"
             >
               <span className="truncate">{place.name ?? formatCoords({ ...place, accuracy: null, name: null })}</span>
-              {place.uses > 1 && <span className="text-xs text-slate-400">×{place.uses}</span>}
+              {place.uses > 1 && <span className="text-sm opacity-70">×{place.uses}</span>}
             </button>
           );
         })}
@@ -291,18 +291,18 @@ function ManualEntry({
         autoComplete="off"
       />
       {resolving ? (
-        <p className="flex items-center gap-2 text-xs text-slate-500">
+        <p className="flex items-center gap-2 text-sm text-slate-500">
           <Spinner className="size-3.5" /> Opening the link…
         </p>
       ) : parseError ? (
-        <p className="text-xs text-amber-700">
+        <p className="text-sm text-amber-700">
           {parseError}{' '}
           <button type="button" onClick={onPick} className="font-medium underline">
             Pick on map
           </button>
         </p>
       ) : (
-        <p className="text-xs text-slate-500">Google or Apple Maps links (short ones too), geo: links and coordinates all work.</p>
+        <p className="text-sm text-slate-500">Google or Apple Maps links (short ones too), geo: links and coordinates all work.</p>
       )}
       <div className="flex gap-2">
         <Button type="button" variant="secondary" onClick={() => apply(text)} disabled={!text.trim()} busy={resolving}>
@@ -352,7 +352,7 @@ function PinPicker({
           <Spinner className="size-5" />
         </div>
       )}
-      {!unavailable && <p className="tabular text-xs text-slate-500">Move the map to put the pin on the spot · {formatCoords({ ...at, accuracy: null, name: null })}</p>}
+      {!unavailable && <p className="tabular text-sm text-slate-500">Move the map to put the pin on the spot · {formatCoords({ ...at, accuracy: null, name: null })}</p>}
       <div className="flex gap-2">
         <Button type="button" variant="secondary" onClick={use} disabled={unavailable || !PinPickerMap}>
           Use this spot
@@ -403,13 +403,13 @@ export function MapLinks({ location, className = '' }: { location: ExpenseLocati
   };
 
   return (
-    <span className={`inline-flex flex-wrap items-center gap-x-3 gap-y-1 ${className}`}>
+    <span className={`inline-flex flex-wrap items-center gap-x-4 ${className}`}>
       {mapTargets(location).map((target) => (
         <a
           key={target.label}
           href={target.href}
           {...(target.external ? { target: '_blank', rel: 'noreferrer' } : {})}
-          className="inline-flex items-center gap-1 font-medium text-brand-600 hover:underline"
+          className="inline-flex min-h-11 items-center gap-1 font-semibold text-brand-600 underline underline-offset-4"
         >
           {target.label}
           <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
@@ -417,7 +417,7 @@ export function MapLinks({ location, className = '' }: { location: ExpenseLocati
           </svg>
         </a>
       ))}
-      <button type="button" onClick={copy} className="font-medium text-slate-500 hover:text-slate-700">
+      <button type="button" onClick={copy} className="min-h-11 text-slate-600 underline underline-offset-4 hover:text-slate-900">
         {copied ? 'Copied' : 'Copy coordinates'}
       </button>
     </span>
@@ -428,7 +428,7 @@ export function MapLinks({ location, className = '' }: { location: ExpenseLocati
 export function LocationSummary({ location }: { location: ExpenseLocation }) {
   const name = locationName(location);
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+    <span className="inline-flex flex-wrap items-center gap-x-4">
       {name && (
         <span className="inline-flex min-w-0 items-center gap-1 text-slate-600">
           <PinIcon />

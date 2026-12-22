@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Timestamp } from 'firebase/firestore';
 import type { Member, WithId } from '@app/shared';
-import { Card, ErrorNote } from '../../components/ui.js';
+import { Avatar, Card, ErrorNote, Heading, Switch } from '../../components/ui.js';
 import { setAllIn } from './api.js';
 
 type Members = WithId<Member<Timestamp>>[];
@@ -50,61 +50,52 @@ export function AllInCard({
   };
 
   return (
-    <Card className={`space-y-3 ${everyone ? 'ring-emerald-300' : ''}`}>
-      <div>
-        <p className="font-display text-lg font-semibold">Everyone's expenses in?</p>
+    <Card className="space-y-3">
+      <div className="space-y-1">
+        <Heading aside={`${confirmed.length} of ${joined.length}`}>Everyone’s expenses in?</Heading>
         <p className="text-sm text-pretty text-slate-500">
-          Before anyone pays, each person ticks this once all their bills are added. Adding another expense clears
-          your tick.
+          {everyone
+            ? 'Everyone has confirmed their expenses are in.'
+            : 'Before anyone pays, each person ticks this once all their bills are added. Adding another expense clears your tick.'}
         </p>
       </div>
 
-      {me && canTick && (
-        <label
-          className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 ring-1 ${
-            me.allInAt ? 'bg-emerald-50 ring-emerald-200' : 'bg-slate-50 ring-slate-200'
-          } ${busy ? 'opacity-60' : ''}`}
-        >
-          <input
-            type="checkbox"
-            className="size-5 accent-emerald-600"
-            checked={Boolean(me.allInAt)}
-            disabled={busy}
-            onChange={(e) => void toggle(e.target.checked)}
-          />
-          <span className="text-sm font-medium text-slate-800">I've added all my expenses</span>
-        </label>
-      )}
-
-      <ul className="flex flex-wrap gap-1.5">
+      <ul className="grid grid-cols-5 gap-y-3 pt-1">
         {members.map((m) => {
-          const name = m.id === myMemberId ? 'You' : m.name;
-          if (m.uid === null) {
-            return (
-              <li key={m.id} className="rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-xs text-slate-400">
-                {name} · not joined
-              </li>
-            );
-          }
           const on = Boolean(m.allInAt);
+          const name = m.id === myMemberId ? 'You' : m.name;
           return (
-            <li
-              key={m.id}
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
-                on ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
-              }`}
-            >
-              <span aria-hidden>{on ? '✓' : '○'}</span> {name}
+            <li key={m.id} className="flex min-w-0 flex-col items-center gap-1 px-0.5 text-center text-xs">
+              <span className="relative">
+                <Avatar id={m.id} name={m.name} photoURL={m.photoURL} className={`size-10 ${on ? '' : 'opacity-45'}`} />
+                {on && (
+                  <span className="absolute -right-1.5 -bottom-1 grid size-5 place-items-center rounded-full bg-emerald-600 text-on-tone shadow-[0_0_0_2px_var(--color-paper)]">
+                    <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="m5 12.5 4.5 4.5L19 7.5" />
+                    </svg>
+                  </span>
+                )}
+              </span>
+              <span className="w-full truncate">{name}</span>
+              <span className={m.uid === null ? 'text-slate-500' : 'sr-only'}>
+                {m.uid === null ? 'not joined' : on ? 'all in' : 'not yet'}
+              </span>
             </li>
           );
         })}
       </ul>
 
-      <p className={`text-xs ${everyone ? 'font-medium text-emerald-700' : 'text-slate-500'}`}>
-        {everyone
-          ? 'Everyone has confirmed their expenses are in.'
-          : `${confirmed.length} of ${joined.length} confirmed so far.`}
-      </p>
+      {me && canTick && (
+        <label className={`flex min-h-12 cursor-pointer items-center justify-between gap-3 ${busy ? 'opacity-60' : ''}`}>
+          <span className="text-base font-semibold">I’ve added all my expenses</span>
+          <Switch
+            checked={Boolean(me.allInAt)}
+            disabled={busy}
+            onChange={(next) => void toggle(next)}
+            label="I’ve added all my expenses"
+          />
+        </label>
+      )}
       <ErrorNote>{error}</ErrorNote>
     </Card>
   );

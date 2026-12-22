@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { formatDateTimeOf } from '@app/shared';
-import { Card } from '../../components/ui.js';
+import { Heading, Panel } from '../../components/ui.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
 import type { ActivityItem, ActivityKind } from './activity.js';
 import { buildActivity } from './activity.js';
@@ -16,9 +16,9 @@ const ICON: Record<ActivityKind, string> = {
   deleted: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
 };
 const TONE: Record<ActivityKind, string> = {
-  expense: 'bg-accent-100 text-accent-600',
+  expense: 'bg-track text-slate-900',
   payment: 'bg-emerald-50 text-emerald-600',
-  comment: 'bg-sky-50 text-sky-600',
+  comment: 'bg-track text-slate-900',
   deleted: 'bg-red-50 text-red-600',
 };
 
@@ -37,44 +37,44 @@ export function WhatsNew({
   const forMe = items.filter((item) => item.involvesMe).length;
 
   return (
-    <Card className="space-y-3 ring-accent-300">
+    <Panel className="space-y-2 bg-white ring-slate-200">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-display text-lg font-semibold">New since your last visit</p>
-          <p className="text-xs text-slate-500">
+          <Heading>New since your last visit</Heading>
+          <p className="text-sm text-slate-500">
             {items.length} {items.length === 1 ? 'update' : 'updates'}
             {forMe > 0 && ` · ${forMe} involve${forMe === 1 ? 's' : ''} you`}
           </p>
         </div>
-        <button type="button" onClick={onDismiss} className="text-xs font-semibold text-brand-600 hover:underline">
+        <button type="button" onClick={onDismiss} className="-my-2 shrink-0 min-h-11 text-base font-semibold underline underline-offset-4">
           Got it
         </button>
       </div>
-      <ul className="space-y-2">
+      <ul className="divide-y divide-slate-200">
         {items.slice(0, SHOWN).map((item) => (
           <li key={item.key}>
             <Link
               to={`/group/${groupId}/expense/${item.expenseId}`}
-              className="flex gap-2 rounded-xl p-1.5 hover:bg-slate-50"
+              className="flex min-h-[60px] items-center gap-3 py-2 active:opacity-70"
             >
-              <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-full ${TONE[item.kind]}`}>
-                <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-xl ${TONE[item.kind]}`}>
+                <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d={ICON[item.kind]} />
                 </svg>
               </span>
               <span className="min-w-0 flex-1">
-                <span className={`block text-sm ${item.involvesMe ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>
+                <span className={`block text-base leading-snug ${item.involvesMe ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>
                   {item.text}
                 </span>
-                <span className="block truncate text-xs text-slate-500">{item.detail}</span>
+                <span className="block text-sm text-slate-500">{item.detail}</span>
+                <span className="block text-sm text-slate-500">{formatDateTimeOf(new Date(item.atMs), dateFormat)}</span>
               </span>
-              <span className="shrink-0 text-[11px] text-slate-400">{formatDateTimeOf(new Date(item.atMs), dateFormat)}</span>
             </Link>
           </li>
         ))}
       </ul>
-      {items.length > SHOWN && <p className="text-xs text-slate-500">…and {items.length - SHOWN} more below.</p>}
-    </Card>
+      {items.length > SHOWN && <p className="text-sm text-slate-500">…and {items.length - SHOWN} more below.</p>}
+    </Panel>
   );
 }
 
@@ -106,8 +106,8 @@ export function NewActivityPill({
   if (items.length === 0) return null;
   return (
     <span
-      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-        forMe > 0 ? 'bg-accent-300 text-on-accent' : 'bg-slate-100 text-slate-600'
+      className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-bold ${
+        forMe > 0 ? 'bg-amber-50 text-amber-900' : 'bg-track text-slate-700'
       }`}
       aria-label={`${items.length} new updates`}
     >

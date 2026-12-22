@@ -6,12 +6,14 @@ import { writeLocal } from './storage.js';
  * of colour, font and radius tokens (see themes.css) that the same components
  * read, so nothing moves and nothing behaves differently between them.
  */
-export type ThemeChoice = 'auto' | 'evenly' | 'ios' | 'material';
+export type ThemeChoice = 'auto' | 'evenly' | 'marigold' | 'monsoon' | 'ios' | 'material' | 'contrast';
 export type ThemeFamily = Exclude<ThemeChoice, 'auto'>;
 export type Appearance = 'system' | 'light' | 'dark';
 export type MaterialColor = 'sage' | 'clay' | 'teal';
 
-export const THEME_CHOICES: readonly ThemeChoice[] = ['auto', 'evenly', 'ios', 'material'];
+export const THEME_CHOICES: readonly ThemeChoice[] = [
+  'auto', 'evenly', 'marigold', 'monsoon', 'ios', 'material', 'contrast',
+];
 export const APPEARANCES: readonly Appearance[] = ['system', 'light', 'dark'];
 export const MATERIAL_COLORS: readonly MaterialColor[] = ['sage', 'clay', 'teal'];
 
@@ -56,12 +58,12 @@ export function applyTheme(choice: ThemeChoice, appearance: Appearance, color: M
   syncThemeColor();
 }
 
-/** The browser / status bar tint follows the page, whatever the theme. */
+/** The browser / status bar tint follows the top of the page, whatever the theme. */
 function syncThemeColor(): void {
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  const paper = getComputedStyle(document.documentElement).getPropertyValue('--color-paper').trim();
-  if (!meta || !paper) return;
-  meta.content = toHex(paper) ?? meta.content;
+  const head = getComputedStyle(document.documentElement).getPropertyValue('--t-head').trim();
+  if (!meta || !head) return;
+  meta.content = toHex(head) ?? meta.content;
 }
 
 /** oklch() is not understood everywhere theme-color is; a pixel is. */

@@ -10,7 +10,8 @@ import {
   paiseToDecimalString,
   parseRupeesToPaise,
 } from '@app/shared';
-import { Button, ErrorNote, Field, Input } from '../../components/ui.js';
+import { Button, CONTROL, ErrorNote, Field, Heading, Input, Switch } from '../../components/ui.js';
+import { DOCK_BUTTON } from '../../components/Layout.js';
 import { DateField } from '../../components/DateField.js';
 import { OFFLINE_HINT, useOnline } from '../../hooks/useOnline.js';
 import { SplitEditor } from './SplitEditor.js';
@@ -172,71 +173,86 @@ export function ExpenseForm({
     online &&
     !busy;
 
-  const paidByField = !settlementMode && (
-    <Field label="Paid by">
-      <select
-        value={paidBy}
-        onChange={(e) => {
-          setPaidByTouched(true);
-          setPaidBy(e.target.value);
-        }}
-        className="min-h-11 w-full rounded-xl border-0 bg-white px-3 text-base ring-1 ring-slate-300/80 outline-none transition hover:ring-slate-400 focus:ring-2 focus:ring-brand-600"
-      >
-        {members.map((member) => (
-          <option key={member.id} value={member.id}>
-            {member.name}
-            {member.id === myMemberId ? ' (you)' : ''}
-          </option>
-        ))}
-      </select>
+  const whatFor = (
+    <Field label={settlementMode ? 'Note on this settlement' : 'What was it for?'}>
+      <Input
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+        maxLength={140}
+        required
+        autoFocus={settlementMode}
+        className="text-lg font-semibold"
+      />
     </Field>
   );
+  const when = (
+    <>
+      <Field label="Date">
+        <DateField value={date} onChange={setDate} required />
+      </Field>
+      <Field label="Time">
+        <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+      </Field>
+    </>
+  );
 
-  // Most-used first, optional extras last; Save floats so it is never a scroll away.
+  // Most-used first, optional extras last; Save stays at the thumb throughout.
   return (
-    <form onSubmit={submit} className="space-y-5 pb-24">
-      <div className={settlementMode ? 'space-y-5' : 'space-y-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-10 lg:space-y-0'}>
+    <form onSubmit={submit} className="space-y-6">
+      {settlementMode ? (
         <div className="space-y-5">
-          <Field label={settlementMode ? 'Note on this settlement' : 'What was it for?'}>
-            <Input
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              maxLength={140}
-              required
-              autoFocus
-            />
-          </Field>
-
-          {settlementMode ? (
-            <PaymentAmountField rows={rows} onChange={setRows} />
-          ) : (
-            <Field label="Amount (₹)">
-              <Input
-                inputMode="decimal"
-                value={amountRaw}
-                onChange={(e) => setAmountRaw(e.target.value)}
-                placeholder="0.00"
-                required
-              />
-            </Field>
-          )}
-
-          {!settlementMode && <CategoryPicker value={category} onChange={setCategory} custom={customCategories} />}
-
-          {paidByField}
-
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Date">
-              <DateField value={date} onChange={setDate} required />
-            </Field>
-            <Field label="Time">
-              <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-            </Field>
-          </div>
+          {whatFor}
+          <PaymentAmountField rows={rows} onChange={setRows} />
+          <div className="grid grid-cols-2 gap-3">{when}</div>
         </div>
+      ) : (
+        <div className="space-y-6 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-12 lg:gap-y-6 lg:space-y-0">
+          <div className="space-y-5">
+            <label className="block">
+              <span className="text-sm font-semibold">Amount</span>
+              <span className="flex items-baseline border-b-2 border-slate-900 focus-within:border-brand-600">
+                <span aria-hidden className="tabular text-[clamp(2.75rem,15vw,3.875rem)] leading-none font-extrabold">₹</span>
+                <input
+                  inputMode="decimal"
+                  value={amountRaw}
+                  onChange={(e) => setAmountRaw(e.target.value)}
+                  placeholder="0"
+                  aria-label="Amount (₹)"
+                  required
+                  autoFocus
+                  className="tabular w-full min-w-0 border-0 bg-transparent p-0 text-[clamp(2.75rem,15vw,3.875rem)] leading-tight font-extrabold tracking-tight outline-none placeholder:text-slate-300"
+                />
+              </span>
+            </label>
 
-        {!settlementMode && (
-          <div className="lg:sticky lg:top-24">
+            {whatFor}
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_9rem_7.5rem]">
+              <div className="col-span-2 sm:col-span-1">
+                <Field label="Paid by">
+                  <select
+                    value={paidBy}
+                    onChange={(e) => {
+                      setPaidByTouched(true);
+                      setPaidBy(e.target.value);
+                    }}
+                    className={`min-h-12 ${CONTROL}`}
+                  >
+                    {members.map((member) => (
+                      <option key={member.id} value={member.id}>
+                        {member.name}
+                        {member.id === myMemberId ? ' (you)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              {when}
+            </div>
+          </div>
+
+          {/* A phone reads split, then category; a laptop has the split alongside both. */}
+          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <SplitEditor
               members={members}
               amountPaise={amountPaise}
@@ -246,16 +262,17 @@ export function ExpenseForm({
               onChange={setSplitValue}
             />
           </div>
-        )}
-      </div>
+          <CategoryPicker value={category} onChange={setCategory} custom={customCategories} />
+        </div>
+      )}
 
-      <div className="space-y-5 border-t border-slate-200 pt-5">
-        <p className="text-sm font-semibold text-slate-500">More details (optional)</p>
+      <div className="space-y-5 border-t-2 border-slate-900 pt-5">
+        <Heading aside="optional">More details</Heading>
 
         {/* Not a <Field>: that is a <label>, and a label forwards every click
             inside it to its first control — the name box or a button here. */}
         <div className="space-y-1.5">
-          <span className="block text-sm font-medium text-slate-700">Where it happened</span>
+          <span className="block text-sm font-semibold">Where it happened</span>
           <span className="block text-xs text-pretty text-slate-500">
             The place of the expense itself — the restaurant, the hotel, the pump — not where you were when you paid or
             recorded it. It feeds the map and the route on the Insights page.
@@ -269,7 +286,7 @@ export function ExpenseForm({
             onChange={(e) => setNote(e.target.value)}
             maxLength={MAX_NOTE_LENGTH}
             rows={3}
-            className="w-full rounded-xl border-0 bg-white p-3 text-base ring-1 ring-slate-300/80 outline-none placeholder:text-slate-400 transition hover:ring-slate-400 focus:ring-2 focus:ring-brand-600"
+            className={`${CONTROL} py-3`}
             placeholder="Dev covered the tip separately…"
           />
         </Field>
@@ -278,47 +295,32 @@ export function ExpenseForm({
 
         {!settlementMode && (
           <label
-            className={`flex items-start gap-3 rounded-xl p-3 ring-1 transition ${
-              unconfirmed ? 'bg-amber-50 ring-amber-300' : 'bg-white ring-slate-200'
+            className={`flex cursor-pointer items-center justify-between gap-4 rounded-xl transition ${
+              unconfirmed ? 'bg-amber-50 p-3.5 text-amber-900' : ''
             }`}
           >
-            <input
-              type="checkbox"
-              checked={unconfirmed}
-              onChange={(e) => setUnconfirmed(e.target.checked)}
-              className="mt-0.5 size-4 accent-amber-600"
-            />
             <span className="text-sm">
-              <span className="block font-medium text-slate-800">
-                Not sure who paid or how it is split — mark as not confirmed
+              <span className="block text-base font-semibold text-pretty">
+                Not sure who paid or how it is split? Mark as not confirmed
               </span>
-              <span className="block text-xs text-slate-500">
-                It still counts in balances, but shows in orange until someone confirms it. Others can comment on it, so
-                you can fix it later. Say what is unclear in Notes.
+              <span className={`block text-pretty ${unconfirmed ? '' : 'text-slate-500'}`}>
+                It still counts in balances, but is marked in yellow until someone confirms it. Others can comment on
+                it, so you can fix it later. Say what is unclear in Notes.
               </span>
             </span>
+            <Switch checked={unconfirmed} onChange={setUnconfirmed} label="Mark as not confirmed" />
           </label>
         )}
       </div>
 
-      {/* Floating save: errors sit just above it, where the tap was. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <div className="mx-auto flex max-w-5xl flex-col items-end gap-2 px-4 sm:px-6 lg:px-8">
-          <AutoLocationNotice capture={locationCapture} />
-          {error && (
-            <div className="pointer-events-auto w-full max-w-md">
-              <ErrorNote>{error}</ErrorNote>
-            </div>
-          )}
-          {!online && (
-            <p className="pointer-events-auto rounded-full bg-white px-3 py-1 text-xs text-slate-500 shadow ring-1 ring-slate-200">
-              {OFFLINE_HINT}
-            </p>
-          )}
-          <Button type="submit" busy={busy} disabled={!canSubmit} className="pointer-events-auto min-h-14 px-7 text-base shadow-lg shadow-brand-900/20">
-            {submitLabel}
-          </Button>
-        </div>
+      {/* Save, docked: errors sit just above it, where the tap was. */}
+      <div className="sticky bottom-0 z-20 -mx-4 space-y-2 border-t border-slate-200 bg-paper px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:mx-0 sm:px-0">
+        <AutoLocationNotice capture={locationCapture} />
+        <ErrorNote>{error}</ErrorNote>
+        {!online && <p className="text-sm text-slate-500">{OFFLINE_HINT}</p>}
+        <Button type="submit" busy={busy} disabled={!canSubmit} className={`${DOCK_BUTTON} lg:max-w-72`}>
+          {submitLabel}
+        </Button>
       </div>
     </form>
   );

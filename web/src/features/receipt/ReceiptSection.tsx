@@ -4,7 +4,7 @@ import type { Timestamp } from 'firebase/firestore';
 import type { Expense, ReceiptEntry, WithId } from '@app/shared';
 import { MAX_RECEIPTS, receiptEntries, receiptFilePaths, receiptSlotsLeft } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
-import { Button, Card, ErrorNote } from '../../components/ui.js';
+import { Button, Card, ErrorNote, Heading } from '../../components/ui.js';
 import { queueReceipt, removeReceipt, resumeReceiptUploads, retryReceipt } from './queue.js';
 import { ReceiptPicker } from './ReceiptPicker.js';
 import { ReceiptLink } from './ReceiptViewer.js';
@@ -51,13 +51,13 @@ export function ReceiptSection({
   return (
     <Card className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="font-semibold">{isPayment ? 'Payment proof' : 'Receipts'}</p>
+        <Heading>{isPayment ? 'Payment proof' : 'Receipts'}</Heading>
         {entries.length > 1 && (
           <div className="flex items-center gap-3">
-            <span className="text-xs text-slate-400">
+            <span className="text-sm text-slate-500">
               {entries.length} of {MAX_RECEIPTS}
             </span>
-            {files.length > 1 && <ReceiptLink paths={files} label="View all" className="text-sm" />}
+            {files.length > 1 && <ReceiptLink paths={files} label="View all" className="text-base" />}
           </div>
         )}
       </div>
@@ -67,7 +67,7 @@ export function ReceiptSection({
           {isPayment ? 'No screenshot attached.' : 'No receipt attached.'}
         </p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-slate-200 border-y border-slate-200">
           {entries.map((entry, index) => (
             <ReceiptRow
               key={entry.id ?? 'original'}
@@ -104,7 +104,7 @@ export function ReceiptSection({
         </ReceiptPicker>
       )}
       {canManage && left === 0 && (
-        <p className="text-xs text-slate-500">That is the limit of {MAX_RECEIPTS}. Remove one to add another.</p>
+        <p className="text-sm text-slate-500">That is the limit of {MAX_RECEIPTS}. Remove one to add another.</p>
       )}
     </Card>
   );
@@ -129,24 +129,24 @@ function ReceiptRow({
 }) {
   const view = entryView(entry);
   return (
-    <li className="space-y-2 rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-100">
-      <div className="flex items-center gap-3 text-sm">
-        <span className="tabular w-5 shrink-0 text-center text-xs text-slate-400">{number}</span>
+    <li className="space-y-2 py-1.5">
+      <div className="flex items-center gap-3 text-base">
+        <span className="tabular w-5 shrink-0 text-sm text-slate-500">{number}</span>
         <div className="min-w-0 flex-1">
           {entry.path ? (
             <ReceiptLink paths={[entry.path]} />
           ) : (
             <span className="text-slate-500">{needsAttention(view) ? 'Not uploaded' : 'Uploading…'}</span>
           )}
-          {entry.path && view === 'uploading' && <span className="ml-2 text-xs text-slate-400">replacing…</span>}
+          {entry.path && view === 'uploading' && <span className="ml-2 text-sm text-slate-500">replacing…</span>}
         </div>
-        {needsAttention(view) && <span className="text-xs text-amber-600">Upload failed</span>}
+        {needsAttention(view) && <span className="text-sm text-amber-700">Upload failed</span>}
         {canManage && (
           <button
             type="button"
             disabled={busy}
             onClick={onRemove}
-            className="px-1 text-xs text-slate-500 hover:text-red-600 disabled:opacity-50"
+            className="min-h-11 px-2 text-sm font-semibold text-slate-600 underline underline-offset-4 hover:text-red-600 disabled:opacity-50"
           >
             Remove
           </button>
@@ -170,7 +170,7 @@ function FailedReceiptHelp({
 }) {
   const [state, setState] = useState<'idle' | 'retrying' | 'missing'>('idle');
   return (
-    <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-100">
+    <div className="space-y-2 rounded-xl bg-amber-50 p-3.5 text-sm text-amber-900">
       {state === 'missing' ? (
         <p>The file is not saved on this device. Remove it and add it again.</p>
       ) : (

@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
-import { formatPaise, pricedTotal, tabItems } from '@app/shared';
+import { pricedTotal, tabItems } from '@app/shared';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
+import { rupees } from '../../components/ui.js';
 import { useTabs } from './api.js';
 import { tabDates } from './tabDates.js';
 
@@ -19,17 +20,16 @@ export function OpenTabsStrip({ groupId }: { groupId: string }) {
         <li key={tab.id}>
           <Link
             to={`/group/${groupId}/tabs/${tab.id}`}
-            className="flex min-h-11 items-center gap-3 rounded-2xl bg-accent-100 px-4 py-3 ring-1 ring-accent-200 transition hover:ring-accent-300"
+            className="flex min-h-12 items-center gap-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-amber-900 transition hover:brightness-97"
           >
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-medium tracking-wide text-slate-600 uppercase">Running tab</span>
-              <span className="block truncate font-semibold">{tab.name}</span>
-              <span className="block text-xs text-slate-600">
+            <span className="min-w-0 flex-1 text-base leading-snug">
+              <span className="font-bold break-words">{tab.name} tab is open.</span>{' '}
+              <span className="tabular whitespace-nowrap">{rupees(pricedTotal(tabItems(tab.bills).map((e) => e.item)))} so far</span>
+              <span className="block text-sm">
                 {tabDates(tab, dateFormat)} · {tab.bills.length} {tab.bills.length === 1 ? 'bill' : 'bills'}
               </span>
             </span>
-            <span className="tabular font-semibold">{formatPaise(pricedTotal(tabItems(tab.bills).map((e) => e.item)))}</span>
-            <span className="text-sm font-medium text-brand-700">Add bill ›</span>
+            <span className="shrink-0 text-base font-bold">Add bill</span>
           </Link>
         </li>
       ))}

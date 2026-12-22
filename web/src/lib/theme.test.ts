@@ -14,12 +14,14 @@ describe('resolveFamily', () => {
     expect(resolveFamily('evenly', 'ios')).toBe('evenly');
     expect(resolveFamily('ios', 'android')).toBe('ios');
     expect(resolveFamily('material', 'desktop')).toBe('material');
+    expect(resolveFamily('contrast', 'android')).toBe('contrast');
   });
 });
 
 describe('saved values', () => {
   it('accepts only known values, so an old or tampered key falls back', () => {
     expect(isThemeChoice('ios')).toBe(true);
+    expect(isThemeChoice('monsoon')).toBe(true);
     expect(isThemeChoice('neon')).toBe(false);
     expect(isAppearance('dark')).toBe(true);
     expect(isAppearance(null)).toBe(false);

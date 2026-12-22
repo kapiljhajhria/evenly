@@ -50,7 +50,7 @@ export function UnconfirmedNotice({
     }
   };
   const confirmClass =
-    'inline-flex min-h-9 items-center rounded-lg bg-amber-600 px-3 text-xs font-semibold text-on-solid hover:bg-amber-700 disabled:opacity-50';
+    'inline-flex min-h-11 items-center rounded-btn bg-brand-600 px-4 text-sm font-bold text-on-solid hover:bg-brand-700 disabled:opacity-50';
   const commentButton = (
     <button
       type="button"
@@ -59,7 +59,7 @@ export function UnconfirmedNotice({
         box?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         box?.focus({ preventScroll: true });
       }}
-      className="mr-2 inline-flex min-h-9 items-center rounded-lg bg-white px-3 text-xs font-semibold text-amber-900 ring-1 ring-amber-300 hover:bg-amber-100"
+      className="mr-2 inline-flex min-h-11 items-center rounded-btn px-4 text-sm font-bold ring-1 ring-current/40 ring-inset hover:ring-current"
     >
       Add a comment
     </button>
@@ -69,7 +69,7 @@ export function UnconfirmedNotice({
     const payer = payment.amIPayer ? 'You' : payment.payerName;
     const receiver = payment.amIReceiver ? 'you' : payment.receiverName;
     return (
-      <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+      <div className="space-y-2.5 rounded-xl bg-amber-50 p-3.5 text-sm text-pretty text-amber-900">
         <p>
           <span className="font-semibold">Awaiting {payment.amIReceiver ? 'you' : payment.receiverName}:</span>{' '}
           {payer} {payment.amIPayer ? 'say you' : 'says they'} paid {receiver}.{' '}
@@ -83,13 +83,13 @@ export function UnconfirmedNotice({
             {busy ? 'Saving…' : payment.amIReceiver ? 'Got it — it arrived' : 'Mark as received anyway'}
           </button>
         )}
-        {error && <p className="text-xs text-red-700">{error}</p>}
+        {error && <p className="text-sm font-semibold">{error}</p>}
       </div>
     );
   }
 
   return (
-    <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+    <div className="space-y-2.5 rounded-xl bg-amber-50 p-3.5 text-sm text-pretty text-amber-900">
       <p>
         <span className="font-semibold">Not confirmed:</span> who paid, or how it was split, may not be right.
       </p>
@@ -106,7 +106,7 @@ export function UnconfirmedNotice({
           {busy ? 'Confirming…' : 'Yes, this is right — confirm'}
         </button>
       )}
-      {error && <p className="text-xs text-red-700">{error}</p>}
+      {error && <p className="text-sm font-semibold">{error}</p>}
     </div>
   );
 }

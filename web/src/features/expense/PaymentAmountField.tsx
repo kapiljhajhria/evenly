@@ -22,14 +22,15 @@ export function PaymentAmountField({ rows, onChange }: { rows: PartRow[]; onChan
             onChange={(e) => onChange([{ ...row, amountRaw: e.target.value }])}
             placeholder="0.00"
             required
+            className="tabular text-lg font-semibold"
           />
         </Field>
         <button
           type="button"
           onClick={() => onChange([row, emptyRow()])}
-          className="text-xs font-medium text-brand-600 hover:underline"
+          className="min-h-11 text-sm font-semibold text-brand-600 underline underline-offset-4"
         >
-          + Paid in several transfers?
+          Paid in several transfers?
         </button>
       </div>
     );
@@ -39,7 +40,7 @@ export function PaymentAmountField({ rows, onChange }: { rows: PartRow[]; onChan
 
   return (
     <div className="space-y-2">
-      <span className="text-sm font-medium text-slate-700">Transfers</span>
+      <span className="text-sm font-semibold">Transfers</span>
       <ol className="space-y-2">
         {rows.map((row, index) => (
           <li key={index} className="flex items-center gap-2">
@@ -68,7 +69,7 @@ export function PaymentAmountField({ rows, onChange }: { rows: PartRow[]; onChan
               type="button"
               onClick={() => onChange(rows.filter((_, i) => i !== index))}
               aria-label={`Remove transfer ${index + 1}`}
-              className="grid size-9 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-red-600"
+              className="-mr-2 grid size-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-red-600"
             >
               ✕
             </button>
@@ -80,9 +81,9 @@ export function PaymentAmountField({ rows, onChange }: { rows: PartRow[]; onChan
           <button
             type="button"
             onClick={() => onChange([...rows, emptyRow()])}
-            className="text-xs font-medium text-brand-600 hover:underline"
+            className="min-h-11 text-sm font-semibold text-brand-600 underline underline-offset-4"
           >
-            + Add transfer
+            Add transfer
           </button>
         ) : (
           <span className="text-xs text-slate-500">{MAX_PARTS} transfers is the most in one payment.</span>

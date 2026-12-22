@@ -33,7 +33,7 @@ export function AddExpensePage() {
   const last = saved ? restoreSplit(saved, memberIds) : null;
 
   return (
-    <AppShell title="Add expense" back={`/group/${groupId}`} width="medium">
+    <AppShell title="Add expense" back={`/group/${groupId}`} width="medium" members={members} me={myMemberId}>
       <ExpenseForm
         members={members}
         myMemberId={myMemberId}

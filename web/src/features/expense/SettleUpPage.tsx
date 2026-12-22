@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { formatPaise, localDateString, localTimeString, paiseToDecimalString, paymentPlan, upiPayUrl } from '@app/shared';
+import { localDateString, localTimeString, paiseToDecimalString, paymentPlan, upiPayUrl } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
 import { OFFLINE_HINT, useOnline } from '../../hooks/useOnline.js';
 import { useGroup, useMembers } from '../../hooks/useGroup.js';
@@ -8,8 +8,11 @@ import { useDirectDebts } from '../../hooks/useDebts.js';
 import { useUpiIds } from '../../hooks/useUpiIds.js';
 import { allInSummary } from '../group/AllInCard.js';
 import { addSettlement } from './api.js';
-import { AppShell } from '../../components/Layout.js';
-import { Button, Card, EmptyState, ErrorNote, Field, FullPageSpinner, Input } from '../../components/ui.js';
+import { ChevronIcon, AppShell } from '../../components/Layout.js';
+import {
+  Button, Card, CONTROL, EmptyState, ErrorNote, Field, FullPageSpinner, Heading, Input, rupees,
+} from '../../components/ui.js';
+import { usePersonStyle } from '../../components/people.js';
 import { paymentWarning } from './payment.js';
 import { PaymentAmountField } from './PaymentAmountField.js';
 import { emptyRow, parseRows, type PartRow } from './parts.js';
@@ -17,8 +20,7 @@ import { ReceiptField } from '../receipt/ReceiptPicker.js';
 import type { EncodedReceipt } from '../receipt/encode.js';
 import { pendingFor, queuePicked } from '../receipt/queue.js';
 
-const SELECT_CLASS =
-  'min-h-11 w-full rounded-xl border-0 bg-white px-3 text-base ring-1 ring-slate-300/80 outline-none transition hover:ring-slate-400 focus:ring-2 focus:ring-brand-600';
+const SELECT_CLASS = `min-h-12 ${CONTROL}`;
 
 /**
  * Settlements are trust-based: you pay over UPI outside the app, then record
@@ -138,8 +140,8 @@ export function SettleUpPage() {
   /** "Has Mihir already paid kapil ₹2,384.34?" — reads right for "You" too. */
   const question = (payer: string, receiver: string, paise: number): string =>
     payer === myMemberId
-      ? `Have you already paid ${nameOf(receiver)} ${formatPaise(paise)}?`
-      : `Has ${nameOf(payer)} already paid ${nameOf(receiver)} ${formatPaise(paise)}?`;
+      ? `Have you already paid ${nameOf(receiver)} ${rupees(paise)}?`
+      : `Has ${nameOf(payer)} already paid ${receiver === myMemberId ? 'you' : nameOf(receiver)} ${rupees(paise)}?`;
 
   const suggestion = (transfer: { from: string; to: string; amountPaise: number }) => {
     const key = `${transfer.from}-${transfer.to}`;
@@ -151,36 +153,43 @@ export function SettleUpPage() {
         ? upiPayUrl({ upiId: receiverUpi, payeeName: receiver?.name ?? '', amountPaise: transfer.amountPaise, note: group.name })
         : null;
     return (
-      <li key={key}>
-        <Card className="space-y-3">
-          <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">
-                {nameOf(transfer.from)} → {nameOf(transfer.to)}
-              </p>
-              <p className="tabular text-sm text-slate-500">{formatPaise(transfer.amountPaise)}</p>
+      <li key={key} className="space-y-3 border-t border-slate-200 py-4 first:border-t-0 first:pt-0">
+          <DebtBar
+            from={transfer.from}
+            fromName={members.find((m) => m.id === transfer.from)?.name ?? 'Someone'}
+            text={`${nameOf(transfer.from)} ${transfer.from === myMemberId ? 'owe' : 'owes'} ${
+              transfer.to === myMemberId ? 'you' : nameOf(transfer.to)
+            }`}
+            amount={rupees(transfer.amountPaise)}
+          />
+          {!asking && (
+            <div className="flex flex-wrap gap-2">
+              {payLink && (
+                <a
+                  href={payLink}
+                  className="inline-flex min-h-12 flex-1 items-center justify-center rounded-btn bg-emerald-600 px-4 text-base font-bold text-on-tone hover:bg-emerald-700"
+                >
+                  Pay via UPI
+                </a>
+              )}
+              <Button
+                variant="secondary"
+                className="flex-1"
+                disabled={busy !== null || !online}
+                onClick={() => setConfirming(key)}
+              >
+                Record as paid
+              </Button>
               <button
                 type="button"
                 onClick={() => prefill(transfer.from, transfer.to, transfer.amountPaise)}
-                className="text-xs text-brand-600 underline underline-offset-2"
+                aria-label="Record a different amount, or add a screenshot"
+                className={`min-h-12 text-base font-semibold text-brand-600 underline underline-offset-4 ${payLink ? 'w-full' : 'flex-1'}`}
               >
-                Different amount, or add a screenshot?
+                Edit, add screenshot
               </button>
             </div>
-            {payLink && !asking && (
-              <a
-                href={payLink}
-                className="inline-flex min-h-11 items-center justify-center rounded-full bg-emerald-600 px-4 text-sm font-semibold text-on-solid hover:bg-emerald-700"
-              >
-                Pay via UPI
-              </a>
-            )}
-            {!asking && (
-              <Button variant="secondary" disabled={busy !== null || !online} onClick={() => setConfirming(key)}>
-                Record
-              </Button>
-            )}
-          </div>
+          )}
           {asking && (
             <ConfirmRecord
               question={question(transfer.from, transfer.to, transfer.amountPaise)}
@@ -189,20 +198,19 @@ export function SettleUpPage() {
               onNo={() => setConfirming(null)}
             />
           )}
-        </Card>
       </li>
     );
   };
 
   return (
-    <AppShell title="Settle up" back={`/group/${groupId}`}>
+    <AppShell title="Settle up" back={`/group/${groupId}`} members={members} me={myMemberId}>
       <div className="space-y-1">
         <p className="text-sm text-pretty text-slate-600">
           This page is for payments that have <span className="font-medium text-slate-900">already been made</span>{' '}
           — over UPI, in cash, however. Recording one moves no money; it just marks that debt as paid.
         </p>
         {simplify && (
-          <p className="text-xs text-pretty text-slate-500">
+          <p className="text-sm text-pretty text-slate-500">
             Fewest payments is on for this group, so a payment may go to someone you did not deal with directly.{' '}
             <Link to={`/group/${groupId}`} className="text-brand-600 underline underline-offset-2">
               Who owes whom
@@ -224,12 +232,12 @@ export function SettleUpPage() {
           ) : (
             <div className="space-y-4">
               {allIn.everyone ? (
-                <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-pretty text-emerald-800 ring-1 ring-emerald-200">
+                <p className="rounded-xl bg-emerald-50 px-3.5 py-3 text-sm text-pretty text-emerald-800">
                   Everyone has confirmed their expenses are in.
                 </p>
               ) : (
-                <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-pretty text-amber-900 ring-1 ring-amber-200">
-                  <span className="font-medium">Before anyone pays:</span> check with the group that every expense has
+                <p className="rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-pretty text-amber-900">
+                  <span className="font-bold">Before anyone pays:</span> check with the group that every expense has
                   been added. A payment made before the last bill goes in can mean paying twice, or chasing money back.{' '}
                   {allIn.joined.length > 0 && (
                     <>
@@ -243,7 +251,7 @@ export function SettleUpPage() {
                 </p>
               )}
               {mine.some((t) => t.to === myMemberId) && (upiIds[user.uid] ?? null) === null && (
-                <p className="px-1 text-xs text-pretty text-slate-500">
+                <p className="px-1 text-sm text-pretty text-slate-500">
                   Add your UPI ID on{' '}
                   <Link to="/profile" className="text-brand-600 underline underline-offset-2">
                     your profile
@@ -251,27 +259,23 @@ export function SettleUpPage() {
                   and people who owe you get a one-tap Pay via UPI button with the amount filled in.
                 </p>
               )}
-              <div className="space-y-2">
-                <p className="px-1 text-sm font-medium text-slate-700">
-                  {mine.length > 0 ? 'Your payments' : 'Nothing for you to pay or receive right now'}
-                </p>
-                {mine.length > 0 && <ul className="space-y-2">{mine.map(suggestion)}</ul>}
+              <div className="space-y-3">
+                <Heading>{mine.length > 0 ? 'Your payments' : 'Nothing for you to pay or receive right now'}</Heading>
+                {mine.length > 0 && <ul>{mine.map(suggestion)}</ul>}
               </div>
 
               {others.length > 0 && (
-                <details className="group/others rounded-2xl bg-slate-100/60 px-3 py-2">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm [&::-webkit-details-marker]:hidden">
+                <details className="group/others border-t border-slate-200">
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 text-base [&::-webkit-details-marker]:hidden">
                     <span>
-                      <span className="font-medium text-slate-700">
+                      <span className="font-semibold">
                         Between other members · {others.length}
                       </span>
-                      <span className="block text-xs text-slate-500">Record one only if you know it happened.</span>
+                      <span className="block text-sm text-slate-500">Record one only if you know it happened.</span>
                     </span>
-                    <span aria-hidden className="text-slate-400 transition group-open/others:rotate-90">
-                      ›
-                    </span>
+                    <ChevronIcon className="size-5 shrink-0 text-slate-400 transition group-open/others:rotate-90" />
                   </summary>
-                  <ul className="mt-2 space-y-2">{others.map(suggestion)}</ul>
+                  <ul className="pt-2">{others.map(suggestion)}</ul>
                 </details>
               )}
             </div>
@@ -279,7 +283,7 @@ export function SettleUpPage() {
 
           <Card className="space-y-4">
             <div id="record-payment" className="scroll-mt-20">
-              <p className="font-semibold">Record a different payment</p>
+              <Heading>Record a different payment</Heading>
               <p className="text-sm text-slate-500">
                 Any payment between any two people in the group, full or partial.
               </p>
@@ -339,7 +343,7 @@ export function SettleUpPage() {
                 <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={140} placeholder="UPI, cash…" />
               </Field>
               <ReceiptField value={receipts} onChange={setReceipts} />
-              {warning && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{warning}</p>}
+              {warning && <p className="rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-800">{warning}</p>}
               {confirming === 'custom' && from && to ? (
                 <ConfirmRecord
                   question={question(from, to, amountPaise)}
@@ -360,6 +364,17 @@ export function SettleUpPage() {
   );
 }
 
+/** One debt as a full bar in the colour of whoever owes it. */
+function DebtBar({ from, fromName, text, amount }: { from: string; fromName: string; text: string; amount: string }) {
+  const style = usePersonStyle()(from, fromName);
+  return (
+    <p className="flex min-h-[78px] flex-col justify-between rounded-xl px-3.5 py-3" style={style}>
+      <span className="text-base leading-tight font-semibold break-words">{text}</span>
+      <span className="tabular text-[27px] leading-none font-bold">{amount}</span>
+    </p>
+  );
+}
+
 /**
  * The one question between tapping Record and a changed balance. "Yes" is the
  * only primary button on the page, and it only appears here.
@@ -376,10 +391,10 @@ function ConfirmRecord({
   onNo: () => void;
 }) {
   return (
-    <div className="space-y-3 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
+    <div className="space-y-3 rounded-xl bg-amber-50 p-3.5">
       <div>
-        <p className="text-sm font-medium text-amber-950">{question}</p>
-        <p className="mt-0.5 text-xs text-pretty text-amber-900">
+        <p className="text-base font-bold text-amber-950">{question}</p>
+        <p className="mt-0.5 text-sm text-pretty text-amber-900">
           Only record it if the money has actually been sent. Recorded by mistake? It can be deleted from the expense
           list.
         </p>
@@ -389,7 +404,7 @@ function ConfirmRecord({
           Not yet
         </Button>
         <Button type="button" busy={busy} onClick={onYes}>
-          Yes, it's paid
+          Yes, it’s paid
         </Button>
       </div>
     </div>

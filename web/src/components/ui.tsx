@@ -1,13 +1,14 @@
-import type { ButtonHTMLAttributes, CSSProperties, InputHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
 import { formatPaise } from '@app/shared';
+import { usePersonStyle } from './people.js';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
-  primary: 'bg-brand-600 text-on-solid shadow-[inset_0_1px_0_rgb(255_255_255/0.12)] hover:bg-brand-700 active:bg-brand-700',
-  secondary: 'bg-white text-slate-900 ring-1 ring-slate-300/80 hover:bg-slate-50 hover:ring-slate-400',
-  ghost: 'text-slate-600 hover:bg-slate-200/60',
-  danger: 'bg-red-600 text-on-solid hover:bg-red-700',
+  primary: 'bg-brand-600 text-on-solid hover:bg-brand-700 active:bg-brand-700',
+  secondary: 'bg-btn2 text-on-btn2 ring-1 ring-slate-200 ring-inset hover:ring-slate-400',
+  ghost: 'hover:bg-current/10',
+  danger: 'bg-red-600 text-on-tone hover:bg-red-700',
 };
 
 export function Button({
@@ -21,7 +22,7 @@ export function Button({
     <button
       {...props}
       disabled={props.disabled || busy}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 ${BUTTON_STYLES[variant]} ${className}`}
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-btn px-5 text-base font-bold transition active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 ${BUTTON_STYLES[variant]} ${className}`}
     >
       {busy && <Spinner className="size-4" />}
       {children}
@@ -29,30 +30,102 @@ export function Button({
   );
 }
 
+/** The box every field shares: inputs, selects and text areas. */
+export const CONTROL =
+  'w-full rounded-xl border-0 bg-white px-3 text-base text-slate-900 ring-1 ring-slate-300 ring-inset outline-none transition placeholder:text-slate-400 hover:ring-slate-400 focus:ring-2 focus:ring-brand-600';
+
 export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <input
-      {...props}
-      className={`min-h-11 w-full rounded-xl border-0 bg-white px-3 text-base ring-1 ring-slate-300/80 outline-none transition placeholder:text-slate-400 hover:ring-slate-400 focus:ring-2 focus:ring-brand-600 ${className}`}
-    />
-  );
+  return <input {...props} className={`min-h-12 ${CONTROL} ${className}`} />;
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block space-y-1.5">
-      <span className="text-sm font-medium text-slate-700">{label}</span>
+      <span className="text-sm font-semibold text-slate-900">{label}</span>
       {children}
       {hint && <span className="block text-xs text-slate-500">{hint}</span>}
     </label>
   );
 }
 
+/** One part of a page: no box, just a line between it and the part above. */
 export function Card({ className = '', children }: { className?: string; children: ReactNode }) {
+  return <div className={`border-t border-slate-200 pt-5 first:border-t-0 first:pt-0 ${className}`}>{children}</div>;
+}
+
+/** A box, for the few things that must stand apart from the page: a form in a list, a warning. */
+export function Panel({ className = 'bg-white ring-slate-200', children }: { className?: string; children: ReactNode }) {
+  return <div className={`rounded-xl p-4 ring-1 ring-inset ${className}`}>{children}</div>;
+}
+
+/** A section's heading, with an optional quiet fact at the right. */
+export function Heading({ children, aside, className = '' }: { children: ReactNode; aside?: ReactNode; className?: string }) {
   return (
-    <div className={`rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgb(60_40_10/0.04)] ring-1 ring-slate-200 md:p-5 ${className}`}>
-      {children}
+    <div className={`flex items-baseline justify-between gap-3 ${className}`}>
+      <h2 className="min-w-0 text-lg leading-snug font-bold">{children}</h2>
+      {aside && <span className="tabular shrink-0 text-sm text-slate-500">{aside}</span>}
     </div>
+  );
+}
+
+/** Two to four choices side by side; the picked one is raised. */
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly (readonly [T, string])[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="tablist" aria-label={label} className="flex gap-1 rounded-xl bg-track p-1">
+      {options.map(([key, text]) => (
+        <button
+          key={key}
+          type="button"
+          role="tab"
+          aria-selected={value === key}
+          onClick={() => onChange(key)}
+          className="min-h-11 flex-1 rounded-lg px-1 text-base font-semibold text-slate-700 transition aria-selected:bg-white aria-selected:text-slate-900 aria-selected:ring-1 aria-selected:ring-slate-200 aria-selected:ring-inset"
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A styled checkbox: the input stays real (and focusable); the span is the track. Goes inside a <label>. */
+export function Switch({
+  checked,
+  onChange,
+  label,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  disabled?: boolean;
+}) {
+  return (
+    <span className="relative shrink-0">
+      <input
+        type="checkbox"
+        role="switch"
+        aria-label={label}
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+        className="peer sr-only"
+      />
+      <span
+        aria-hidden
+        className="relative block h-[30px] w-[52px] rounded-full bg-slate-500 transition peer-checked:bg-brand-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-600 peer-disabled:opacity-50 after:absolute after:top-[3px] after:left-[3px] after:size-6 after:rounded-full after:bg-paper after:transition peer-checked:after:translate-x-[22px] peer-checked:after:bg-on-solid"
+      />
+    </span>
   );
 }
 
@@ -73,14 +146,37 @@ export function FullPageSpinner() {
   );
 }
 
-export function Avatar({ name, photoURL, className = 'size-9' }: { name: string; photoURL?: string | null; className?: string }) {
+/**
+ * A person's tile. `id` is the member id: inside a group it gives everyone
+ * their own colour (see people.tsx). A photo keeps that colour as its rim.
+ */
+export function Avatar({
+  id = null,
+  name,
+  photoURL,
+  className = 'size-9',
+}: {
+  id?: string | null;
+  name: string;
+  photoURL?: string | null;
+  className?: string;
+}) {
+  const style = usePersonStyle()(id, name);
   if (photoURL) {
-    return <img src={photoURL} alt="" className={`${className} shrink-0 rounded-full object-cover`} />;
+    return (
+      <img
+        src={photoURL}
+        alt=""
+        className={`${className} shrink-0 rounded-xl border-2 object-cover`}
+        style={{ borderColor: style.background as string }}
+      />
+    );
   }
+  const pixels = Number(/size-(\d+)/.exec(className)?.[1] ?? 9) * 4;
   return (
     <span
-      className={`${className} avatar-fallback grid shrink-0 place-items-center rounded-full text-xs font-semibold`}
-      style={{ '--avatar-h': avatarHue(name) } as CSSProperties}
+      className={`${className} grid shrink-0 place-items-center rounded-xl leading-none font-bold`}
+      style={{ ...style, fontSize: Math.round(pixels * 0.38) }}
       aria-hidden
     >
       {name.slice(0, 2).toUpperCase()}
@@ -88,29 +184,21 @@ export function Avatar({ name, photoURL, className = 'size-9' }: { name: string;
   );
 }
 
-/**
- * One hue per person — enough to tell people apart at a glance, never louder
- * than an amount. How the hue is painted (tint, solid, iOS grey) is the
- * theme's call: see .avatar-fallback in themes.css.
- */
-const AVATAR_HUES = [75, 15, 235, 130, 300, 185, 50];
-
-function avatarHue(name: string): number {
-  let hash = 0;
-  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) | 0;
-  return AVATAR_HUES[Math.abs(hash) % AVATAR_HUES.length]!;
+/** An amount without a bare ".00": ₹36,850 reads faster than ₹36,850.00. */
+export function rupees(paise: number): string {
+  return formatPaise(paise).replace(/\.00$/, '');
 }
 
 /** Positive = they are owed. Colour and sign always agree with that. */
 export function Money({ paise, colored = false, className = '' }: { paise: number; colored?: boolean; className?: string }) {
   const tone = !colored ? '' : paise > 0 ? 'text-emerald-600' : paise < 0 ? 'text-red-600' : 'text-slate-400';
-  return <span className={`tabular ${tone} ${className}`}>{formatPaise(paise)}</span>;
+  return <span className={`tabular ${tone} ${className}`}>{rupees(paise)}</span>;
 }
 
 export function ErrorNote({ children }: { children: ReactNode }) {
   if (!children) return null;
   return (
-    <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-100">
+    <p role="alert" className="rounded-xl bg-red-50 px-3 py-2.5 text-sm font-medium text-red-700 ring-1 ring-red-200 ring-inset">
       {children}
     </p>
   );
@@ -118,9 +206,14 @@ export function ErrorNote({ children }: { children: ReactNode }) {
 
 export function EmptyState({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   return (
-    <div className="space-y-3 rounded-2xl border border-dashed border-slate-300 bg-white/40 px-6 py-12 text-center">
-      <p className="font-display text-xl font-semibold text-slate-800">{title}</p>
-      <p className="mx-auto max-w-sm text-sm text-pretty text-slate-500">{body}</p>
+    <div className="space-y-3 py-10">
+      {/* The app's two bars, still empty. */}
+      <span aria-hidden className="block w-24 space-y-1.5 pb-2">
+        <span className="block h-5 rounded-md bg-track" />
+        <span className="block h-5 rounded-md bg-track" />
+      </span>
+      <p className="text-2xl leading-tight font-bold text-balance">{title}</p>
+      <p className="max-w-sm text-base text-pretty text-slate-500">{body}</p>
       {action}
     </div>
   );

@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useOnline } from '../../hooks/useOnline.js';
 import { useGroup, useMembers } from '../../hooks/useGroup.js';
 import { useDirectDebts } from '../../hooks/useDebts.js';
 import { useComments, useDeletedExpenses, useExpenses, useUnconfirmedExpenses } from '../../hooks/useExpenses.js';
-import { isDeleted } from '@app/shared';
-import { AppShell } from '../../components/Layout.js';
-import { Button, Card, EmptyState, ErrorNote, FullPageSpinner } from '../../components/ui.js';
-import { BalancePanel } from './BalancePanel.js';
-import { BreakdownCard } from './BreakdownCard.js';
+import { isDeleted, netFor } from '@app/shared';
+import { AppShell, ChevronIcon, DOCK_BUTTON, PlusIcon } from '../../components/Layout.js';
+import { Button, EmptyState, ErrorNote, FullPageSpinner, Heading } from '../../components/ui.js';
+import { BalancesView } from './BalancesView.js';
+import { GroupHero } from './GroupHero.js';
+import { GroupNav, MembersLink } from './GroupNav.js';
+import { memberSides } from './totals.js';
 import { AllInCard } from './AllInCard.js';
 import { EditableGroupName } from './EditableGroupName.js';
 import { ExpenseList } from '../expense/ExpenseList.js';
@@ -24,11 +26,12 @@ import { OpenTabsStrip } from '../tab/OpenTabsStrip.js';
 export function GroupPage() {
   const { id: groupId } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const [params] = useSearchParams();
   const { group, loading, error } = useGroup(groupId);
   const online = useOnline();
   const { members, byId } = useMembers(groupId);
   const { debts, loading: debtsLoading } = useDirectDebts(groupId, group);
-  const { expenses, hasMore, loadMore, error: expensesError } = useExpenses(groupId);
+  const { expenses, loading: expensesLoading, hasMore, loadMore, error: expensesError } = useExpenses(groupId);
   const comments = useComments(groupId);
   const unconfirmed = useUnconfirmedExpenses(groupId);
   const deleted = useDeletedExpenses(groupId);
@@ -87,7 +90,7 @@ export function GroupPage() {
   const myMemberId = members.find((m) => m.uid === user?.uid)?.id ?? null;
   const isCreator = group.createdBy === user?.uid;
   const isActive = group.status === 'active';
-  const openSlots = members.filter((m) => m.uid === null).length;
+  
   const exportMembers = members.map((m) => ({ id: m.id, name: m.name, uid: m.uid }));
   const activity =
     since && user
@@ -102,6 +105,62 @@ export function GroupPage() {
         })
       : [];
 
+  const view = params.get('view');
+  const current = view === 'balances' || view === 'export' ? view : 'expenses';
+  const hasExpenses = Boolean(group.lastExpenseAt);
+  const balances = group.balances ?? {};
+  const simplify = group.simplifyDebts === true;
+  // Only when the whole list is loaded; a long group shows its balance alone.
+  const sides =
+    myMemberId && !expensesLoading && !hasMore ? memberSides(expenses, myMemberId, netFor(balances, myMemberId)) : null;
+
+  const statusCard =
+    group.status === 'deleted' ? (
+      <DeletedGroupPanel
+        groupId={groupId}
+        groupName={group.name}
+        isCreator={isCreator}
+        deletedByName={
+          group.deletedBy === user?.uid
+            ? 'you'
+            : (members.find((m) => m.uid === group.deletedBy)?.name ?? 'the group creator')
+        }
+        deletedAtMs={group.deletedAt?.toMillis() ?? null}
+        balances={balances}
+        members={exportMembers}
+        simplifyDebts={simplify}
+      />
+    ) : group.status === 'closed' ? (
+      <ClosedCard
+        groupId={groupId}
+        isCreator={isCreator}
+        closedByName={
+          group.closedBy
+            ? group.closedBy === user?.uid
+              ? 'you'
+              : (members.find((m) => m.uid === group.closedBy)?.name ?? 'the group creator')
+            : null
+        }
+        closedAtMs={group.closedAt?.toMillis() ?? null}
+        unused={!group.lastExpenseAt}
+      />
+    ) : !group.lastExpenseAt ? (
+      <UnusedGroupNote
+        createdAtMs={group.createdAt?.toMillis() ?? null}
+        reopenedAtMs={group.reopenedAt?.toMillis() ?? null}
+      />
+    ) : (
+      group.balancesZero && (
+        <SettledCard
+          groupId={groupId}
+          isCreator={isCreator}
+          zeroSinceMs={group.zeroSince?.toMillis() ?? null}
+          lastExpenseAtMs={group.lastExpenseAt?.toMillis() ?? null}
+          unconfirmedCount={unconfirmed.length}
+        />
+      )
+    );
+
   return (
     <AppShell
       title={
@@ -109,215 +168,58 @@ export function GroupPage() {
       }
       back="/"
       width="wide"
-      action={
-        <Link to={`/group/${groupId}/members`}>
-          {/* Everyone in the group, joined or not — the old "Members (1 open)"
-              showed only the unclaimed slots, which read as the member count. */}
-          <Button variant="ghost" aria-label={`${members.length} members, ${openSlots} not joined yet`} className="px-3 sm:px-5">
-            {/* A phone's top bar also carries the theme and account buttons:
-                icon and count there, so the group's name keeps its room. */}
-            <span className="flex items-center gap-1.5 sm:hidden" aria-hidden>
-              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M16 21a6 6 0 0 0-12 0M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21a5 5 0 0 0-4-4.9M16 4.1a4 4 0 0 1 0 7.8" strokeLinecap="round" />
-              </svg>
-              <span className="tabular">{members.length}</span>
-              {openSlots > 0 && <span className="tabular font-normal text-slate-400">+{openSlots}</span>}
-            </span>
-            <span className="hidden sm:inline">
-              {members.length} {members.length === 1 ? 'member' : 'members'}
-              {openSlots > 0 && <span className="font-normal text-slate-400"> · {openSlots} to join</span>}
-            </span>
-          </Button>
-        </Link>
+      members={members}
+      me={myMemberId}
+      action={<MembersLink groupId={groupId} members={members} />}
+      hero={
+        current === 'expenses' && myMemberId && hasExpenses ? (
+          <GroupHero
+            groupId={groupId}
+            balances={balances}
+            debts={debts}
+            simplify={simplify}
+            members={members}
+            me={myMemberId}
+            sides={sides}
+          />
+        ) : undefined
+      }
+      nav={<GroupNav groupId={groupId} current={current} hasExpenses={hasExpenses} />}
+      dock={
+        isActive && (
+          <>
+            <Link to={`/group/${groupId}/add`} className="flex-[1.5] lg:max-w-72">
+              <Button className={DOCK_BUTTON}>
+                <PlusIcon /> Add expense
+              </Button>
+            </Link>
+            <Link to={`/group/${groupId}/settle`} className="flex-1 lg:max-w-52">
+              <Button variant="secondary" className={DOCK_BUTTON}>Settle up</Button>
+            </Link>
+          </>
+        )
       }
     >
-      {/* One column on a phone, in reading order. From lg up: balances and
-          actions on the left, the running list on the right. */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-8 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
-        <div className="space-y-4">
-          {group.status === 'deleted' ? (
-            <DeletedGroupPanel
-              groupId={groupId}
-              groupName={group.name}
-              isCreator={isCreator}
-              deletedByName={
-                group.deletedBy === user?.uid
-                  ? 'you'
-                  : (members.find((m) => m.uid === group.deletedBy)?.name ?? 'the group creator')
-              }
-              deletedAtMs={group.deletedAt?.toMillis() ?? null}
-              balances={group.balances ?? {}}
-              members={exportMembers}
-              simplifyDebts={group.simplifyDebts === true}
-            />
-          ) : group.status === 'closed' ? (
-            <ClosedCard
-              groupId={groupId}
-              isCreator={isCreator}
-              closedByName={
-                group.closedBy
-                  ? group.closedBy === user?.uid
-                    ? 'you'
-                    : (members.find((m) => m.uid === group.closedBy)?.name ?? 'the group creator')
-                  : null
-              }
-              closedAtMs={group.closedAt?.toMillis() ?? null}
-              unused={!group.lastExpenseAt}
-            />
-          ) : !group.lastExpenseAt ? (
-            <UnusedGroupNote
-              createdAtMs={group.createdAt?.toMillis() ?? null}
-              reopenedAtMs={group.reopenedAt?.toMillis() ?? null}
-            />
-          ) : (
-            group.balancesZero && (
-              <SettledCard
-                groupId={groupId}
-                isCreator={isCreator}
-                zeroSinceMs={group.zeroSince?.toMillis() ?? null}
-                lastExpenseAtMs={group.lastExpenseAt?.toMillis() ?? null}
-                unconfirmedCount={unconfirmed.length}
-              />
-            )
-          )}
-
-          <BalancePanel
+      {current === 'balances' ? (
+        <div className="max-w-2xl">
+          <BalancesView
             groupId={groupId}
-            balances={group.balances ?? {}}
+            balances={balances}
             debts={debts}
-            simplify={group.simplifyDebts === true}
+            debtsLoading={debtsLoading}
+            simplify={simplify}
+            isCreator={isCreator}
             members={members}
             myMemberId={myMemberId}
-            canRename={isActive && myMemberId !== null}
-          />
-
-          {isActive && (
-            <div className="grid grid-cols-2 gap-2">
-              <Link to={`/group/${groupId}/add`}>
-                <Button className="w-full">
-                  <span aria-hidden className="text-lg leading-none">+</span> Add expense
-                </Button>
-              </Link>
-              <Link to={`/group/${groupId}/settle`}><Button variant="secondary" className="w-full">Record payment</Button></Link>
-            </div>
-          )}
-
-          {isActive && <OpenTabsStrip groupId={groupId} />}
-
-          {isActive && group.lastExpenseAt && (
-            <AllInCard groupId={groupId} members={members} myMemberId={myMemberId} canTick={myMemberId !== null} />
-          )}
-
-          {group.lastExpenseAt && <BreakdownCard
-              groupId={groupId}
-              balances={group.balances ?? {}}
-              debts={debts}
-              debtsLoading={debtsLoading}
-              simplify={group.simplifyDebts === true}
-              isCreator={isCreator}
-              members={members}
-              myMemberId={myMemberId}
-            />}
-        </div>
-
-        <div className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          {!dismissed && <WhatsNew groupId={groupId} items={activity} onDismiss={() => setDismissed(true)} />}
-
-          {unconfirmed.length > 0 && (
-            <div className="space-y-1.5 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200">
-              <p className="text-sm font-semibold text-amber-900">
-                {unconfirmed.length === 1 ? '1 entry needs' : `${unconfirmed.length} entries need`} confirming
-              </p>
-              <p className="text-xs text-pretty text-amber-800">
-                They count in the balances above. For an expense, who paid or the split may be wrong — confirm it or
-                comment so whoever added it can fix it. For a payment, the person it went to has not yet said it
-                arrived.
-              </p>
-              <ul className="flex flex-wrap gap-1.5">
-                {unconfirmed.map((expense) => (
-                  <li key={expense.id}>
-                    <Link
-                      to={`/group/${groupId}/expense/${expense.id}`}
-                      className="inline-flex items-center rounded-full bg-white px-2.5 py-1 text-xs font-medium text-amber-900 ring-1 ring-amber-300 hover:bg-amber-100"
-                    >
-                      {expense.type === 'settlement'
-                        ? `${byId[expense.paidBy]?.name ?? 'Someone'} → ${byId[expense.splits[0]?.memberId ?? '']?.name ?? 'someone'}`
-                        : expense.description}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <ErrorNote>{expensesError?.message}</ErrorNote>
-
-          {deleted.length > 0 && (
-            <Link
-              to={`/group/${groupId}/deleted`}
-              className="flex items-center gap-2 rounded-2xl bg-red-50 px-3 py-2.5 text-sm text-red-800 ring-1 ring-red-100 hover:bg-red-100"
-            >
-              <svg viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <span className="flex-1">
-                {deleted.length === 1 ? '1 entry was deleted' : `${deleted.length} entries were deleted`} — see what,
-                and by whom
-              </span>
-              <span aria-hidden>›</span>
-            </Link>
-          )}
-
-          <ExpenseList
-            groupId={groupId}
-            // Deleted entries live on the Deleted page, not in the running list.
-            expenses={expenses.filter((expense) => !isDeleted(expense))}
-            membersById={byId}
-            myMemberId={myMemberId}
-            uid={user?.uid}
-            groupCreatedBy={group.createdBy}
-            groupActive={isActive}
-            hasMore={hasMore}
-            onLoadMore={loadMore}
-            comments={comments}
+            canAct={isActive && myMemberId !== null}
           />
         </div>
-
-        <div className="space-y-4 lg:col-start-1 lg:row-start-2 lg:self-start">
-          <Link
-            to={`/group/${groupId}/tabs`}
-            className="group/tabs flex items-center gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgb(60_40_10/0.04)] ring-1 ring-slate-200 transition hover:ring-slate-300 md:p-5"
-          >
-            <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-100 text-xl">
-              🧾
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="font-display block text-lg font-semibold">Tabs</span>
-              <span className="block text-sm text-slate-500">A running bill paid at checkout, logged bill by bill.</span>
-            </span>
-            <span aria-hidden className="text-slate-400 transition group-hover/tabs:translate-x-0.5">›</span>
-          </Link>
-
-          {group.lastExpenseAt && (
-            <Link
-              to={`/group/${groupId}/insights`}
-              className="group/insights flex items-center gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgb(60_40_10/0.04)] ring-1 ring-slate-200 transition hover:ring-slate-300 md:p-5"
-            >
-              <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-100 text-xl">
-                📊
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="font-display block text-lg font-semibold">Insights</span>
-                <span className="block text-sm text-slate-500">Group total, and who spent what — by category and by day.</span>
-              </span>
-              <span aria-hidden className="text-slate-400 transition group-hover/insights:translate-x-0.5">›</span>
-            </Link>
-          )}
-
-          <Card className="space-y-3">
-            <div>
-              <p className="font-display text-lg font-semibold">Export</p>
-              <p className="text-sm text-slate-500">
+      ) : current === 'export' ? (
+        <div className="max-w-2xl space-y-6">
+          <section className="space-y-4">
+            <div className="space-y-1">
+              <Heading>Export</Heading>
+              <p className="text-sm text-pretty text-slate-500">
                 A PDF of balances, insights and every expense — receipts optional. The ZIP adds an Excel sheet.
               </p>
             </div>
@@ -325,18 +227,86 @@ export function GroupPage() {
               groupId={groupId}
               groupName={group.name}
               closed={!isActive}
-              balances={group.balances ?? {}}
+              balances={balances}
               members={exportMembers}
-              simplifyDebts={group.simplifyDebts === true}
+              simplifyDebts={simplify}
               mineOption={myMemberId !== null}
               withZip
               receiptsOption
             />
-          </Card>
-
+          </section>
           {isCreator && group.status !== 'deleted' && <DeleteGroupCard groupId={groupId} groupName={group.name} />}
         </div>
-      </div>
+      ) : (
+        // One column on a phone, the list first. From lg up, what the group
+        // still has to do sits beside it.
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-12">
+          <div className="min-w-0 space-y-4">
+            {statusCard}
+
+            {isActive && <OpenTabsStrip groupId={groupId} />}
+
+            {!dismissed && <WhatsNew groupId={groupId} items={activity} onDismiss={() => setDismissed(true)} />}
+
+            {unconfirmed.length > 0 && (
+              <div className="space-y-2 rounded-xl bg-amber-50 px-3.5 py-3 text-amber-900">
+                <p className="text-sm text-pretty">
+                  <strong className="font-bold">
+                    {unconfirmed.length === 1 ? '1 entry needs' : `${unconfirmed.length} entries need`} confirming.
+                  </strong>{' '}
+                  They count in the balances. For an expense, who paid or the split may be wrong. For a payment, the
+                  person it went to has not yet said it arrived.
+                </p>
+                <ul className="flex flex-wrap gap-2">
+                  {unconfirmed.map((expense) => (
+                    <li key={expense.id}>
+                      <Link
+                        to={`/group/${groupId}/expense/${expense.id}`}
+                        className="inline-flex min-h-11 items-center rounded-btn px-3 text-sm font-bold ring-1 ring-current/40 ring-inset hover:ring-current"
+                      >
+                        {expense.type === 'settlement'
+                          ? `${byId[expense.paidBy]?.name ?? 'Someone'} → ${byId[expense.splits[0]?.memberId ?? '']?.name ?? 'someone'}`
+                          : expense.description}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <ErrorNote>{expensesError?.message}</ErrorNote>
+
+            <ExpenseList
+              groupId={groupId}
+              // Deleted entries live on the Deleted page, not in the running list.
+              expenses={expenses.filter((expense) => !isDeleted(expense))}
+              membersById={byId}
+              myMemberId={myMemberId}
+              uid={user?.uid}
+              groupCreatedBy={group.createdBy}
+              groupActive={isActive}
+              hasMore={hasMore}
+              onLoadMore={loadMore}
+              comments={comments}
+            />
+          </div>
+
+          <aside className="space-y-4">
+            {isActive && group.lastExpenseAt && (
+              <AllInCard groupId={groupId} members={members} myMemberId={myMemberId} canTick={myMemberId !== null} />
+            )}
+            {deleted.length > 0 && (
+              <Link
+                to={`/group/${groupId}/deleted`}
+                className="flex min-h-12 items-center justify-between gap-2 border-t border-slate-200 text-base text-slate-500 hover:text-slate-900"
+              >
+                {deleted.length === 1 ? '1 entry was deleted' : `${deleted.length} entries were deleted`}
+                <ChevronIcon />
+              </Link>
+            )}
+          </aside>
+        </div>
+      )}
     </AppShell>
   );
 }

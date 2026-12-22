@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useAuth } from '../hooks/useAuth.js';
 import { usePreferences } from '../stores/preferences.js';
+import { PeopleProvider } from './people.js';
 import { Avatar } from './ui.js';
 
 /**
@@ -39,7 +40,7 @@ function ThemeToggle() {
       onClick={() => setAppearance(dark ? 'light' : 'dark')}
       aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
       title={dark ? 'Light mode' : 'Dark mode'}
-      className="grid size-11 place-items-center rounded-full text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-900 active:scale-95"
+      className="grid size-11 place-items-center rounded-xl transition hover:bg-current/10 active:scale-95"
     >
       {dark ? (
         <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -93,15 +94,17 @@ function AccountMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Your profile and settings"
-        className="grid size-11 place-items-center rounded-full transition hover:bg-slate-200/70 active:scale-95"
+        className="grid size-11 place-items-center rounded-xl transition hover:bg-current/10 active:scale-95"
       >
-        <Avatar name={name} photoURL={photoURL} className="size-8" />
+        <PeopleProvider members={[]} me="me">
+          <Avatar id="me" name={name} photoURL={photoURL} className="size-8" />
+        </PeopleProvider>
       </button>
 
       {open && (
         <div
           role="menu"
-          className="absolute top-full right-0 z-30 mt-1 w-60 overflow-hidden rounded-2xl bg-white p-1.5 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.35)] ring-1 ring-slate-200"
+          className="absolute top-full right-0 z-30 mt-1 w-60 overflow-hidden rounded-xl bg-white p-1.5 text-slate-900 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.35)] ring-1 ring-slate-200"
         >
           <p className="truncate px-3 pt-2 pb-2.5 text-xs text-slate-500">
             Signed in as <span className="font-medium text-slate-800">{displayName ?? user.email}</span>
@@ -129,7 +132,7 @@ function MenuLink({ to, label, icon }: { to: string; label: string; icon: ReactN
     <Link
       to={to}
       role="menuitem"
-      className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-slate-800 hover:bg-slate-100 focus-visible:bg-slate-100"
+      className="flex min-h-12 items-center gap-3 rounded-lg px-3 text-base font-medium text-slate-800 hover:bg-slate-100 focus-visible:bg-slate-100"
     >
       <svg viewBox="0 0 24 24" className="size-5 text-slate-500" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
         {icon}

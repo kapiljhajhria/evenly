@@ -53,10 +53,10 @@ export function UpdateTicker() {
   const help = updateSteps(detectPlatform(), standalone);
 
   return (
-    <div className="border-b border-brand-700 bg-brand-600 text-on-solid">
+    <div className="bg-bar text-on-bar">
       <div className="mx-auto max-w-2xl px-4 py-2.5">
         <div className="flex items-center gap-3">
-          <span aria-hidden className="size-2 shrink-0 rounded-full bg-on-solid-accent" />
+          
           <p className="min-w-0 flex-1 text-sm">
             <span className="font-semibold">A new version of Evenly is ready.</span>
           </p>
@@ -67,7 +67,7 @@ export function UpdateTicker() {
               setUpdating(true);
               void updateServiceWorker(true);
             }}
-            className="min-h-9 shrink-0 px-3 text-xs"
+            className="min-h-11 shrink-0 px-4 text-sm"
           >
             Update now
           </Button>
@@ -75,7 +75,7 @@ export function UpdateTicker() {
             type="button"
             aria-label="Dismiss update notice"
             onClick={() => setNeedRefresh(false)}
-            className="-mr-1 shrink-0 rounded p-1 text-on-solid/70 hover:bg-on-solid/10 hover:text-on-solid"
+            className="-mr-3 grid size-11 shrink-0 place-items-center rounded-xl hover:bg-current/10"
           >
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
               <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
@@ -86,20 +86,20 @@ export function UpdateTicker() {
         <button
           type="button"
           onClick={() => setShowHelp((open) => !open)}
-          className="mt-1 text-xs text-on-solid/80 underline underline-offset-2 hover:text-on-solid"
+          className="min-h-11 text-sm underline underline-offset-4"
         >
           {showHelp ? 'Hide steps' : 'Nothing happened?'}
         </button>
 
         {showHelp && (
-          <div className="mt-2 space-y-2 rounded-xl bg-on-solid/10 p-3 text-xs">
+          <div className="mb-2 space-y-2 text-sm">
             <p className="font-semibold">{help.title}</p>
-            <ol className="list-decimal space-y-1 pl-4 text-on-solid/90">
+            <ol className="list-decimal space-y-1 pl-4 ">
               {help.steps.map((step) => (
                 <li key={step}>{step}</li>
               ))}
             </ol>
-            {help.fallback && <p className="text-on-solid/70">{help.fallback}</p>}
+            {help.fallback && <p>{help.fallback}</p>}
           </div>
         )}
       </div>

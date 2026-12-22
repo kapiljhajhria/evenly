@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card } from '../../components/ui.js';
+import { Button, Card, Heading, Panel } from '../../components/ui.js';
 import { readLocal, writeLocal } from '../../lib/storage.js';
 import { promptInstall, useInstallState } from './install.js';
 
@@ -20,7 +20,7 @@ function InstallBody({ compact }: { compact?: boolean }) {
   const [busy, setBusy] = useState(false);
 
   if (state === 'installed') {
-    return <p className="text-sm text-emerald-700">✓ You are using the installed app.</p>;
+    return <p className="text-base text-emerald-700">You are using the installed app.</p>;
   }
   if (state === 'available') {
     return (
@@ -67,7 +67,7 @@ function InstallBody({ compact }: { compact?: boolean }) {
   if (state === 'in-app-browser') {
     return (
       <p className="text-sm text-slate-600">
-        You are inside another app's browser. Open this page in Chrome or Safari to install Evenly.
+        You are inside another app’s browser. Open this page in Chrome or Safari to install Evenly.
       </p>
     );
   }
@@ -89,22 +89,22 @@ export function InstallCard() {
   if (dismissed || (state !== 'available' && state !== 'ios')) return null;
 
   return (
-    <Card className="space-y-3 ring-brand-500/40">
-      <div className="flex items-start justify-between gap-3">
-        <p className="font-display text-lg font-semibold">Install Evenly</p>
+    <Panel className="space-y-2 bg-white ring-slate-200">
+      <div className="flex items-center justify-between gap-3">
+        <Heading>Install Evenly</Heading>
         <button
           type="button"
           onClick={() => {
             writeLocal(DISMISS_KEY, String(Date.now()));
             setDismissed(true);
           }}
-          className="text-xs text-slate-400 hover:text-slate-600"
+          className="-my-2 min-h-11 text-base font-semibold underline underline-offset-4 text-slate-600 hover:text-slate-900"
         >
           Not now
         </button>
       </div>
       <InstallBody />
-    </Card>
+    </Panel>
   );
 }
 
@@ -112,7 +112,7 @@ export function InstallCard() {
 export function InstallSettings() {
   return (
     <Card className="space-y-2">
-      <p className="font-display text-lg font-semibold">Install the app</p>
+      <Heading>Install the app</Heading>
       <InstallBody compact />
     </Card>
   );

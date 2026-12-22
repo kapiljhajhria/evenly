@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { useAuth } from '../../hooks/useAuth.js';
 import { createGroup } from './api.js';
 import { AppShell } from '../../components/Layout.js';
-import { Button, ErrorNote, Field, Input } from '../../components/ui.js';
+import { Avatar, Button, ErrorNote, Field, Heading, Input } from '../../components/ui.js';
 
 const BLANK_SLOTS = ['', ''];
 
@@ -42,17 +42,18 @@ export function CreateGroupPage() {
     setSlots((current) => current.map((slot, i) => (i === index ? value : slot)));
 
   return (
-    <AppShell title="New group" back="/">
-      <form onSubmit={submit} className="space-y-5">
+    <AppShell title="New group" back="/" me="me">
+      <form onSubmit={submit} className="space-y-6">
         <Field label="Group name" hint="Goa trip, Flat 402, Sunday football…">
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required autoFocus />
         </Field>
 
         <div className="space-y-2">
-          <p className="text-sm font-medium text-slate-700">Who's in?</p>
-          <div className="flex min-h-11 items-center gap-2 rounded-xl bg-slate-100 px-3 text-sm text-slate-600">
-            <span className="font-medium text-slate-900">{myName}</span>
-            <span className="text-xs">(you)</span>
+          <Heading>Who’s in?</Heading>
+          <div className="flex min-h-12 items-center gap-3 text-base">
+            <Avatar id="me" name={myName} photoURL={user?.photoURL} className="size-9" />
+            <span className="font-semibold">{myName}</span>
+            <span className="text-slate-500">you</span>
           </div>
           {slots.map((slot, index) => (
             <div key={index} className="flex gap-2">
@@ -65,11 +66,13 @@ export function CreateGroupPage() {
               {slots.length > 1 && (
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="ghost" className="px-3"
                   aria-label={`Remove ${slot || `friend ${index + 1}`}`}
                   onClick={() => setSlots((current) => current.filter((_, i) => i !== index))}
                 >
-                  ✕
+                  <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                    <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
+                  </svg>
                 </Button>
               )}
             </div>
@@ -77,7 +80,7 @@ export function CreateGroupPage() {
           <Button type="button" variant="secondary" className="w-full" onClick={() => setSlots((s) => [...s, ''])}>
             Add another
           </Button>
-          <p className="text-xs text-slate-500">
+          <p className="text-sm text-pretty text-slate-500">
             Names now, sign-ins later — friends claim their own name from the invite link. Anyone
             can rename themselves once they join.
           </p>

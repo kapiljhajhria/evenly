@@ -46,10 +46,10 @@ export function CategoryPicker({
 
   return (
     <fieldset className="space-y-2">
-      <legend className="text-sm font-medium text-slate-700">
-        Category <span className="font-normal text-slate-400">· optional</span>
+      <legend className="mb-2 text-lg leading-snug font-bold">
+        Category <span className="text-sm font-normal text-slate-500">optional</span>
       </legend>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {chips.map((chip) => {
           const on = chip.key === selected.key;
           return (
@@ -58,10 +58,10 @@ export function CategoryPicker({
               type="button"
               aria-pressed={on}
               onClick={() => onChange(on ? null : chip.value)}
-              className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm transition active:scale-[0.97] ${
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-btn px-3.5 text-base transition active:scale-[0.97] ${
                 on
-                  ? 'bg-brand-600 font-medium text-on-solid'
-                  : 'bg-white text-slate-700 ring-1 ring-slate-300/80 hover:bg-slate-50 hover:ring-slate-400'
+                  ? 'bg-brand-600 font-bold text-on-solid'
+                  : 'bg-white text-slate-900 ring-1 ring-slate-200 ring-inset hover:ring-slate-400'
               }`}
             >
               <span aria-hidden className="text-base leading-none">
@@ -75,9 +75,9 @@ export function CategoryPicker({
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className="inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-sm text-slate-500 ring-1 ring-slate-300 ring-dashed transition hover:bg-slate-50 hover:text-slate-800"
+            className="inline-flex min-h-11 items-center gap-1 rounded-btn border border-dashed border-slate-400 px-3.5 text-base text-slate-600 transition hover:text-slate-900"
           >
-            <span aria-hidden>＋</span> Custom
+            <span aria-hidden>+</span> Your own
           </button>
         )}
       </div>

@@ -33,12 +33,12 @@ interface PreferencesState {
   /** Attach the current location to new expenses without a tap. On unless turned off. */
   autoLocation: boolean;
   setAutoLocation: (on: boolean) => void;
-  /** Look: Automatic picks iOS on iPhone / iPad, Material on Android. */
+  /** Look: Automatic picks the iPhone theme on iPhone / iPad, the Android one on Android. */
   theme: ThemeChoice;
   setTheme: (theme: ThemeChoice) => void;
   appearance: Appearance;
   setAppearance: (appearance: Appearance) => void;
-  /** Only shows with the Material theme. */
+  /** Only shows with the Android theme. */
   materialColor: MaterialColor;
   setMaterialColor: (color: MaterialColor) => void;
 }

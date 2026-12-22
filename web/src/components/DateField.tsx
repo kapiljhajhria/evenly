@@ -29,8 +29,8 @@ export function DateField({
   const format = useInputDateFormat();
 
   return (
-    <div className="relative min-h-11 w-full rounded-xl bg-white ring-1 ring-slate-200 focus-within:ring-2 focus-within:ring-brand-500">
-      <div aria-hidden className="pointer-events-none flex min-h-11 items-center justify-between gap-2 px-3 text-base">
+    <div className="relative min-h-12 w-full rounded-xl bg-white text-slate-900 ring-1 ring-slate-300 transition ring-inset focus-within:ring-2 focus-within:ring-brand-500 hover:ring-slate-400">
+      <div aria-hidden className="pointer-events-none flex min-h-12 items-center justify-between gap-2 px-3 text-base">
         <span className={`tabular ${value ? 'text-slate-900' : 'text-slate-400'}`}>
           {value ? formatDate(value, format) : format}
         </span>

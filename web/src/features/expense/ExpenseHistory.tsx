@@ -5,7 +5,7 @@ import { categoryInfo, formatDate, formatDateTimeOf, formatPaise, formatTime, lo
 import { useAuth } from '../../hooks/useAuth.js';
 import { useExpenseHistory } from '../../hooks/useExpenses.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
-import { Card } from '../../components/ui.js';
+import { Card, Heading } from '../../components/ui.js';
 import { historyChanges, splitChanges, type FieldChange } from './history.js';
 
 const FIELD_LABELS: Record<string, string> = {
@@ -60,7 +60,7 @@ export function ExpenseHistory({
   return (
     <Card className="space-y-4">
       <div>
-        <p className="font-semibold">History</p>
+        <Heading>History</Heading>
         <p className="text-sm text-slate-500">
           {entries.length === 0
             ? 'Not changed since it was added.'
@@ -68,7 +68,7 @@ export function ExpenseHistory({
         </p>
       </div>
 
-      <ol className="relative space-y-5 border-l-2 border-slate-100 pl-5">
+      <ol className="relative space-y-5 border-l-2 border-slate-200 pl-5">
         {entries.map((entry) => {
           const change = changes.get(entry.id);
           const who = personOf(entry.editedBy);
@@ -136,7 +136,7 @@ const DOT: Record<string, string> = {
 function TimelineItem({ tone, when, children }: { tone: keyof typeof DOT; when: string; children: ReactNode }) {
   return (
     <li className="relative">
-      <span className={`absolute top-1.5 -left-[27px] size-3 rounded-full ring-4 ring-white ${DOT[tone]}`} aria-hidden />
+      <span className={`absolute top-1.5 -left-[27px] size-3 rounded-full ring-4 ring-paper ${DOT[tone]}`} aria-hidden />
       {children}
       <p className="mt-0.5 text-xs text-slate-400">{when}</p>
     </li>
@@ -170,7 +170,7 @@ function ChangeRow({
     if (moved.length === 0) return null;
     return (
       <div className="text-sm">
-        <dt className="text-xs font-medium tracking-wide text-slate-400 uppercase">{label}</dt>
+        <dt className="text-xs text-slate-500">{label}</dt>
         <dd>
           <ul className="mt-1 space-y-0.5">
             {moved.map((m) => (
@@ -191,7 +191,7 @@ function ChangeRow({
   const show = (value: unknown) => describe(change.field, value, memberName, dateFormat);
   return (
     <div className="text-sm">
-      <dt className="text-xs font-medium tracking-wide text-slate-400 uppercase">{label}</dt>
+      <dt className="text-xs text-slate-500">{label}</dt>
       <dd>
         <OldNew before={show(change.before)} after={show(change.after)} block={change.field === 'note'} />
       </dd>
@@ -205,7 +205,7 @@ function OldNew({ before, after, block = false }: { before: string; after: strin
       <span className={`text-slate-400 line-through decoration-slate-300 ${block ? 'block whitespace-pre-wrap' : ''}`}>
         {before}
       </span>
-      {!block && <span className="text-slate-300" aria-label="changed to">→</span>}
+      {!block && <span className="text-slate-500" aria-label="changed to">→</span>}
       <span className={`font-medium text-slate-800 ${block ? 'block whitespace-pre-wrap' : ''}`}>{after}</span>
     </span>
   );

@@ -11,8 +11,8 @@ export function WebviewBanner() {
   const [copied, setCopied] = useState(false);
 
   return (
-    <div className="space-y-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
-      <p className="font-semibold">Open this in your browser</p>
+    <div className="space-y-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+      <p className="text-base font-bold">Open this in your browser</p>
       <p>
         Google sign-in is blocked inside in-app browsers. Tap the ⋮ or ••• menu and choose
         {isIos() ? ' "Open in Safari"' : ' "Open in browser"'} — or use the button below.
@@ -32,7 +32,7 @@ export function WebviewBanner() {
           {copied ? 'Link copied' : 'Copy link'}
         </Button>
       </div>
-      <p className="text-xs text-amber-800">
+      <p className="text-sm">
         You can also sign in with email below — that works anywhere.
       </p>
     </div>

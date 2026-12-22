@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import type { Expense, Member, WithId } from '@app/shared';
+import type { Expense, Member, SplitType, WithId } from '@app/shared';
 import type { Timestamp } from 'firebase/firestore';
 import {
   categoryInfo, customCategoriesIn, formatDate, formatDateTimeOf, formatPaise, formatTime, isDeleted, recentPlaces,
@@ -21,7 +21,9 @@ import { ReceiptSection } from '../receipt/ReceiptSection.js';
 import { CommentThread } from './CommentThread.js';
 import { UnconfirmedNotice } from './UnconfirmedNotice.js';
 import { AppShell } from '../../components/Layout.js';
-import { Button, Card, ErrorNote, FullPageSpinner } from '../../components/ui.js';
+import { Avatar, Button, Card, ErrorNote, FullPageSpinner, Heading, rupees } from '../../components/ui.js';
+import { SplitBars } from '../../components/SplitBars.js';
+import { involvementOf } from './days.js';
 
 export function EditExpensePage() {
   const { id: groupId, expenseId } = useParams<{ id: string; expenseId: string }>();
@@ -62,7 +64,7 @@ export function EditExpensePage() {
 
   const discussion = (
     <Card className="space-y-3">
-      <p className="font-semibold">Comments</p>
+      <Heading aside={commentsByExpense[expenseId]?.length}>Comments</Heading>
       <CommentThread
         groupId={groupId}
         expenseId={expenseId}
@@ -79,7 +81,7 @@ export function EditExpensePage() {
     const deleter =
       expense.deletedBy === user.uid ? 'you' : (members.find((m) => m.uid === expense.deletedBy)?.name ?? 'someone');
     return (
-      <AppShell title="Deleted entry" back={back}>
+      <AppShell title="Deleted entry" back={back} members={members} me={myMemberId}>
         <DeletedNotice
           groupId={groupId}
           expenseId={expenseId}
@@ -102,19 +104,21 @@ export function EditExpensePage() {
       <AppShell
         title={isSettlement ? 'Payment' : 'Expense'}
         back={back}
+        members={members}
+        me={myMemberId}
         action={
           canEdit && (
             <Link to="?edit=1" replace>
-              <Button variant="secondary">Edit</Button>
+              <Button variant="ghost" className="min-h-11 px-3">Edit</Button>
             </Link>
           )
         }
       >
-        <ExpenseSummary expense={expense} byId={byId} />
+        <ExpenseSummary expense={expense} byId={byId} myMemberId={myMemberId} />
         {fromTab ? (
           <FromTabNote groupId={groupId} tabId={fromTab.id} name={fromTab.name} />
         ) : fromTab === null && !canEdit && (
-          <p className="text-xs text-slate-500">
+          <p className="text-sm text-pretty text-slate-500">
             {group.status === 'active'
               ? `Only ${byId[expense.paidBy]?.name ?? 'the person who paid'} or the group creator can edit this. Comment below if something is wrong.`
               : 'This group is closed, so it is read-only.'}
@@ -153,14 +157,16 @@ export function EditExpensePage() {
       title={isSettlement ? 'Edit settlement' : 'Edit expense'}
       back={back}
       width={isSettlement ? 'narrow' : 'medium'}
+      members={members}
+      me={myMemberId}
       action={
         <Link to="." replace>
-          <Button variant="ghost">Cancel</Button>
+          <Button variant="ghost" className="min-h-11 px-3">Cancel</Button>
         </Link>
       }
     >
       {someoneElses && (
-        <p className="mb-5 rounded-xl bg-accent-100/70 px-3 py-2.5 text-sm text-slate-800 ring-1 ring-accent-300">
+        <p className="rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-pretty text-amber-900">
           You're editing {byId[expense.paidBy]?.name ?? 'someone else'}'s {isSettlement ? 'payment' : 'expense'} as
           the group creator. Your changes show in its history under your name.
         </p>
@@ -223,55 +229,73 @@ export function EditExpensePage() {
 function ExpenseSummary({
   expense,
   byId,
+  myMemberId,
 }: {
   expense: WithId<Expense<Timestamp>>;
   byId: Record<string, WithId<Member<Timestamp>>>;
+  myMemberId: string | null;
 }) {
   const dateFormat = useDisplayDateFormat();
   const nameOf = (id: string) => byId[id]?.name ?? 'Removed member';
   const category = categoryInfo(expense.category);
   const time = formatTime(expense.time);
+  const isSettlement = expense.type === 'settlement';
+  const payer = byId[expense.paidBy];
+  const involvement = involvementOf(expense, myMemberId);
+  const forYou =
+    involvement.kind === 'lent'
+      ? `You lent ${rupees(involvement.paise)} of it.`
+      : involvement.kind === 'owe'
+        ? `You owe ${rupees(involvement.paise)} of it.`
+        : null;
   return (
-    <Card className="space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-display text-xl font-semibold break-words">
-            {expense.type === 'settlement'
-              ? `${nameOf(expense.paidBy)} paid ${nameOf(expense.splits[0]?.memberId ?? '')}`
-              : expense.description}
-          </p>
-          <p className="text-sm text-slate-500">
-            {formatDate(expense.date, dateFormat)}
-            {time && ` · ${time}`}
-            {expense.type === 'expense' && ` · ${category.emoji} ${category.label}`}
-          </p>
-        </div>
-        <span className="tabular shrink-0 text-xl font-semibold">{formatPaise(expense.amountPaise)}</span>
+    <div className="space-y-5">
+      <div>
+        <h2 className="text-xl leading-snug font-semibold break-words">
+          {isSettlement
+            ? `${nameOf(expense.paidBy)} paid ${nameOf(expense.splits[0]?.memberId ?? '')}`
+            : expense.description}
+        </h2>
+        <p className="tabular text-[clamp(2.5rem,13vw,3.25rem)] leading-none font-extrabold tracking-tight">
+          {rupees(expense.amountPaise)}
+        </p>
+        <p className="mt-2 text-sm text-slate-600">
+          {formatDate(expense.date, dateFormat)}
+          {time && `, ${time}`}
+          {!isSettlement && ` · ${category.emoji} ${category.label}`}
+          {forYou && ` · ${forYou}`}
+        </p>
       </div>
-      {expense.type === 'expense' && (
+      {!isSettlement && (
         <>
-          <p className="text-sm">
-            <span className="text-slate-500">Paid by</span> {nameOf(expense.paidBy)}
-          </p>
-          <ul className="space-y-1 rounded-xl bg-slate-50 p-3 text-sm">
-            {expense.splits.map((split) => (
-              <li key={split.memberId} className="flex justify-between gap-3">
-                <span>{nameOf(split.memberId)}</span>
-                <span className="tabular text-slate-600">{formatPaise(split.owedPaise)}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="flex items-center gap-3 text-lg font-semibold">
+            <Avatar id={expense.paidBy} name={payer?.name ?? '?'} photoURL={payer?.photoURL} className="size-12" />
+            {expense.paidBy === myMemberId ? 'You' : nameOf(expense.paidBy)} paid all of it
+          </div>
+          <section className="space-y-2.5">
+            <Heading aside={`${expense.splits.length} ${expense.splits.length === 1 ? 'person' : 'people'}`}>
+              {SPLIT_HEADINGS[expense.splitType]}
+            </Heading>
+            <SplitBars splits={expense.splits} nameOf={(id) => (id === myMemberId ? 'You' : nameOf(id))} />
+          </section>
         </>
       )}
-      {expense.note && <p className="text-sm whitespace-pre-line text-slate-700">{expense.note}</p>}
+      {expense.note && <p className="border-t border-slate-200 pt-4 text-base whitespace-pre-line">{expense.note}</p>}
       {expense.location && (
-        <p className="text-sm">
+        <p className="border-t border-slate-200 pt-4 text-base">
           <LocationSummary location={expense.location} />
         </p>
       )}
-    </Card>
+    </div>
   );
 }
+
+const SPLIT_HEADINGS: Record<SplitType, string> = {
+  equal: 'Split equally',
+  portions: 'Split by portions',
+  amount: 'Split by amount',
+  percent: 'Split by percent',
+};
 
 /** For members who may not edit the expense: the category alone, saved on tap. */
 function CategoryCard({
@@ -330,8 +354,8 @@ function DeletedNotice({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <div className="space-y-2 rounded-2xl bg-red-50 p-4 text-sm text-red-900 ring-1 ring-red-100">
-      <p className="font-semibold line-through decoration-red-300">{summary}</p>
+    <div className="space-y-2 rounded-xl bg-red-50 p-4 text-sm text-red-900 ring-1 ring-red-200 ring-inset">
+      <p className="text-base font-semibold line-through decoration-red-300">{summary}</p>
       <p>
         Deleted by {deleter}
         {deletedAt && ` on ${deletedAt}`}. It no longer counts in anyone's balance.

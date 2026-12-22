@@ -3,20 +3,21 @@ import type { SplitInput, SplitType, WithId, Member } from '@app/shared';
 import {
   basisPointsToPercentString,
   computeSplits,
-  formatPaise,
   paiseToDecimalString,
   parsePercentToBasisPoints,
   parseRupeesToPaise,
   SplitError,
 } from '@app/shared';
 import type { Timestamp } from 'firebase/firestore';
-import { Avatar, Input } from '../../components/ui.js';
+import { ErrorNote, Heading, Input, rupees, Segmented } from '../../components/ui.js';
+import { usePersonStyle } from '../../components/people.js';
+import { BarName } from '../../components/SplitBars.js';
 
 const SPLIT_LABELS: Record<SplitType, string> = {
-  equal: 'Equally',
-  portions: 'Portions',
-  amount: 'Amounts',
+  equal: 'Equal',
+  amount: 'Amount',
   percent: 'Percent',
+  portions: 'Portions',
 };
 
 export interface SplitEditorProps {
@@ -42,6 +43,7 @@ export function SplitEditor({
   onSplitTypeChange,
   onChange,
 }: SplitEditorProps) {
+  const personStyle = usePersonStyle();
   const included = members.filter((m) => m.id in value);
 
   const { preview, error } = useMemo(() => {
@@ -71,48 +73,71 @@ export function SplitEditor({
     if (type !== splitType) onChange(startingValues(type, Object.keys(value), amountPaise));
   };
 
+  const typed = Object.values(value).reduce((sum, input) => sum + input, 0);
+  const longest = Math.max(1, ...Object.values(preview ?? {}));
+  /** How full a bar is. Before there is an amount, by what was typed, so portions already show. */
+  const fillOf = (memberId: string): number => {
+    if (!(memberId in value)) return 0;
+    const part = preview ? (preview[memberId] ?? 0) / longest : (value[memberId] ?? 0) / Math.max(1, ...Object.values(value));
+    return Math.max(part * FULL_BAR, part > 0 ? 3 : 0);
+  };
+
   return (
     <section className="space-y-3">
-      <div className="flex gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Split type">
-        {(Object.keys(SPLIT_LABELS) as SplitType[]).map((type) => (
-          <button
-            key={type}
-            type="button"
-            role="tab"
-            aria-selected={splitType === type}
-            onClick={() => changeType(type)}
-            className={`min-h-9 flex-1 rounded-lg text-sm font-medium transition ${
-              splitType === type ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
-            }`}
-          >
-            {SPLIT_LABELS[type]}
-          </button>
-        ))}
-      </div>
+      <Heading aside={summary(splitType, included.length, amountPaise, typed, preview !== null)}>Split</Heading>
+      <Segmented
+        label="Split type"
+        value={splitType}
+        options={(Object.keys(SPLIT_LABELS) as SplitType[]).map((type) => [type, SPLIT_LABELS[type]] as const)}
+        onChange={changeType}
+      />
 
       {splitType === 'portions' && (
-        <p className="text-xs text-slate-500">
-          Give someone 2 portions if they're covering a partner who isn't in the group.
+        <p className="text-sm text-pretty text-slate-500">
+          Give someone 2 portions if they’re covering a partner who isn’t in the group.
         </p>
       )}
 
-      <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+      <ul className="space-y-1.5">
         {members.map((member) => {
           const isIn = member.id in value;
+          const style = personStyle(member.id, member.name);
+          const fill = fillOf(member.id);
           return (
-            <li key={member.id} className="flex items-center gap-3 p-3">
-              <input
-                type="checkbox"
-                checked={isIn}
-                onChange={() => toggle(member.id)}
-                aria-label={`Include ${member.name}`}
-                className="size-5 rounded accent-brand-600"
-              />
-              <Avatar name={member.name} photoURL={member.photoURL} className="size-8" />
-              <span className={`min-w-0 flex-1 truncate text-sm ${isIn ? 'text-slate-900' : 'text-slate-400'}`}>
-                {member.name}
-              </span>
+            <li key={member.id} className="flex items-center gap-2">
+              <label className="relative flex h-12 min-w-0 flex-1 cursor-pointer items-center justify-end overflow-hidden rounded-xl bg-track pr-3 transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600">
+                <input
+                  type="checkbox"
+                  checked={isIn}
+                  onChange={() => toggle(member.id)}
+                  aria-label={`Include ${member.name}`}
+                  className="sr-only"
+                />
+                <span
+                  aria-hidden
+                  className="absolute inset-y-0 left-0 transition-[width] duration-200"
+                  style={{ width: `${fill}%`, background: style.background }}
+                />
+                {isIn ? (
+                  <BarName name={member.name} fill={fill} color={style.color} className="pr-24 pl-3 text-base" />
+                ) : (
+                  <span className="absolute inset-0 flex items-center truncate pr-24 pl-3 text-base text-slate-500 line-through">
+                    {member.name}
+                  </span>
+                )}
+                <span className={`tabular relative text-base ${isIn ? 'font-bold' : 'text-slate-500'}`}>
+                  {isIn ? (preview ? rupees(preview[member.id] ?? 0) : '—') : 'not in it'}
+                </span>
+              </label>
 
+              {isIn && splitType === 'portions' && (
+                <Step
+                  sign="−"
+                  label={`One portion fewer for ${member.name}`}
+                  disabled={(value[member.id] ?? 0) <= 1}
+                  onClick={() => onChange({ ...value, [member.id]: (value[member.id] ?? 0) - 1 })}
+                />
+              )}
               {isIn && splitType !== 'equal' && (
                 <SplitInputCell
                   // Remount on a type switch: "5.00" rupees is not a percent.
@@ -121,19 +146,55 @@ export function SplitEditor({
                   format={format}
                   onValue={(next) => onChange({ ...value, [member.id]: next })}
                   aria-label={`${SPLIT_LABELS[splitType]} for ${member.name}`}
+                  narrow={splitType === 'portions'}
                 />
               )}
-
-              <span className="tabular w-20 shrink-0 text-right text-sm font-medium text-slate-600">
-                {isIn && preview ? formatPaise(preview[member.id] ?? 0) : '—'}
-              </span>
+              {isIn && splitType === 'portions' && (
+                <Step
+                  sign="+"
+                  label={`One portion more for ${member.name}`}
+                  onClick={() => onChange({ ...value, [member.id]: (value[member.id] ?? 0) + 1 })}
+                />
+              )}
             </li>
           );
         })}
       </ul>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      <p className="text-sm text-slate-500">Tap a name to leave them out, or put them back.</p>
+      {error && <ErrorNote>{error}</ErrorNote>}
     </section>
+  );
+}
+
+/** The longest bar's share of the row; the rest is kept for its amount. */
+const FULL_BAR = 62;
+
+/** What the heading says at the right: how it stands, or how far it is from adding up. */
+function summary(type: SplitType, people: number, amountPaise: number, typed: number, valid: boolean): string {
+  const who = `${people} ${people === 1 ? 'person' : 'people'}`;
+  if (type === 'amount' && amountPaise > 0 && typed !== amountPaise) {
+    return typed < amountPaise ? `${rupees(amountPaise - typed)} left` : `${rupees(typed - amountPaise)} too much`;
+  }
+  if (type === 'percent' && typed !== 10_000) {
+    const gap = basisPointsToPercentString(Math.abs(10_000 - typed)).replace(/\.?0+$/, '');
+    return typed < 10_000 ? `${gap}% left` : `${gap}% too much`;
+  }
+  if (type === 'equal' && valid) return `${who}, ${rupees(Math.floor(amountPaise / people))} each`;
+  return who;
+}
+
+function Step({ sign, label, onClick, disabled }: { sign: string; label: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      className="-mx-1 grid h-12 w-10 shrink-0 place-items-center rounded-xl text-2xl leading-none hover:bg-slate-100 disabled:opacity-35"
+    >
+      {sign}
+    </button>
   );
 }
 
@@ -196,11 +257,13 @@ function SplitInputCell({
   format,
   onValue,
   'aria-label': ariaLabel,
+  narrow,
 }: {
   value: number;
   format: CellFormat;
   onValue: (value: number) => void;
   'aria-label': string;
+  narrow: boolean;
 }) {
   const [text, setText] = useState(() => format.show(value));
 
@@ -209,7 +272,7 @@ function SplitInputCell({
   }, [value, format]);
 
   return (
-    <Input
+    <div className={`shrink-0 ${narrow ? 'w-12' : 'w-24'}`}><Input
       inputMode={format.inputMode}
       value={text}
       onChange={(event) => {
@@ -228,7 +291,7 @@ function SplitInputCell({
       }}
       onBlur={() => setText(format.show(value))}
       aria-label={ariaLabel}
-      className="w-24 text-right"
-    />
+      className={`tabular font-semibold ${narrow ? 'px-1 text-center' : 'text-right'}`}
+    /></div>
   );
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { categoryInfo, formatDate, formatPaise, formatTime, itemQty, pricedTotal, tabItems, type TabBill, type TabItem } from '@app/shared';
+import { categoryInfo, formatDate, formatTime, itemQty, pricedTotal, tabItems, type TabBill, type TabItem } from '@app/shared';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
+import { Heading, rupees, Switch } from '../../components/ui.js';
 import type { TabWithId } from './api.js';
 
 /**
@@ -77,16 +78,11 @@ export function RecheckView({
 
   return (
     <div className="space-y-3">
-      <div className="space-y-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="font-display text-lg font-semibold">Recheck</p>
-          <p className="tabular text-sm text-slate-600">
-            {doneBills} of {tab.bills.length} bills · {doneItems} of {allKeys.length} items
-          </p>
-        </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden>
+      <div className="space-y-2.5">
+        <Heading aside={`${doneBills} of ${tab.bills.length} bills · ${doneItems} of ${allKeys.length} items`}>Recheck</Heading>
+        <div className="h-4 overflow-hidden rounded-[5px] bg-track" aria-hidden>
           <div
-            className="h-full rounded-full bg-emerald-600 transition-[width]"
+            className="h-full rounded-[5px] bg-emerald-600 transition-[width]"
             style={{ width: `${allKeys.length ? (doneItems / allKeys.length) * 100 : 0}%` }}
           />
         </div>
@@ -94,16 +90,16 @@ export function RecheckView({
           Take each slip, find it below and tick every line that matches: name, quantity and amount. If a line is
           wrong, tap Fix. A slip you can’t find here was never logged; add it.
         </p>
-        <div className="flex flex-wrap gap-x-4">
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" checked={showChecked} onChange={(e) => setShowChecked(e.target.checked)} className="size-4" />
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <label className="flex min-h-11 items-center gap-3 text-base">
+            <Switch checked={showChecked} onChange={setShowChecked} label="Show checked bills" />
             Show checked bills
           </label>
           {doneItems > 0 && (
             <button
               type="button"
               onClick={() => window.confirm('Clear every tick and start the recheck over?') && clear()}
-              className="min-h-11 text-sm text-slate-600 hover:underline"
+              className="min-h-11 text-base font-semibold text-slate-600 underline underline-offset-4"
             >
               Start over
             </button>
@@ -114,9 +110,9 @@ export function RecheckView({
       {open && addMissed}
 
       {doneBills === tab.bills.length && tab.bills.length > 0 && (
-        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-pretty text-emerald-800 ring-1 ring-emerald-100">
+        <p className="rounded-xl bg-emerald-50 px-3.5 py-3 text-sm text-pretty text-emerald-800">
           Every bill matches its slip. Together they come to{' '}
-          <span className="tabular font-medium">{formatPaise(total)}</span> before tax — if the hotel’s final
+          <span className="tabular font-medium">{rupees(total)}</span> before tax — if the hotel’s final
           statement shows more before tax, a slip is still missing here.
         </p>
       )}
@@ -130,17 +126,17 @@ export function RecheckView({
           return (
             <li
               key={bill.id}
-              className={`rounded-2xl bg-white p-3 ring-1 ${
-                state === 'done' ? 'ring-emerald-300' : state === 'partial' ? 'ring-amber-300' : 'ring-slate-200'
+              className={`rounded-xl bg-white p-3 ring-1 ring-inset ${
+                state === 'done' ? 'ring-emerald-600' : state === 'partial' ? 'ring-slate-500' : 'ring-slate-200'
               }`}
             >
               <div className="flex items-baseline gap-2">
-                <p className="min-w-0 flex-1 text-sm">
-                  <span className="font-medium">{formatDate(bill.date, dateFormat)}</span>
+                <p className="min-w-0 flex-1 text-base">
+                  <span className="font-bold">{formatDate(bill.date, dateFormat)}</span>
                   {bill.time && <span className="text-slate-500"> · {formatTime(bill.time)}</span>}
                   {bill.label && <span className="text-slate-500"> · {bill.label}</span>}
                 </p>
-                <span className="tabular text-base font-semibold">{formatPaise(pricedTotal(bill.items))}</span>
+                <span className="tabular text-lg font-bold">{rupees(pricedTotal(bill.items))}</span>
               </div>
               <ul className="mt-1">
                 {bill.items.map((item, i) => {
@@ -154,26 +150,26 @@ export function RecheckView({
                         role="checkbox"
                         aria-checked={checked}
                         onClick={() => set([key], !checked)}
-                        className="flex min-h-11 w-full items-center gap-3 rounded-lg px-1 text-left text-sm hover:bg-slate-50"
+                        className="flex min-h-11 w-full items-center gap-3 rounded-lg px-1 text-left text-base hover:bg-slate-50"
                       >
                         <Tick on={checked} />
-                        <span className={`min-w-0 flex-1 ${checked ? 'text-slate-400' : 'text-slate-800'}`}>
+                        <span className={`min-w-0 flex-1 ${checked ? 'text-slate-500' : 'text-slate-900'}`}>
                           {qty > 1 && <span className="tabular font-medium">{qty}× </span>}
                           {item.name}{' '}
-                          <span className="text-xs text-slate-400">{categoryInfo(item.category).label}</span>
+                          <span className="text-sm text-slate-500">{categoryInfo(item.category).label}</span>
                         </span>
-                        <span className={`tabular shrink-0 text-right ${checked ? 'text-slate-400' : ''}`}>
+                        <span className={`tabular shrink-0 text-right ${checked ? 'text-slate-500' : 'font-semibold'}`}>
                           {item.pricePaise === null ? (
-                            <span className="text-xs text-amber-700">no price</span>
+                            <span className="text-sm text-amber-700">no price</span>
                           ) : qty > 1 ? (
                             <>
-                              <span className="text-xs text-slate-500">
-                                {qty} × {formatPaise(Math.round(item.pricePaise / qty))} ={' '}
+                              <span className="text-sm font-normal text-slate-500">
+                                {qty} × {rupees(Math.round(item.pricePaise / qty))} ={' '}
                               </span>
-                              {formatPaise(item.pricePaise)}
+                              {rupees(item.pricePaise)}
                             </>
                           ) : (
-                            formatPaise(item.pricePaise)
+                            rupees(item.pricePaise)
                           )}
                         </span>
                       </button>
@@ -185,7 +181,7 @@ export function RecheckView({
                 <button
                   type="button"
                   onClick={() => set(keys, state !== 'done')}
-                  className="min-h-11 flex-1 rounded-xl bg-slate-100 px-3 text-sm font-medium hover:bg-slate-200"
+                  className="min-h-12 flex-1 rounded-btn bg-btn2 px-3 text-base font-bold text-on-btn2 ring-1 ring-slate-200 ring-inset hover:ring-slate-400"
                 >
                   {state === 'done' ? 'Untick bill' : 'Whole bill matches'}
                 </button>
@@ -193,7 +189,7 @@ export function RecheckView({
                   <button
                     type="button"
                     onClick={() => onEdit(bill.id)}
-                    className="min-h-11 rounded-xl px-4 text-sm font-medium text-brand-700 ring-1 ring-slate-300 hover:bg-slate-50"
+                    className="min-h-12 rounded-btn px-5 text-base font-bold ring-1 ring-slate-300 ring-inset hover:ring-slate-500"
                   >
                     Fix
                   </button>
@@ -211,8 +207,8 @@ function Tick({ on }: { on: boolean }) {
   return (
     <span
       aria-hidden
-      className={`grid size-5 shrink-0 place-items-center rounded-md ring-1 ${
-        on ? 'bg-emerald-600 text-on-solid ring-emerald-600' : 'bg-white ring-slate-400'
+      className={`grid size-6 shrink-0 place-items-center rounded-md ring-1 ${
+        on ? 'bg-emerald-600 text-on-tone ring-emerald-600' : 'bg-white ring-slate-500'
       }`}
     >
       {on && (

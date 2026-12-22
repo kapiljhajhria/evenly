@@ -108,7 +108,7 @@ const FEATURES: { heading: string; items: [string, string][] }[] = [
       ['Weekly summary', 'Monday morning: what was added last week, and where you stand.'],
       ['What’s new since last time', 'A per-group digest of everything others added, plus an icon badge.'],
       ['Your date format', 'Pick how dates look on your device; everyone else is unaffected.'],
-      ['Light, dark, iOS or Material', 'Matches your phone on its own, or pick a look. Dark mode is one tap from any page.'],
+      ['Six themes, light and dark', 'Automatic matches your iPhone or Android phone, or pick a look yourself. Dark mode is one tap from any page.'],
     ],
   },
 ];
@@ -119,90 +119,71 @@ export function LandingPage() {
 
   return (
     <div className="overflow-x-clip">
-      <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-paper/85 backdrop-blur-md">
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-paper">
         <nav className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6 lg:px-8">
           <Link to="/about" aria-label="Evenly">
             <Logo />
           </Link>
-          <div className="ml-auto flex items-center gap-1 text-sm sm:gap-4">
-            <a href="#how" className="hidden rounded-full px-3 py-2 text-slate-600 hover:text-slate-900 sm:block">
+          <div className="ml-auto flex items-center gap-1 text-base sm:gap-3">
+            <a href="#how" className="hidden min-h-11 items-center rounded-xl px-3 text-slate-600 hover:text-slate-900 sm:flex">
               How it works
             </a>
-            <a href="#features" className="hidden rounded-full px-3 py-2 text-slate-600 hover:text-slate-900 sm:block">
+            <a href="#features" className="hidden min-h-11 items-center rounded-xl px-3 text-slate-600 hover:text-slate-900 sm:flex">
               Features
             </a>
             {!user && (
-              <Link to="/signin" className="rounded-full px-3 py-2 font-medium text-slate-700 hover:text-slate-900">
+              <Link to="/signin" className="flex min-h-11 items-center rounded-xl px-3 font-medium text-slate-700 hover:text-slate-900">
                 Sign in
               </Link>
             )}
             <Link to={cta.to}>
-              <Button className="min-h-10 px-4">{user ? 'Open app' : 'Get started'}</Button>
+              <Button className="min-h-11 px-4">{user ? 'Open app' : 'Get started'}</Button>
             </Link>
           </div>
         </nav>
       </header>
 
       {/* Hero: words left, the real app right. */}
-      <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-12 pb-16 sm:px-6 md:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-8 lg:px-8 lg:pt-20 lg:pb-24">
-        <div className="space-y-7">
-          <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-600 ring-1 ring-slate-200">
-            <span className="size-1.5 rounded-full bg-accent-400" aria-hidden />
-            For trips, flatmates and Friday dinners
-          </p>
-          <h1 className="text-[2.75rem] leading-[1.02] font-medium tracking-tight text-balance sm:text-6xl lg:text-7xl">
-            Money between friends, kept <em className="font-medium text-accent-600">even</em>.
-          </h1>
-          <p className="max-w-lg text-lg leading-relaxed text-pretty text-slate-600">
-            Evenly tracks who paid for what, splits it the way your group actually splits things, and tells
-            everyone exactly who owes whom — down to the paisa. Then you settle over UPI and get on with it.
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <Link to={cta.to}>
-              <Button className="min-h-12 px-6 text-base">{cta.label}</Button>
-            </Link>
-            <a href="#features">
-              <Button variant="secondary" className="min-h-12 px-6 text-base">
+      <section className="bg-head text-on-head">
+        <div className="mx-auto grid max-w-6xl gap-12 px-4 pt-10 sm:px-6 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:px-8 lg:pt-16">
+          <div className="space-y-7 lg:pb-20">
+            <h1 className="text-[clamp(2.9rem,12.5vw,5.25rem)] leading-[0.95] font-extrabold tracking-tight text-balance">
+              Money between friends, kept even.
+            </h1>
+            <EvenBars />
+            <p className="max-w-lg text-lg leading-relaxed text-pretty">
+              Evenly tracks who paid for what on trips, in flats and at dinners, splits it the way your group actually
+              splits things, and tells everyone exactly who owes whom, down to the paisa. Then you settle over UPI.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link to={cta.to}>
+                <Button className="min-h-[54px] px-6 text-lg">{cta.label}</Button>
+              </Link>
+              <a
+                href="#features"
+                className="inline-flex min-h-[54px] items-center px-3 text-lg font-bold underline underline-offset-4"
+              >
                 See every feature
-              </Button>
-            </a>
+              </a>
+            </div>
+            <p className="text-base">Free. No app store. Made for ₹.</p>
           </div>
-          <dl className="grid max-w-md grid-cols-3 gap-4 border-t border-slate-200 pt-6 text-sm">
-            <Fact term="Cost" value="Free" />
-            <Fact term="Install" value="No app store" />
-            <Fact term="Currency" value="₹ INR" />
-          </dl>
-        </div>
-
-        <div className="relative mx-auto h-[30rem] w-full max-w-md sm:h-[36rem]">
-          <div aria-hidden className="absolute inset-x-6 top-10 bottom-4 rounded-[3rem] bg-accent-200/60" />
-          <Phone
-            src="/screens/group.webp"
-            alt="A group page: your balance, who pays whom, and the day-by-day expense list"
-            className="absolute top-0 left-0 w-[58%] -rotate-3 sm:left-2"
-            eager
-          />
-          <Phone
-            src="/screens/add.webp"
-            alt="Adding an expense split by portions"
-            className="absolute top-16 right-0 w-[54%] rotate-3 sm:right-2"
-            eager
-          />
+          {/* The app itself, cut off by the fold like something you can scroll. */}
+          <div className="mx-auto h-[26rem] w-full max-w-[20rem] overflow-hidden lg:h-auto lg:max-h-[44rem] lg:self-end">
+            <Phone src="/screens/group.webp" alt="A group page: your balance, who pays whom, and the day-by-day expense list" eager />
+          </div>
         </div>
       </section>
 
       {/* How it works — four steps along one rule. */}
-      <section id="how" className="scroll-mt-20 border-y border-slate-200 bg-white">
+      <section id="how" className="scroll-mt-20 border-b border-slate-200">
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
-          <SectionHead eyebrow="How it works" title="From first dinner to all square, in four moves." />
+          <SectionHead title="From first dinner to all square, in four moves." />
           <ol className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-            {STEPS.map((step, index) => (
-              <li key={step.title} className="relative border-t-2 border-slate-900 pt-5">
-                <span className="font-display text-sm font-semibold text-accent-600 tabular">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <p className="font-display mt-1 text-xl font-semibold">{step.title}</p>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">{step.body}</p>
+            {STEPS.map((step) => (
+              <li key={step.title} className="border-t-[3px] border-slate-900 pt-4">
+                <p className="text-xl font-bold">{step.title}</p>
+                <p className="mt-2 text-base leading-relaxed text-slate-600">{step.body}</p>
               </li>
             ))}
           </ol>
@@ -212,7 +193,7 @@ export function LandingPage() {
       {/* Spotlights: the four things people ask about first. */}
       <div className="mx-auto max-w-6xl space-y-24 px-4 py-20 sm:px-6 lg:space-y-32 lg:px-8 lg:py-28">
         <Spotlight
-          eyebrow="Splits"
+          
           title="Splits the way your group really splits."
           body="Equal is easy. But the couple who shares a room pays for two, the kid eats half, and someone skipped the drinks. Portions handle all of it on any expense — and Evenly remembers how you split last time."
           points={['Equal, amounts, percent or portions', 'Leave anyone out of any expense', 'Live preview of each share before you save']}
@@ -220,14 +201,14 @@ export function LandingPage() {
         />
         <Spotlight
           flip
-          eyebrow="Settling up"
+          
           title="Who pays whom, worked out. Pay however you like."
           body="Evenly nets everything out and suggests a short list of transfers that clears the group. Pay over UPI straight from the app or however you normally would, then record it — even if it went out in a dozen pieces."
           points={['Suggested transfers — or the fewest payments', 'Pay via UPI with the amount filled in', 'Part-payments and multi-transfer breakdowns']}
           screen={{ src: '/screens/settle.webp', alt: 'The settle up screen with suggested payments' }}
         />
         <Spotlight
-          eyebrow="Records you can trust"
+          
           title="Every change, on the record."
           body="Only the person who paid (or the group creator) can edit an expense, and every edit is kept as old → new with a name and a time. Deletes can be undone. Receipts sit right on the entry, and the whole thing exports to a tidy PDF."
           points={['Edit history on every expense', 'Up to 10 receipts — photos or PDF bills', 'PDF, Excel, and a ZIP of every original file']}
@@ -236,21 +217,20 @@ export function LandingPage() {
       </div>
 
       {/* Phone and laptop. */}
-      <section className="bg-brand-600 text-on-solid">
+      <section className="bg-bar text-on-bar">
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8 lg:py-24">
           <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr] lg:items-end">
             <div className="space-y-4">
-              <p className="text-xs font-medium tracking-[0.16em] text-on-solid-accent uppercase">Phone, tablet, laptop</p>
-              <h2 className="text-4xl leading-tight font-medium text-balance sm:text-5xl">
+              
+              <h2 className="text-4xl leading-tight font-bold text-balance sm:text-5xl">
                 In your pocket at the restaurant. On your desk at month-end.
               </h2>
             </div>
-            <p className="max-w-xl text-on-solid/70 lg:justify-self-end">
-              On a big screen the group page opens up — balances and actions on the left, the whole ledger on the
-              right. Same account, same live numbers, nothing to sync.
+            <p className="max-w-xl text-lg text-pretty lg:justify-self-end">
+              On a big screen the group page opens up — the whole ledger on one side, open tabs and reminders on the other. Same account, same live numbers, nothing to sync.
             </p>
           </div>
-          <figure className="chrome-dark mt-12 overflow-hidden rounded-2xl bg-slate-800 shadow-2xl ring-1 ring-white/10">
+          <figure className="chrome-dark mt-12 overflow-hidden rounded-2xl bg-slate-800  ring-1 ring-white/10">
             <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-3" aria-hidden>
               <span className="size-2.5 rounded-full bg-white/20" />
               <span className="size-2.5 rounded-full bg-white/20" />
@@ -259,7 +239,7 @@ export function LandingPage() {
             </div>
             <img
               src="/screens/desktop.webp"
-              alt="The group page on a laptop: balances on the left, expenses on the right"
+              alt="The group page on a laptop: expenses on the left, reminders on the right"
               width={1440}
               height={900}
               loading="lazy"
@@ -273,19 +253,18 @@ export function LandingPage() {
       <section id="features" className="scroll-mt-20">
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
           <SectionHead
-            eyebrow="Everything it does"
-            title="The full list."
+            title="Everything it does."
             body="No premium tier, no ads. This is all of it."
           />
           <div className="mt-12 grid gap-x-12 gap-y-14 md:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((group) => (
               <div key={group.heading}>
-                <h3 className="border-b border-slate-900 pb-3 text-lg font-semibold">{group.heading}</h3>
+                <h3 className="border-b-[3px] border-slate-900 pb-2.5 text-xl font-bold">{group.heading}</h3>
                 <ul className="divide-y divide-slate-200">
                   {group.items.map(([title, body]) => (
                     <li key={title} className="py-3.5">
-                      <p className="font-medium text-slate-900">{title}</p>
-                      <p className="mt-0.5 text-sm leading-relaxed text-slate-500">{body}</p>
+                      <p className="text-base font-semibold">{title}</p>
+                      <p className="mt-0.5 text-base leading-relaxed text-slate-500">{body}</p>
                     </li>
                   ))}
                 </ul>
@@ -295,11 +274,11 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section className="border-t border-slate-200 bg-white">
+      <section className="border-t border-slate-200">
         <div className="mx-auto flex max-w-6xl flex-col items-start gap-8 px-4 py-16 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
           <div className="space-y-2">
-            <h2 className="text-3xl font-medium sm:text-4xl">
-              The next bill is already on its way<span className="text-accent-400">.</span>
+            <h2 className="text-3xl leading-tight font-bold text-balance sm:text-4xl">
+              The next bill is already on its way.
             </h2>
             <p className="text-slate-600">Start a group in under a minute. Your friends join from one link.</p>
           </div>
@@ -320,20 +299,20 @@ export function LandingPage() {
   );
 }
 
-function Fact({ term, value }: { term: string; value: string }) {
+/** The whole idea, drawn: two people's shares, level. */
+function EvenBars() {
   return (
-    <div>
-      <dt className="text-xs text-slate-500">{term}</dt>
-      <dd className="font-display mt-0.5 text-lg font-semibold">{value}</dd>
+    <div aria-hidden className="max-w-md space-y-2">
+      <span className="block h-11 rounded-xl bg-bar" />
+      <span className="block h-11 rounded-xl bg-(--person-0) shadow-[0_0_0_2px_var(--color-edge)]" />
     </div>
   );
 }
 
-function SectionHead({ eyebrow, title, body }: { eyebrow: string; title: string; body?: string }) {
+function SectionHead({ title, body }: { title: string; body?: string }) {
   return (
     <div className="max-w-2xl space-y-3">
-      <p className="text-xs font-medium tracking-[0.16em] text-accent-600 uppercase">{eyebrow}</p>
-      <h2 className="text-4xl leading-tight font-medium text-balance sm:text-5xl">{title}</h2>
+      <h2 className="text-4xl leading-tight font-bold text-balance sm:text-5xl">{title}</h2>
       {body && <p className="text-lg text-slate-600">{body}</p>}
     </div>
   );
@@ -341,7 +320,7 @@ function SectionHead({ eyebrow, title, body }: { eyebrow: string; title: string;
 
 function Phone({ src, alt, className = '', eager }: { src: string; alt: string; className?: string; eager?: boolean }) {
   return (
-    <div className={`chrome-dark rounded-[2.2rem] bg-slate-900 p-2 shadow-[0_30px_60px_-20px_rgb(40_25_5/0.45)] ${className}`}>
+    <div className={`chrome-dark rounded-[2.2rem] bg-slate-900 p-2  ${className}`}>
       <img
         src={src}
         alt={alt}
@@ -355,14 +334,12 @@ function Phone({ src, alt, className = '', eager }: { src: string; alt: string; 
 }
 
 function Spotlight({
-  eyebrow,
   title,
   body,
   points,
   screen,
   flip = false,
 }: {
-  eyebrow: string;
   title: string;
   body: string;
   points: string[];
@@ -372,20 +349,20 @@ function Spotlight({
   return (
     <section className="grid items-center gap-10 md:grid-cols-2 lg:gap-20">
       <div className={`space-y-5 ${flip ? 'md:order-2' : ''}`}>
-        <p className="text-xs font-medium tracking-[0.16em] text-accent-600 uppercase">{eyebrow}</p>
-        <h2 className="text-4xl leading-tight font-medium text-balance">{title}</h2>
+        
+        <h2 className="text-4xl leading-tight font-bold text-balance">{title}</h2>
         <p className="text-lg leading-relaxed text-pretty text-slate-600">{body}</p>
         <ul className="space-y-2.5 pt-2">
           {points.map((point) => (
             <li key={point} className="flex gap-3 text-slate-800">
-              <span aria-hidden className="mt-2.5 h-0.5 w-4 shrink-0 bg-accent-400" />
+              <span aria-hidden className="mt-2 h-2.5 w-4 shrink-0 rounded-[3px] bg-(--person-0)" />
               {point}
             </li>
           ))}
         </ul>
       </div>
       <div className={`relative mx-auto w-full max-w-xs ${flip ? 'md:order-1' : ''}`}>
-        <div aria-hidden className="absolute -inset-6 rounded-[3rem] bg-slate-200/60" />
+        
         <Phone src={screen.src} alt={screen.alt} className="relative" />
       </div>
     </section>

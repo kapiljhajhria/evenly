@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Button, Card, ErrorNote } from '../../components/ui.js';
+import { Button, ErrorNote, Heading, Panel } from '../../components/ui.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { readLocal, writeLocal } from '../../lib/storage.js';
 import { currentEnv, enablePush, pushState, type PushState } from './push.js';
@@ -49,9 +49,9 @@ export function NotificationsNudge() {
   };
 
   return (
-    <Card className="space-y-3 ring-accent-300">
+    <Panel className="space-y-3 bg-white ring-slate-200">
       <div>
-        <p className="font-display text-lg font-semibold">Know when something changes</p>
+        <Heading>Know when something changes</Heading>
         <p className="text-sm text-pretty text-slate-600">
           Get told when someone adds an expense you are in, pays you, or thinks you paid for something. Only things
           that involve you.
@@ -64,13 +64,13 @@ export function NotificationsNudge() {
         <button
           type="button"
           onClick={dismiss}
-          className="text-sm text-slate-500 underline underline-offset-4 hover:text-slate-800"
+          className="min-h-11 text-base font-semibold underline underline-offset-4 text-slate-600 hover:text-slate-900"
         >
-          Don't remind me again
+          Don’t remind me again
         </button>
       </div>
-      {hint && <p className="text-xs text-pretty text-slate-500">{hint}</p>}
-      <p className="text-xs text-slate-400">
+      {hint && <p className="text-sm text-pretty text-slate-500">{hint}</p>}
+      <p className="text-sm text-slate-500">
         Per device. Change your mind any time in{' '}
         <Link to="/settings" className="underline underline-offset-2 hover:text-slate-600">
           Settings
@@ -78,6 +78,6 @@ export function NotificationsNudge() {
         .
       </p>
       <ErrorNote>{error}</ErrorNote>
-    </Card>
+    </Panel>
   );
 }

@@ -71,12 +71,12 @@ export function InlineEdit({
         type="button"
         onClick={() => setEditing(true)}
         title={`Edit ${label.toLowerCase()}`}
-        className={`group flex min-w-0 items-center gap-1.5 rounded-lg text-left ${className} ${displayClassName}`}
+        className={`group relative flex min-w-0 items-center gap-1.5 rounded-lg text-left after:absolute after:inset-x-0 after:-inset-y-2 ${className} ${displayClassName}`}
       >
         <span className="truncate">{value}</span>
         <svg
           viewBox="0 0 24 24"
-          className="size-4 shrink-0 text-slate-400 transition group-hover:text-slate-600"
+          className="size-4 shrink-0 opacity-60 transition group-hover:opacity-100"
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
@@ -115,11 +115,11 @@ export function InlineEdit({
             setEditing(false);
           }
         }}
-        className={`min-h-9 w-full min-w-0 rounded-lg border-0 bg-white px-2 ring-1 ring-brand-500 outline-none ${inputClassName}`}
+        className={`min-h-9 w-full min-w-0 rounded-lg border-0 bg-white px-2 text-slate-900 ring-1 ring-brand-500 outline-none ${inputClassName}`}
       />
       {busy && <Spinner className="size-4 shrink-0 text-slate-400" />}
       {error && (
-        <p role="alert" className="absolute top-full left-0 mt-1 text-xs font-normal text-red-600">
+        <p role="alert" className="absolute top-full left-0 z-10 mt-1 rounded-lg bg-white px-2 py-1 text-xs font-normal text-red-600 shadow ring-1 ring-red-200">
           {error}
         </p>
       )}

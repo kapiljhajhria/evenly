@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { recoverFromStaleApp, StaleAppError } from '../../lib/update.js';
 import type { BalanceMap } from '@app/shared';
-import { Button, ErrorNote } from '../../components/ui.js';
+import { Button, ErrorNote, Switch } from '../../components/ui.js';
 import { exportGroupPdf, exportGroupZip, type ExportProgress, type ExportResult } from './pdf.js';
 
 function progressLabel(progress: ExportProgress | null): string {
@@ -92,37 +92,25 @@ export function ExportButton({
   return (
     <div className="space-y-2">
       {mineOption && (
-        <label className="flex items-center gap-2.5 rounded-xl px-1 py-1 text-sm text-slate-700">
-          <input
-            type="checkbox"
-            checked={onlyMine}
-            onChange={(e) => setOnlyMine(e.target.checked)}
-            disabled={busy !== null}
-            className="size-4 accent-brand-600"
-          />
-          <span>
+        <label className="flex min-h-[60px] cursor-pointer items-center justify-between gap-4 text-base">
+          <span className="font-semibold">
             Just my expenses
-            <span className="block text-xs text-slate-500">
+            <span className="block text-sm font-normal text-slate-500">
               {onlyMine ? 'Only entries you paid for or were part of, with your balance.' : 'Everything in the group.'}
             </span>
           </span>
+          <Switch checked={onlyMine} onChange={setOnlyMine} disabled={busy !== null} label="Just my expenses" />
         </label>
       )}
       {receiptsOption && (
-        <label className="flex items-center gap-2.5 rounded-xl px-1 py-1 text-sm text-slate-700">
-          <input
-            type="checkbox"
-            checked={includeReceipts}
-            onChange={(e) => setIncludeReceipts(e.target.checked)}
-            disabled={busy !== null}
-            className="size-4 accent-brand-600"
-          />
-          <span>
+        <label className="flex min-h-[60px] cursor-pointer items-center justify-between gap-4 text-base">
+          <span className="font-semibold">
             Include receipts in the PDF
-            <span className="block text-xs text-slate-500">
+            <span className="block text-sm font-normal text-slate-500">
               {includeReceipts ? 'One page per receipt, at the end.' : 'Just the summary and expenses — a smaller file.'}
             </span>
           </span>
+          <Switch checked={includeReceipts} onChange={setIncludeReceipts} disabled={busy !== null} label="Include receipts in the PDF" />
         </label>
       )}
       <Button type="button" variant={variant} onClick={() => run('pdf')} busy={busy === 'pdf'} disabled={busy !== null} className="w-full">
@@ -132,7 +120,7 @@ export function ExportButton({
         <>
           <Button
             type="button"
-            variant="ghost"
+            variant="secondary"
             onClick={() => run('zip')}
             busy={busy === 'zip'}
             disabled={busy !== null}
@@ -140,7 +128,7 @@ export function ExportButton({
           >
             {busy === 'zip' ? progressLabel(progress) : 'Download all files (.zip)'}
           </Button>
-          <p className="text-center text-xs text-pretty text-slate-400">
+          <p className="text-sm text-pretty text-slate-500">
             The PDF, every receipt as its original file, an Excel sheet of every expense and tab item, and the same
             data as JSON for scripts or AI tools.
           </p>
@@ -148,7 +136,7 @@ export function ExportButton({
       )}
       <ErrorNote>{error}</ErrorNote>
       {done && (
-        <p className="text-xs text-slate-500">
+        <p className="text-sm text-slate-500">
           Downloaded.
           {done.kind === 'pdf' &&
             done.result.missingReceipts > 0 &&

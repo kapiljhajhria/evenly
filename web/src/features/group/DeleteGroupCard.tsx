@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { BalanceMap } from '@app/shared';
 import { canPurgeNow, formatDateOf, formatDateTimeOf, GROUP_PURGE_WAIT_DAYS, purgeAllowedAtMs } from '@app/shared';
-import { Button, Card, ErrorNote, Input } from '../../components/ui.js';
+import { Button, Card, ErrorNote, Heading, Input, Panel } from '../../components/ui.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { ExportButton } from '../export/ExportButton.js';
 import { exportedGroupThisSession } from '../export/pdf.js';
@@ -26,11 +26,11 @@ export function DeleteGroupCard({ groupId, groupName }: { groupId: string; group
 
   if (!open) {
     return (
-      <div className="text-center">
+      <div className="border-t border-slate-200 pt-3">
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="text-xs text-slate-400 underline underline-offset-2 hover:text-red-600"
+          className="min-h-11 text-base font-semibold underline underline-offset-4 text-red-600"
         >
           Delete this group
         </button>
@@ -39,9 +39,9 @@ export function DeleteGroupCard({ groupId, groupName }: { groupId: string; group
   }
 
   return (
-    <Card className="space-y-4 ring-red-200">
+    <Panel className="space-y-4 bg-white ring-red-600">
       <div className="space-y-1">
-        <p className="font-display text-lg font-semibold text-red-700">Delete “{groupName}”?</p>
+        <p className="text-lg font-bold text-red-700">Delete “{groupName}”?</p>
         <p className="text-sm text-slate-600">
           It becomes read-only and is marked as deleted for everyone in the group. Nothing is removed yet, and you can
           restore it at any time.
@@ -50,10 +50,10 @@ export function DeleteGroupCard({ groupId, groupName }: { groupId: string; group
           Deleting it permanently is a separate step, possible only {GROUP_PURGE_WAIT_DAYS} days from now.
         </p>
       </div>
-      <label className="flex items-start gap-2 text-sm text-slate-600">
+      <label className="flex min-h-11 items-center gap-3 text-sm text-slate-700">
         <input
           type="checkbox"
-          className="mt-0.5 size-4"
+          className="size-5 shrink-0 accent-brand-600"
           checked={understood}
           onChange={(event) => setUnderstood(event.target.checked)}
         />
@@ -85,7 +85,7 @@ export function DeleteGroupCard({ groupId, groupName }: { groupId: string; group
           Delete group
         </Button>
       </div>
-    </Card>
+    </Panel>
   );
 }
 
@@ -126,8 +126,8 @@ export function DeletedGroupPanel({
 
   return (
     <div className="space-y-3">
-      <div className="space-y-1 rounded-2xl bg-red-50 p-4 text-sm text-red-900 ring-1 ring-red-100">
-        <p className="font-display text-lg font-semibold">This group was deleted</p>
+      <div className="space-y-1 rounded-xl bg-red-50 p-4 text-sm text-red-900">
+        <p className="text-lg font-bold">This group was deleted</p>
         <p>
           Deleted by {deletedByName}
           {deletedAtMs !== null && ` on ${formatDateTimeOf(new Date(deletedAtMs), dateFormat)}`}. It is read-only for
@@ -138,7 +138,7 @@ export function DeletedGroupPanel({
       {isCreator && (
         <Card className="space-y-4">
           <div className="space-y-2">
-            <p className="font-display text-lg font-semibold">Changed your mind?</p>
+            <Heading>Changed your mind?</Heading>
             <Button
               type="button"
               variant="secondary"
@@ -160,8 +160,8 @@ export function DeletedGroupPanel({
             </Button>
           </div>
 
-          <div className="space-y-3 border-t border-slate-100 pt-4">
-            <p className="font-display text-lg font-semibold text-red-700">Delete permanently</p>
+          <div className="space-y-3 border-t border-slate-200 pt-4">
+            <p className="text-lg font-bold text-red-700">Delete permanently</p>
             {!purgeable ? (
               <p className="text-sm text-slate-600">
                 Possible from{' '}
@@ -176,8 +176,8 @@ export function DeletedGroupPanel({
                   Removes every expense, comment and receipt for everyone. This cannot be undone.
                 </p>
                 <div className="space-y-2">
-                  <p className="text-sm font-medium text-slate-700">1. Download the record</p>
-                  {exported && <p className="text-xs text-emerald-700">Done — you downloaded it on this screen.</p>}
+                  <p className="text-sm font-semibold">1. Download the record</p>
+                  {exported && <p className="text-sm text-emerald-700">Done — you downloaded it on this screen.</p>}
                   <ExportButton
                     groupId={groupId}
                     groupName={groupName}
@@ -191,7 +191,7 @@ export function DeletedGroupPanel({
                   />
                 </div>
                 <div className={`space-y-2 ${exported ? '' : 'opacity-50'}`}>
-                  <p className="text-sm font-medium text-slate-700">2. Type “{groupName}” to confirm</p>
+                  <p className="text-sm font-semibold">2. Type “{groupName}” to confirm</p>
                   <Input
                     value={typed}
                     onChange={(event) => setTyped(event.target.value)}

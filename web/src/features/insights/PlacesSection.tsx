@@ -3,22 +3,16 @@ import type { DateFormat, Place, PlaceExpense } from '@app/shared';
 import {
   computePlaces,
   formatDate,
-  formatPaise,
+  
   journeyStops,
   locationsNeeded,
   mapIsUseful,
   sharePercent,
 } from '@app/shared';
-import { Card, Spinner } from '../../components/ui.js';
+import { Card, Heading, rupees, Spinner, Switch } from '../../components/ui.js';
 import { useOnline } from '../../hooks/useOnline.js';
 import { useLazy } from '../../lib/useLazy.js';
 import type { PlacesMapProps } from './PlacesMap.js';
-
-/** As on the rest of the page: ₹5,400 reads faster than ₹5,400.00. */
-function money(paise: number): string {
-  const text = formatPaise(paise);
-  return paise % 100 === 0 ? text.replace(/\.00$/, '') : text;
-}
 
 /** The list stays short; the map already shows the long tail. */
 const TOP_PLACES = 6;
@@ -67,7 +61,7 @@ export function PlacesSection({
         <SectionTitle title="Where it was spent" />
         <p className="text-sm text-slate-500">
           {places.located} of {places.count} expenses here {places.located === 1 ? 'has' : 'have'} a location. Add one to{' '}
-          {needed === 1 ? '1 more' : `${needed} more`} and they'll show up on a map, with what was spent at each place.
+          {needed === 1 ? '1 more' : `${needed} more`} and they’ll show up on a map, with what was spent at each place.
         </p>
       </Card>
     );
@@ -92,18 +86,13 @@ export function PlacesSection({
           hint={
             places.located === places.count
               ? `${places.places.length} ${places.places.length === 1 ? 'place' : 'places'}, every expense mapped.`
-              : `${places.places.length} ${places.places.length === 1 ? 'place' : 'places'} · ${places.located} of ${places.count} expenses mapped (${money(places.locatedPaise)}).`
+              : `${places.places.length} ${places.places.length === 1 ? 'place' : 'places'} · ${places.located} of ${places.count} expenses mapped (${rupees(places.locatedPaise)}).`
           }
         />
         {journey.length >= 2 && (
-          <label className="flex shrink-0 cursor-pointer items-center gap-2 pt-1 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              checked={showRoute}
-              onChange={(e) => setShowRoute(e.target.checked)}
-              className="size-4 accent-brand-600"
-            />
+          <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 text-sm font-semibold">
             Show route
+            <Switch checked={showRoute} onChange={setShowRoute} label="Show route" />
           </label>
         )}
       </div>
@@ -126,13 +115,13 @@ export function PlacesSection({
           {places.days.map((day) => (
             <DayChip key={day.date} on={selectedDate === day.date} onClick={() => chooseDay(day.date)}>
               {formatDate(day.date, dateFormat)}
-              <span className="tabular font-semibold">{money(day.paise)}</span>
+              <span className="tabular font-semibold">{rupees(day.paise)}</span>
             </DayChip>
           ))}
         </div>
       )}
 
-      <ol className="divide-y divide-slate-100 overflow-hidden rounded-2xl ring-1 ring-slate-200">
+      <ol className="divide-y divide-slate-200 border-y border-slate-200">
         {visible.map((place, index) => {
           const on = selectedPlace === place.key;
           return (
@@ -141,12 +130,12 @@ export function PlacesSection({
                 type="button"
                 aria-pressed={on}
                 onClick={() => choosePlace(place.key)}
-                className={`flex w-full items-center gap-3 px-3 py-3 text-left transition hover:bg-slate-50 sm:px-4 ${on ? 'bg-accent-100/70 hover:bg-accent-100' : ''}`}
+                className={`flex min-h-16 w-full items-center gap-3 py-2.5 text-left transition ${on ? 'bg-track px-2' : ''}`}
               >
-                <span className="tabular w-5 shrink-0 text-center text-sm font-semibold text-slate-400">{index + 1}</span>
+                <span className="tabular w-5 shrink-0 text-center text-base font-bold text-slate-500">{index + 1}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-slate-900">{labelOf(place)}</span>
-                  <span className="block truncate text-xs text-slate-500">
+                  <span className="block truncate text-base font-semibold">{labelOf(place)}</span>
+                  <span className="block truncate text-sm text-slate-500">
                     {place.count} {place.count === 1 ? 'expense' : 'expenses'} ·{' '}
                     {place.firstDate === place.lastDate
                       ? formatDate(place.firstDate, dateFormat)
@@ -154,8 +143,8 @@ export function PlacesSection({
                   </span>
                 </span>
                 <span className="text-right">
-                  <span className="tabular block font-semibold text-slate-900">{formatPaise(place.paise)}</span>
-                  <span className="tabular block text-xs text-slate-400">{sharePercent(place.paise, places.locatedPaise)}</span>
+                  <span className="tabular block text-lg font-bold">{rupees(place.paise)}</span>
+                  <span className="tabular block text-sm text-slate-500">{sharePercent(place.paise, places.locatedPaise)}</span>
                 </span>
               </button>
             </li>
@@ -166,7 +155,7 @@ export function PlacesSection({
         <button
           type="button"
           onClick={() => setShowAll((all) => !all)}
-          className="text-sm font-medium text-brand-600 hover:underline"
+          className="min-h-11 text-base font-semibold text-brand-600 underline underline-offset-4"
         >
           {showAll ? 'Show top places only' : `Show all ${places.places.length} places`}
         </button>
@@ -202,7 +191,7 @@ function MapSlot(props: PlacesMapProps) {
 
 function MapPlaceholder({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-72 items-center justify-center rounded-2xl bg-slate-50 px-6 text-center text-sm text-slate-500 ring-1 ring-slate-200 sm:h-96">
+    <div className="flex h-72 items-center justify-center rounded-xl bg-track px-6 text-center text-base text-slate-600 sm:h-96">
       {children}
     </div>
   );
@@ -215,8 +204,8 @@ function DayChip({ on, onClick, children }: { on: boolean; onClick: () => void; 
       role="radio"
       aria-checked={on}
       onClick={onClick}
-      className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm whitespace-nowrap transition active:scale-[0.97] ${
-        on ? 'bg-brand-600 text-on-solid' : 'bg-white text-slate-700 ring-1 ring-slate-300/80 hover:bg-slate-50'
+      className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-btn px-3.5 text-base whitespace-nowrap transition active:scale-[0.97] ${
+        on ? 'bg-brand-600 text-on-solid' : 'bg-white ring-1 ring-slate-200 ring-inset hover:ring-slate-400'
       }`}
     >
       {children}
@@ -227,7 +216,7 @@ function DayChip({ on, onClick, children }: { on: boolean; onClick: () => void; 
 function SectionTitle({ title, hint }: { title: string; hint?: string }) {
   return (
     <div>
-      <h2 className="text-xl font-semibold text-slate-900">{title}</h2>
+      <Heading>{title}</Heading>
       {hint && <p className="text-sm text-slate-500">{hint}</p>}
     </div>
   );

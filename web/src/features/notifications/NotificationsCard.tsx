@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { onSnapshot, setDoc } from 'firebase/firestore';
 import type { NotificationKind, NotificationPrefs } from '@app/shared';
 import { NOTIFICATION_KINDS, wants } from '@app/shared';
-import { Button, Card, ErrorNote } from '../../components/ui.js';
+import { Button, Card, ErrorNote, Heading, Switch } from '../../components/ui.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { notificationPrefsDoc } from '../../lib/paths.js';
 import { currentEnv, disablePush, enablePush, pushState, sendTestNotification, type PushState } from './push.js';
@@ -69,7 +69,7 @@ export function NotificationsCard() {
   return (
     <Card className="space-y-4">
       <div>
-        <p className="font-display text-lg font-semibold">Notifications</p>
+        <Heading>Notifications</Heading>
         <p className="text-sm text-slate-500">
           Only about things that involve you. Per device — turn it on on each phone or laptop you use.
         </p>
@@ -80,25 +80,25 @@ export function NotificationsCard() {
       )}
       {state === 'unsupported' && <p className="text-sm text-pretty text-slate-600">{unsupportedHelp(env)}</p>}
       {state === 'needs-install' && (
-        <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
-          <p className="font-display text-lg font-semibold">{install.title}</p>
+        <div className="space-y-2 rounded-xl bg-amber-50 p-3.5 text-sm text-amber-900">
+          <p className="text-base font-bold">{install.title}</p>
           <ol className="list-decimal space-y-1 pl-5">
             {install.steps.map((step) => (
               <li key={step}>{step}</li>
             ))}
           </ol>
-          <p className="text-xs text-amber-800">{install.note}</p>
+          <p className="text-sm">{install.note}</p>
         </div>
       )}
       {state === 'blocked' && (
-        <div className="space-y-1 rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-red-100">
-          <p className="font-display text-lg font-semibold">Notifications are blocked for Evenly</p>
+        <div className="space-y-1 rounded-xl bg-red-50 p-3.5 text-sm text-red-900">
+          <p className="text-base font-bold">Notifications are blocked for Evenly</p>
           <p className="text-pretty">{blockedHelp(env)}</p>
         </div>
       )}
       {state === 'off' && (
         <>
-          {hint && <p className="text-xs text-pretty text-slate-500">{hint}</p>}
+          {hint && <p className="text-sm text-pretty text-slate-500">{hint}</p>}
           <Button
             type="button"
             className="w-full"
@@ -116,32 +116,29 @@ export function NotificationsCard() {
 
       {state === 'on' && (
         <>
-          <p className="flex items-center gap-2 text-sm font-medium text-emerald-700">
-            <span aria-hidden className="size-2 rounded-full bg-emerald-500" /> On for this device
+          <p className="flex items-center gap-2 text-base font-semibold text-emerald-700">
+            <span aria-hidden className="size-2.5 rounded-full bg-emerald-600" /> On for this device
           </p>
-          <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+          <ul className="divide-y divide-slate-200 border-y border-slate-200">
             {NOTIFICATION_KINDS.map((kind) => (
               <li key={kind}>
-                <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5">
+                <label className="flex cursor-pointer items-center min-h-[60px] gap-4 py-2.5">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium text-slate-800">{KIND_LABELS[kind].label}</span>
-                    <span className="block text-xs text-slate-500">{KIND_LABELS[kind].hint}</span>
+                    <span className="block text-base font-semibold">{KIND_LABELS[kind].label}</span>
+                    <span className="block text-sm text-slate-500">{KIND_LABELS[kind].hint}</span>
                   </span>
-                  <input
-                    type="checkbox"
-                    className="size-5 accent-brand-600"
+                  <Switch
+                    label={KIND_LABELS[kind].label}
                     checked={wants(prefs, kind)}
-                    onChange={(event) =>
-                      void act(`pref-${kind}`, () =>
-                        setDoc(notificationPrefsDoc(user.uid), { [kind]: event.target.checked }, { merge: true }),
-                      )
+                    onChange={(on) =>
+                      void act(`pref-${kind}`, () => setDoc(notificationPrefsDoc(user.uid), { [kind]: on }, { merge: true }))
                     }
                   />
                 </label>
               </li>
             ))}
           </ul>
-          <p className="text-xs text-slate-500">These choices apply to all your devices.</p>
+          <p className="text-sm text-slate-500">These choices apply to all your devices.</p>
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
@@ -174,7 +171,7 @@ export function NotificationsCard() {
               Turn off on this device
             </Button>
           </div>
-          {testResult && <p className="text-xs text-slate-600">{testResult}</p>}
+          {testResult && <p className="text-sm text-slate-600">{testResult}</p>}
         </>
       )}
       <ErrorNote>{error}</ErrorNote>

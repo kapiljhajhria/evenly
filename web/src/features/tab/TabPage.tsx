@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import type { Timestamp } from 'firebase/firestore';
 import type { Expense, WithId } from '@app/shared';
@@ -12,17 +12,17 @@ import { useAuth } from '../../hooks/useAuth.js';
 import { useGroup, useMembers } from '../../hooks/useGroup.js';
 import { useAllExpenses } from '../../hooks/useExpenses.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
-import { AppShell } from '../../components/Layout.js';
+import { AppShell, DOCK_BUTTON } from '../../components/Layout.js';
 import { DateField } from '../../components/DateField.js';
-import { Button, Card, ErrorNote, Field, FullPageSpinner, Input } from '../../components/ui.js';
+import { Avatar, Button, Card, CONTROL, ErrorNote, Field, FullPageSpinner, Heading, Input, Panel, rupees, Segmented } from '../../components/ui.js';
 import {
   deleteTab, reopenTab, saveTabBills, saveTabStartDate, settleTab, updateSettledTab, useTabs, type TabWithId,
 } from './api.js';
+import { AmountBar, Figure } from '../group/GroupHero.js';
 import { tabDates } from './tabDates.js';
 import { RecheckView } from './Recheck.js';
 
-const BOX = 'w-full rounded-xl border-0 bg-white p-3 text-base ring-1 ring-slate-300/80 outline-none placeholder:text-slate-400 transition hover:ring-slate-400 focus:ring-2 focus:ring-brand-600';
-const SELECT = `min-h-11 ${BOX} py-0`;
+const SELECT = `min-h-12 ${CONTROL}`;
 
 /** A settled tab's expenses, deleted ones included: by the ids it stored, or for older tabs by its name and settle time. */
 function expensesOfTab(tab: TabWithId, expenses: readonly WithId<Expense<Timestamp>>[]): WithId<Expense<Timestamp>>[] {
@@ -47,6 +47,8 @@ export function TabPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [mode, setMode] = useState<'log' | 'recheck'>('log');
   const [addingMissed, setAddingMissed] = useState(false);
+  // The dock's shortcut to the settle form steps aside once that form is on screen.
+  const [settleSeen, setSettleSeen] = useState(false);
   // From every tab in the group, already in memory and kept live by the listener: the same café
   // across two tabs still offers its menu, and a bill a friend adds shows up as a suggestion at once.
   const suggestions = useMemo(() => tabSuggestions(tabs.flatMap((t) => t.bills)), [tabs]);
@@ -111,10 +113,26 @@ export function TabPage() {
   };
 
   return (
-    <AppShell title={tab.name} back={`/group/${groupId}/tabs`}>
+    <AppShell
+      title={tab.name}
+      back={`/group/${groupId}/tabs`}
+      members={members}
+      me={members.find((m) => m.uid === user.uid)?.id ?? null}
+      hero={tab.status === 'open' ? <LoggedSoFar tab={tab} /> : <SettledHero tab={tab} />}
+      dock={
+        open && mode === 'log' && tab.bills.length > 0 && !settleSeen ? (
+          <Button
+            className={DOCK_BUTTON}
+            onClick={() => document.getElementById(SETTLE_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          >
+            Settle the tab
+          </Button>
+        ) : undefined
+      }
+    >
       <Summary groupId={groupId} tab={tab} open={open} canReopen={mayManageSettled} />
       {tab.status === 'settled' && group.status === 'active' && !expensesLoading && !mayManageSettled && (
-        <p className="text-xs text-slate-500">
+        <p className="text-sm text-pretty text-slate-500">
           {settle
             ? `Only ${members.find((m) => m.id === settle.paidBy)?.name ?? 'the person who paid'} or the group creator can change this tab now that it is settled.`
             : 'This tab’s expenses could not be found, so it can no longer be changed here.'}
@@ -122,20 +140,12 @@ export function TabPage() {
       )}
 
       {tab.bills.length > 0 && (
-        <div role="tablist" aria-label="View" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
-          {(['log', 'recheck'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={mode === m}
-              onClick={() => switchTo(m)}
-              className="min-h-11 rounded-lg text-sm font-medium text-slate-600 aria-selected:bg-white aria-selected:text-slate-900 aria-selected:shadow-sm"
-            >
-              {m === 'log' ? 'Bills' : 'Recheck'}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="View"
+          value={mode}
+          options={[['log', 'Bills'], ['recheck', 'Recheck']]}
+          onChange={switchTo}
+        />
       )}
 
       {mode === 'recheck' && tab.bills.length > 0 ? (
@@ -152,7 +162,7 @@ export function TabPage() {
           {open && newBill()}
           {!open && editable && addMissed}
           <BillList tab={tab} open={editable} editingId={editingId} editor={editor} onEdit={setEditingId} />
-          {open && tab.bills.length > 0 && <SettleCard groupId={groupId} tab={tab} uid={user.uid} />}
+          {open && tab.bills.length > 0 && <SettleCard groupId={groupId} tab={tab} uid={user.uid} onSeen={setSettleSeen} />}
           {open && tab.createdBy === user.uid && <DeleteTab groupId={groupId} tabId={tab.id} />}
         </>
       )}
@@ -197,22 +207,25 @@ function SettledSummary({ groupId, tab, canReopen }: { groupId: string; tab: Tab
   };
 
   return (
-    <div className="space-y-2">
-      <dl className="tabular space-y-1 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-900 ring-1 ring-emerald-100">
-        <div className="flex justify-between gap-3">
+    <div className="space-y-3">
+      <dl className="tabular divide-y divide-slate-200 border-y border-slate-200 text-base">
+        <div className="flex justify-between gap-3 py-2.5">
           <dt>Bills, as printed</dt>
-          <dd>{formatPaise(b.printedPaise)}</dd>
+          <dd className="font-semibold">{rupees(b.printedPaise)}</dd>
         </div>
-        <div className="flex justify-between gap-3">
+        <div className="flex justify-between gap-3 py-2.5">
           <dt>{differenceLabel}</dt>
-          <dd>{b.differencePaise >= 0 ? '+' : '−'}{formatPaise(Math.abs(b.differencePaise))}</dd>
+          <dd className="font-semibold">
+            {b.differencePaise >= 0 ? '+' : '−'}
+            {rupees(Math.abs(b.differencePaise))}
+          </dd>
         </div>
-        <div className="flex justify-between gap-3 border-t border-emerald-200 pt-1 font-semibold">
+        <div className="flex justify-between gap-3 py-2.5 font-bold">
           <dt>Paid</dt>
-          <dd>{formatPaise(b.paidPaise)}</dd>
+          <dd>{rupees(b.paidPaise)}</dd>
         </div>
       </dl>
-      <p className="text-xs text-pretty text-slate-500">
+      <p className="text-sm text-pretty text-slate-500">
         Each item got its share of the {b.differencePaise >= 0 ? 'extra' : 'discount'} in proportion to its price;
         the “With tax” column below shows what each one came to. Each day’s food, drinks and so on are separate
         expenses in the group.
@@ -229,13 +242,91 @@ function SettledSummary({ groupId, tab, canReopen }: { groupId: string; tab: Tab
   );
 }
 
-/** When it ran, what is logged so far, and where it is going by category. */
+const SETTLE_ID = 'settle-tab';
+
+/** What is logged so far, and where it is going by category. */
+function LoggedSoFar({ tab }: { tab: TabWithId }) {
+  const items = tabItems(tab.bills).map((e) => e.item);
+  const unpriced = items.filter((i) => i.pricePaise === null).length;
+  return (
+    <div className="space-y-3.5">
+      <Figure
+        figure={rupees(pricedTotal(items))}
+        note={
+          <>
+            logged so far, before tax. {tab.bills.length} {tab.bills.length === 1 ? 'bill' : 'bills'}, {items.length}{' '}
+            {items.length === 1 ? 'item' : 'items'}
+            {unpriced > 0 && ` — ${unpriced} without a price, which share what’s left when you settle`}
+          </>
+        }
+      />
+      <CategoryStrip items={items} />
+    </div>
+  );
+}
+
+/** A settled tab: the bills as printed, and beside them the tax that came on top. */
+function SettledHero({ tab }: { tab: TabWithId }) {
+  const b = tabBreakdown(tab.bills, tab.paidPaise ?? 0);
+  return (
+    <div className="space-y-3.5">
+      <PrintedAndTax printed={b.printedPaise} paid={b.paidPaise} />
+      <CategoryStrip items={tabItems(tab.bills).map((e) => e.item)} />
+    </div>
+  );
+}
+
+/** The bills as one bar and the charges on top as a second one, to the same scale. */
+function PrintedAndTax({ printed, paid }: { printed: number; paid: number }) {
+  const extra = paid - printed;
+  const percent = extra > 0 && paid > 0 ? Math.min(60, Math.max(3, (extra / paid) * 100)) : 0;
+  return (
+    <div>
+      <div className="flex gap-1">
+        <div className="min-w-0 flex-1">
+          <AmountBar label="Bills as printed" amount={rupees(printed)} />
+        </div>
+        {percent > 0 && <div aria-hidden className="rounded-xl bg-(--person-1)" style={{ width: `${percent}%` }} />}
+      </div>
+      <p className="tabular mt-2 flex justify-between gap-3 text-base font-bold">
+        <span>Paid {rupees(paid)}</span>
+        {extra !== 0 && <span>{extra > 0 ? `${rupees(extra)} on top` : `${rupees(-extra)} off`}</span>}
+      </p>
+    </div>
+  );
+}
+
+function CategoryStrip({ items }: { items: readonly TabItem[] }) {
+  const byCategory = categoryTotals(items);
+  if (byCategory.length < 2) return null;
+  const color = (index: number) => `var(--person-${(index + 2) % 9})`;
+  return (
+    <div className="space-y-2">
+      <div aria-hidden className="flex h-3.5 gap-0.5 overflow-hidden rounded-[5px] bg-edge shadow-[0_0_0_2px_var(--color-edge)]">
+        {byCategory.map(([category, paise], index) => (
+          <span key={category} className="min-w-1" style={{ flex: `${paise} 0 0`, background: color(index) }} />
+        ))}
+      </div>
+      <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        {byCategory.map(([category, paise], index) => (
+          <li key={category} className="flex items-center gap-1.5">
+            <span
+              aria-hidden
+              className="size-2.5 rounded-[3px] shadow-[0_0_0_1.5px_var(--color-edge)]"
+              style={{ background: color(index) }}
+            />
+            {categoryInfo(category).label} <span className="tabular font-bold">{rupees(paise)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** When the tab ran and, once settled, how the sum was made. */
 function Summary({ groupId, tab, open, canReopen }: { groupId: string; tab: TabWithId; open: boolean; canReopen: boolean }) {
   const dateFormat = useDisplayDateFormat();
   const [error, setError] = useState<string | null>(null);
-  const items = tabItems(tab.bills).map((e) => e.item);
-  const unpriced = items.filter((i) => i.pricePaise === null).length;
-  const byCategory = categoryTotals(items);
   const firstBill = tab.bills[0]?.date;
 
   const changeStart = async (value: string) => {
@@ -253,39 +344,18 @@ function Summary({ groupId, tab, open, canReopen }: { groupId: string; tab: TabW
   return (
     <Card className="space-y-3">
       {open ? (
-        <Field label="Started on">
-          <DateField value={tab.startDate} onChange={(v) => void changeStart(v)} required />
-        </Field>
+        <label className="flex items-center justify-between gap-4">
+          <span className="text-base font-semibold">Started on</span>
+          <span className="w-44">
+            <DateField value={tab.startDate} onChange={(v) => void changeStart(v)} required />
+          </span>
+        </label>
       ) : (
-        <p className="text-sm text-slate-600">
-          {tabDates(tab, dateFormat)}
-        </p>
+        <p className="text-base text-slate-600">{tabDates(tab, dateFormat)}</p>
       )}
       <ErrorNote>{error}</ErrorNote>
 
-      {tab.status === 'settled' ? (
-        <SettledSummary groupId={groupId} tab={tab} canReopen={canReopen} />
-      ) : (
-        <div>
-          <p className="text-sm text-slate-500">Logged so far, before tax</p>
-          <p className="font-display tabular text-2xl font-semibold">{formatPaise(pricedTotal(items))}</p>
-          <p className="text-xs text-pretty text-slate-500">
-            {tab.bills.length} {tab.bills.length === 1 ? 'bill' : 'bills'}, {items.length}{' '}
-            {items.length === 1 ? 'item' : 'items'}
-            {unpriced > 0 && ` — ${unpriced} without a price, which share what’s left when you settle`}
-          </p>
-        </div>
-      )}
-
-      {byCategory.length > 1 && (
-        <ul className="flex flex-wrap gap-1.5">
-          {byCategory.map(([category, paise]) => (
-            <li key={category} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-700">
-              {categoryInfo(category).label} <span className="tabular font-medium">{formatPaise(paise)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {tab.status === 'settled' && <SettledSummary groupId={groupId} tab={tab} canReopen={canReopen} />}
     </Card>
   );
 }
@@ -455,12 +525,11 @@ function BillForm({
     }
   };
 
-  return (
-    <Card>
-      <form onSubmit={submit} className="space-y-3">
-        <p className="font-display text-lg font-semibold">{bill ? 'Edit bill' : 'Add a bill'}</p>
+  const form = (
+    <form onSubmit={submit} className="space-y-4">
+        <Heading>{bill ? 'Edit bill' : 'Add a bill'}</Heading>
         {settled && (
-          <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-pretty text-slate-600 ring-1 ring-slate-200">
+          <p className="rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-pretty text-amber-900">
             This tab is settled. Saving spreads the same {formatPaise(tab.paidPaise ?? 0)} you paid over the bills
             again, and the tab’s expenses update to match. A change that leaves every amount alone, like a
             quantity, only updates the item list in that expense’s note.
@@ -484,20 +553,20 @@ function BillForm({
         </Field>
 
         <fieldset className="space-y-2">
-          <legend className="mb-1.5 text-sm font-medium text-slate-700">Items</legend>
+          <legend className="mb-2 text-sm font-semibold">Items</legend>
           {suggestions.length > 0 && (
             <div className="space-y-1.5">
-              <p className="text-xs text-slate-500">Ordered before — tap to add</p>
+              <p className="text-sm text-slate-500">Ordered before. Tap to add.</p>
               <ul className="flex flex-wrap gap-1.5">
                 {suggestions.slice(0, 8).map((s) => (
                   <li key={nameKey(s.name)}>
                     <button
                       type="button"
                       onClick={() => addSuggestion(s)}
-                      className="min-h-11 rounded-full bg-white px-3 text-sm ring-1 ring-slate-300 hover:ring-brand-600"
+                      className="min-h-11 rounded-btn bg-white px-3.5 text-base ring-1 ring-slate-200 transition ring-inset hover:ring-slate-400 active:scale-[0.97]"
                     >
                       {s.name}
-                      {s.unitPaise !== null && <span className="tabular text-slate-500"> {formatPaise(s.unitPaise)}</span>}
+                      {s.unitPaise !== null && <span className="tabular text-slate-500"> {rupees(s.unitPaise)}</span>}
                     </button>
                   </li>
                 ))}
@@ -510,7 +579,7 @@ function BillForm({
             ))}
           </datalist>
           {items.map((row, i) => (
-            <div key={row.key} className="space-y-2 rounded-xl bg-slate-50 p-2 ring-1 ring-slate-200">
+            <div key={row.key} className="space-y-2 rounded-xl bg-track/60 p-2.5">
               <div className="flex gap-2">
                 <Input
                   aria-label={`Item ${i + 1}`}
@@ -527,7 +596,7 @@ function BillForm({
                     type="button"
                     onClick={() => removeItem(row.key)}
                     aria-label={`Remove ${row.name || `item ${i + 1}`}`}
-                    className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-400 hover:bg-slate-200 hover:text-red-600"
+                    className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-600 hover:bg-slate-200 hover:text-red-600"
                   >
                     <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
                       <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
@@ -561,7 +630,7 @@ function BillForm({
                   onClick={() => bump(row, -1)}
                   disabled={(lines[i]!.qty ?? 1) <= 1}
                   aria-label={`One fewer ${row.name || `of item ${i + 1}`}`}
-                  className="grid size-11 place-items-center rounded-xl bg-white text-lg ring-1 ring-slate-300 disabled:opacity-40"
+                  className="grid size-11 place-items-center rounded-xl bg-white text-xl font-bold ring-1 ring-slate-300 ring-inset disabled:opacity-40"
                 >
                   −
                 </button>
@@ -579,7 +648,7 @@ function BillForm({
                   type="button"
                   onClick={() => bump(row, 1)}
                   aria-label={`One more ${row.name || `of item ${i + 1}`}`}
-                  className="grid size-11 place-items-center rounded-xl bg-white text-lg ring-1 ring-slate-300"
+                  className="grid size-11 place-items-center rounded-xl bg-white text-xl font-bold ring-1 ring-slate-300 ring-inset"
                 >
                   +
                 </button>
@@ -587,12 +656,12 @@ function BillForm({
                   {lines[i]!.amount !== null ? (
                     <>
                       {(lines[i]!.qty ?? 1) > 1 && (
-                        <span className="text-slate-500">{lines[i]!.qty} × {formatPaise(lines[i]!.each!)} = </span>
+                        <span className="text-slate-500">{lines[i]!.qty} × {rupees(lines[i]!.each!)} = </span>
                       )}
-                      <span className="font-medium">{formatPaise(lines[i]!.amount!)}</span>
+                      <span className="text-base font-bold">{rupees(lines[i]!.amount!)}</span>
                     </>
                   ) : (
-                    <span className="text-xs text-slate-400">no price</span>
+                    <span className="text-sm text-slate-500">no price</span>
                   )}
                 </span>
               </div>
@@ -603,16 +672,16 @@ function BillForm({
               Add item
             </Button>
           )}
-          <p className="text-xs text-pretty text-slate-500">
+          <p className="text-sm text-pretty text-slate-500">
             Enter the price of one as printed, before tax. Tax, service charge and anything else not in the item
             prices is added to the items in proportion when you settle. Leave a price empty if you don’t know it.
           </p>
         </fieldset>
 
         <ErrorNote>{error}</ErrorNote>
-        <div className="flex items-center justify-between gap-3 text-sm">
+        <div className="flex items-center justify-between gap-3 text-base">
           <span className="text-slate-500">This bill</span>
-          <span className="tabular font-medium">{formatPaise(billTotal)}</span>
+          <span className="tabular text-xl font-bold">{rupees(billTotal)}</span>
         </div>
         <Button type="submit" busy={busy} disabled={!items.some((row) => row.name.trim())} className="w-full">
           {bill ? 'Save bill' : 'Add bill'}
@@ -620,20 +689,21 @@ function BillForm({
         {(bill || onDone) && (
           <div className="flex justify-between gap-3">
             {onDone && (
-              <button type="button" onClick={onDone} className="min-h-11 text-sm text-slate-600 hover:underline">
+              <button type="button" onClick={onDone} className="min-h-11 text-base font-semibold text-slate-600 underline underline-offset-4">
                 Cancel
               </button>
             )}
             {bill && (
-              <button type="button" onClick={remove} className="min-h-11 text-sm text-red-600 hover:underline">
+              <button type="button" onClick={remove} className="min-h-11 text-base font-semibold text-red-600 underline underline-offset-4">
                 Remove bill
               </button>
             )}
           </div>
         )}
       </form>
-    </Card>
   );
+  // In a list it needs its own box; as the page's standing form it doesn't.
+  return onDone ? <Panel>{form}</Panel> : <Card>{form}</Card>;
 }
 
 /** The presets, plus a custom category already on the item so editing never drops it. */
@@ -666,42 +736,43 @@ function BillList({
 
   if (tab.bills.length === 0) return null;
   return (
-    <ul className="space-y-2">
+    <ul className="divide-y divide-slate-200 border-t border-slate-200">
       {shares && (
-        <li className="flex justify-end gap-3 px-3 text-xs text-slate-500">
+        <li className="flex justify-end gap-3 py-2 text-sm text-slate-500">
           <span>Printed</span>
           <span className="w-24 text-right">With tax</span>
         </li>
       )}
-      {[...tab.bills].reverse().map((bill) => bill.id === editingId ? <li key={bill.id}>{editor}</li> : (
-        <li key={bill.id} className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+      {[...tab.bills].reverse().map((bill) => bill.id === editingId ? <li key={bill.id} className="py-3">{editor}</li> : (
+        <li key={bill.id} className="pt-3.5 pb-1">
           <div className="flex items-baseline gap-3">
-            <p className="min-w-0 flex-1 text-sm">
-              <span className="font-medium">{formatDate(bill.date, dateFormat)}</span>
-              {bill.time && <span className="text-slate-500"> · {formatTime(bill.time)}</span>}
-              {bill.label && <span className="text-slate-500"> · {bill.label}</span>}
+            <p className="min-w-0 flex-1 text-base">
+              <span className="font-bold break-words">{bill.label || formatDate(bill.date, dateFormat)}</span>{' '}
+              <span className="text-sm text-slate-500">
+                {[bill.label && formatDate(bill.date, dateFormat), bill.time && formatTime(bill.time)].filter(Boolean).join(', ')}
+              </span>
             </p>
-            <span className="tabular text-sm font-medium">{formatPaise(pricedTotal(bill.items))}</span>
+            <span className={`tabular text-lg ${shares ? '' : 'font-bold'}`}>{rupees(pricedTotal(bill.items))}</span>
             {shares && (
-              <span className="tabular w-24 text-right text-sm font-semibold">
-                {formatPaise(bill.items.reduce((sum, item) => sum + (shares.get(item) ?? 0), 0))}
+              <span className="tabular w-24 text-right text-lg font-bold">
+                {rupees(bill.items.reduce((sum, item) => sum + (shares.get(item) ?? 0), 0))}
               </span>
             )}
           </div>
-          <ul className="mt-1.5 space-y-0.5">
+          <ul className="mt-1 space-y-1">
             {bill.items.map((item, i) => (
-              <li key={i} className="flex gap-3 text-sm">
-                <span className="min-w-0 flex-1 whitespace-pre-line text-slate-700">
+              <li key={i} className="flex items-baseline gap-3 text-base">
+                <span className="min-w-0 flex-1 whitespace-pre-line">
                   {itemQty(item) > 1 && <span className="tabular">{itemQty(item)}× </span>}
-                  {item.name} <span className="text-xs text-slate-400">{categoryInfo(item.category).label}</span>
+                  {item.name} <span className="text-sm text-slate-500">{categoryInfo(item.category).label}</span>
                 </span>
                 {item.pricePaise !== null ? (
-                  <span className="tabular shrink-0 text-slate-600">{formatPaise(item.pricePaise)}</span>
+                  <span className="tabular shrink-0 text-slate-600">{rupees(item.pricePaise)}</span>
                 ) : (
-                  <span className="shrink-0 text-xs text-slate-400">no price</span>
+                  <span className="shrink-0 text-sm text-slate-500">no price</span>
                 )}
                 {shares?.has(item) && (
-                  <span className="tabular w-24 shrink-0 text-right text-slate-800">{formatPaise(shares.get(item)!)}</span>
+                  <span className="tabular w-24 shrink-0 text-right font-semibold">{rupees(shares.get(item)!)}</span>
                 )}
               </li>
             ))}
@@ -710,7 +781,7 @@ function BillList({
             <button
               type="button"
               onClick={() => onEdit(bill.id)}
-              className="mt-1 min-h-11 text-sm font-medium text-brand-700 hover:underline"
+              className="min-h-11 min-w-11 text-left text-base font-semibold text-brand-700 underline underline-offset-4"
             >
               Edit
             </button>
@@ -721,7 +792,24 @@ function BillList({
   );
 }
 
-function SettleCard({ groupId, tab, uid }: { groupId: string; tab: TabWithId; uid: string }) {
+function SettleCard({
+  groupId, tab, uid, onSeen,
+}: {
+  groupId: string;
+  tab: TabWithId;
+  uid: string;
+  /** Tells the page whether this form is on screen. */
+  onSeen: (seen: boolean) => void;
+}) {
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => onSeen(entry!.isIntersecting), { rootMargin: '0px 0px -30% 0px' });
+    observer.observe(section.current!);
+    return () => {
+      observer.disconnect();
+      onSeen(false);
+    };
+  }, [onSeen]);
   const navigate = useNavigate();
   const { members } = useMembers(groupId);
   const me = members.find((m) => m.uid === uid)?.id ?? '';
@@ -768,15 +856,17 @@ function SettleCard({ groupId, tab, uid }: { groupId: string; tab: TabWithId; ui
   };
 
   return (
-    <Card className="space-y-3">
+    // Clears the sticky top bar when the dock's button scrolls here.
+    <section ref={section} id={SETTLE_ID} className="scroll-mt-20 space-y-4 border-t border-slate-200 pt-5">
       <div>
-        <p className="font-display text-lg font-semibold">Settle the tab</p>
+        <Heading>Settle the tab</Heading>
         <p className="text-sm text-pretty text-slate-500">
           Paying for extra nights at the same counter? Leave them out of this total and add them as a separate Stay
           expense.
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      {paidPaise ? <PrintedAndTax printed={pricedTotal(tabItems(tab.bills).map((e) => e.item))} paid={paidPaise} /> : null}
+      <div className="grid grid-cols-2 gap-3">
         <Field label="Total paid (₹)">
           <Input inputMode="decimal" value={paidRaw} onChange={(e) => setPaidRaw(e.target.value)} placeholder="0.00" className="tabular" />
         </Field>
@@ -793,18 +883,28 @@ function SettleCard({ groupId, tab, uid }: { groupId: string; tab: TabWithId; ui
           ))}
         </select>
       </Field>
-      <div className="space-y-1.5">
-        <p className="text-sm font-medium text-slate-700">Split each expense equally between</p>
-        <div className="flex flex-wrap gap-1.5">
+      <div className="space-y-3">
+        <Heading aside={`${sharers.length} ${sharers.length === 1 ? 'person' : 'people'}`}>Split each expense equally between</Heading>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(4rem,1fr))] gap-y-3">
           {members.map((m) => (
             <button
               key={m.id}
               type="button"
               aria-pressed={sharers.includes(m.id)}
               onClick={() => toggle(m.id)}
-              className="min-h-11 rounded-full px-3 text-sm ring-1 ring-slate-300 aria-pressed:bg-brand-600 aria-pressed:text-on-solid aria-pressed:ring-brand-600"
+              className="group flex min-w-0 flex-col items-center gap-1 text-sm text-slate-500 aria-pressed:font-semibold aria-pressed:text-slate-900"
             >
-              {m.id === me ? 'You' : m.name}
+              <span className="relative transition group-not-aria-pressed:opacity-35">
+                <Avatar id={m.id} name={m.name} photoURL={m.photoURL} className="size-11" />
+                {sharers.includes(m.id) && (
+                  <span aria-hidden className="absolute -right-1.5 -bottom-1 grid size-5 place-items-center rounded-full bg-emerald-600 text-on-tone ring-2 ring-paper">
+                    <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth="3.5">
+                      <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </span>
+                )}
+              </span>
+              <span className="max-w-full truncate px-0.5">{m.id === me ? 'You' : m.name}</span>
             </button>
           ))}
         </div>
@@ -813,16 +913,21 @@ function SettleCard({ groupId, tab, uid }: { groupId: string; tab: TabWithId; ui
       {preview?.error && <ErrorNote>{preview.error}</ErrorNote>}
       {preview?.expenses && paidPaise && <ChargesNote paidPaise={paidPaise} tab={tab} />}
       {preview?.expenses && (
-        <ul className="space-y-1 rounded-xl bg-slate-50 p-3 text-sm">
+        <div>
+          <Heading className="pb-2.5">
+            Becomes {count} {count === 1 ? 'expense' : 'expenses'}
+          </Heading>
+          <ul className="divide-y divide-slate-200 border-y border-slate-200 text-base">
           {preview.expenses.map((e) => (
-            <li key={`${e.date}-${e.category}`} className="flex justify-between gap-3">
+            <li key={`${e.date}-${e.category}`} className="flex justify-between gap-3 py-2.5">
               <span>
                 {formatDate(e.date, dateFormat)} <span className="text-slate-500">· {categoryInfo(e.category).label}</span>
               </span>
-              <span className="tabular">{formatPaise(e.amountPaise)}</span>
+              <span className="tabular font-bold">{rupees(e.amountPaise)}</span>
             </li>
           ))}
-        </ul>
+          </ul>
+        </div>
       )}
 
       <ErrorNote>{error}</ErrorNote>
@@ -834,7 +939,7 @@ function SettleCard({ groupId, tab, uid }: { groupId: string; tab: TabWithId; ui
       >
         {count > 0 ? `Settle and add ${count} ${count === 1 ? 'expense' : 'expenses'}` : 'Settle'}
       </Button>
-    </Card>
+    </section>
   );
 }
 
@@ -869,7 +974,7 @@ function DeleteTab({ groupId, tabId }: { groupId: string; tabId: string }) {
         await deleteTab(groupId, tabId);
         navigate(`/group/${groupId}/tabs`, { replace: true });
       }}
-      className="min-h-11 text-sm text-red-600 hover:underline"
+      className="min-h-11 text-base font-semibold text-red-600 underline underline-offset-4"
     >
       Delete tab
     </button>
