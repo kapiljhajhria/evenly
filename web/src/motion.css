@@ -134,6 +134,12 @@ html[data-nav='none']::view-transition-new(*) { animation: none; }
 .appear-late { animation: appear 200ms 250ms both; }
 /* A bar drawing itself; --i staggers a list of them. */
 .grow-x { animation: grow-x 620ms calc(var(--i, 0) * 45ms) var(--ease) both; }
+/* A rule that draws itself as it scrolls into view. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .draw-in { animation: grow-x linear both; animation-timeline: view(); animation-range: entry 0% cover 35%; }
+  }
+}
 .pop-in { animation: pop-in 460ms var(--spring) both; }
 .settle-in { animation: settle-in 320ms var(--ease) both; }
 /* The entry you just added lights up as its moment leaves (MomentCard.tsx). */

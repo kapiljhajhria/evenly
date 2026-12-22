@@ -1,15 +1,18 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../../hooks/useAuth.js';
 import { BuildStamp, Logo } from '../../components/Layout.js';
 import { Button } from '../../components/ui.js';
+import { Clip } from './Clip.js';
+import { SceneWall } from './SceneWall.js';
 
 /**
  * The public front page: what Evenly is, everything it does, and real
- * screenshots. Shown at `/` when signed out, and always at `/about`.
+ * recordings of the app. Shown at `/` when signed out, and always at `/about`.
  *
- * Screenshots live in /public/screens as WebP — deliberately outside the
- * precache globs, so they never add to every user's update download.
+ * Recordings live in /public/screens, each an MP4 with its first frame as WebP
+ * — deliberately outside the precache globs, so they never add to every user's
+ * update download.
  */
 
 const SCREEN = { width: 390, height: 844 } as const;
@@ -107,6 +110,7 @@ const FEATURES: { heading: string; items: [string, string][] }[] = [
       ['Notifications that matter', 'Only for entries and payments that involve you — each kind can be turned off on its own.'],
       ['Weekly summary', 'Monday morning: what was added last week, and where you stand.'],
       ['What’s new since last time', 'A per-group digest of everything others added, plus an icon badge.'],
+      ['A little show when you save', 'Each kind of expense, payment and settled tab plays its own short scene. Reduce motion on your device turns it off.'],
       ['Your date format', 'Pick how dates look on your device; everyone else is unaffected.'],
       ['Six themes, light and dark', 'Automatic matches your iPhone or Android phone, or pick a look yourself. Dark mode is one tap from any page, in dark grey or pitch black.'],
     ],
@@ -125,12 +129,12 @@ export function LandingPage() {
             <Logo />
           </Link>
           <div className="ml-auto flex items-center gap-1 text-base sm:gap-3">
-            <a href="#how" className="hidden min-h-11 items-center rounded-xl px-3 text-slate-600 hover:text-slate-900 sm:flex">
+            <SectionLink to="how" className="hidden min-h-11 items-center rounded-xl px-3 text-slate-600 hover:text-slate-900 sm:flex">
               How it works
-            </a>
-            <a href="#features" className="hidden min-h-11 items-center rounded-xl px-3 text-slate-600 hover:text-slate-900 sm:flex">
+            </SectionLink>
+            <SectionLink to="features" className="hidden min-h-11 items-center rounded-xl px-3 text-slate-600 hover:text-slate-900 sm:flex">
               Features
-            </a>
+            </SectionLink>
             {!user && (
               <Link to="/signin" className="flex min-h-11 items-center rounded-xl px-3 font-medium text-slate-700 hover:text-slate-900">
                 Sign in
@@ -159,29 +163,33 @@ export function LandingPage() {
               <Link to={cta.to}>
                 <Button className="min-h-[54px] px-6 text-lg">{cta.label}</Button>
               </Link>
-              <a
-                href="#features"
+              <SectionLink
+                to="features"
                 className="inline-flex min-h-[54px] items-center px-3 text-lg font-bold underline underline-offset-4"
               >
                 See every feature
-              </a>
+              </SectionLink>
             </div>
             <p className="text-base">Free. No app store. Made for ₹.</p>
           </div>
           {/* The app itself, cut off by the fold like something you can scroll. */}
-          <div className="mx-auto h-[26rem] w-full max-w-[20rem] overflow-hidden lg:h-auto lg:max-h-[44rem] lg:self-end">
-            <Phone src="/screens/group.webp" alt="A group page: your balance, who pays whom, and the day-by-day expense list" eager />
+          <div className="relative mx-auto h-[26rem] w-full max-w-[20rem] overflow-hidden lg:h-auto lg:max-h-[44rem] lg:self-end">
+            <Phone
+              clip="group"
+              label="Moving around a group: your balance, who owes whom, insights, and an expense opening to show each share"
+            />
           </div>
         </div>
       </section>
 
       {/* How it works — four steps along one rule. */}
-      <section id="how" className="scroll-mt-20 border-b border-slate-200">
+      <section id="how" tabIndex={-1} className="outline-none scroll-mt-20 border-b border-slate-200">
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
           <SectionHead title="From first dinner to all square, in four moves." />
           <ol className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
             {STEPS.map((step) => (
-              <li key={step.title} className="border-t-[3px] border-slate-900 pt-4">
+              <li key={step.title} className="relative pt-[19px]">
+                <span aria-hidden className="draw-in absolute inset-x-0 top-0 h-[3px] bg-slate-900" />
                 <p className="text-xl font-bold">{step.title}</p>
                 <p className="mt-2 text-base leading-relaxed text-slate-600">{step.body}</p>
               </li>
@@ -197,7 +205,7 @@ export function LandingPage() {
           title="Splits the way your group really splits."
           body="Equal is easy. But the couple who shares a room pays for two, the kid eats half, and someone skipped the drinks. Portions handle all of it on any expense — and Evenly remembers how you split last time."
           points={['Equal, amounts, percent or portions', 'Leave anyone out of any expense', 'Live preview of each share before you save']}
-          screen={{ src: '/screens/add.webp', alt: 'The add expense screen with a portions split' }}
+          screen={{ clip: 'add', label: 'Adding a dinner split by portions: it plays its little scene and the balance moves' }}
         />
         <Spotlight
           flip
@@ -205,16 +213,27 @@ export function LandingPage() {
           title="Who pays whom, worked out. Pay however you like."
           body="Evenly nets everything out and suggests a short list of transfers that clears the group. Pay over UPI straight from the app or however you normally would, then record it — even if it went out in a dozen pieces."
           points={['Suggested transfers — or the fewest payments', 'Pay via UPI with the amount filled in', 'Part-payments and multi-transfer breakdowns']}
-          screen={{ src: '/screens/settle.webp', alt: 'The settle up screen with suggested payments' }}
+          screen={{ clip: 'settle', label: 'Recording a suggested payment: coins fly across and the balance moves' }}
         />
         <Spotlight
           
           title="Every change, on the record."
           body="Only the person who paid (or the group creator) can edit an expense, and every edit is kept as old → new with a name and a time. Deletes can be undone. Receipts sit right on the entry, and the whole thing exports to a tidy PDF."
           points={['Edit history on every expense', 'Up to 10 receipts — photos or PDF bills', 'PDF, Excel, and a ZIP of every original file']}
-          screen={{ src: '/screens/history.webp', alt: 'An expense with its edit history' }}
+          screen={{ clip: 'history', label: 'An expense with its shares, edit history and comments' }}
         />
       </div>
+
+      {/* What plays when you save something. */}
+      <section className="border-t border-slate-200">
+        <div className="mx-auto max-w-6xl space-y-10 px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+          <SectionHead
+            title="Every expense gets its own little show."
+            body="Dinner lifts its lid, the cab pulls up, coins fly to whoever you paid. It is over in three seconds. Tap one to see it again."
+          />
+          <SceneWall />
+        </div>
+      </section>
 
       {/* Phone and laptop. */}
       <section className="bg-bar text-on-bar">
@@ -237,20 +256,20 @@ export function LandingPage() {
               <span className="size-2.5 rounded-full bg-white/20" />
               <span className="ml-4 h-5 w-56 rounded-full bg-white/10" />
             </div>
-            <img
-              src="/screens/desktop.webp"
-              alt="The group page on a laptop: expenses on the left, reminders on the right"
-              width={1440}
-              height={900}
-              loading="lazy"
-              className="block h-auto w-full bg-paper"
-            />
+            <div className="relative">
+              <Clip
+                name="desktop"
+                label="A group on a laptop, switching between expenses, balances, tabs and insights"
+                width={1440}
+                height={900}
+              />
+            </div>
           </figure>
         </div>
       </section>
 
       {/* Everything, as an index. */}
-      <section id="features" className="scroll-mt-20">
+      <section id="features" tabIndex={-1} className="outline-none scroll-mt-20">
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
           <SectionHead
             title="Everything it does."
@@ -303,9 +322,28 @@ export function LandingPage() {
 function EvenBars() {
   return (
     <div aria-hidden className="max-w-md space-y-2">
-      <span className="block h-11 rounded-xl bg-bar" />
-      <span className="block h-11 rounded-xl bg-(--person-0) shadow-[0_0_0_2px_var(--color-edge)]" />
+      <span className="grow-x block h-11 rounded-xl bg-bar" />
+      <span style={{ '--i': 5 } as React.CSSProperties} className="grow-x block h-11 rounded-xl bg-(--person-0) shadow-[0_0_0_2px_var(--color-edge)]" />
     </div>
+  );
+}
+
+/** Glides to a part of this page. A plain #link would land there in one jump. */
+function SectionLink({ to, className, children }: { to: string; className: string; children: ReactNode }) {
+  const go = (event: MouseEvent) => {
+    const section = document.getElementById(to);
+    if (!section || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    section.scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
+    // As a real #link would: the keyboard carries on from there, and the address can be shared.
+    section.focus({ preventScroll: true });
+    window.history.replaceState(window.history.state, '', `#${to}`);
+  };
+  return (
+    <a href={`#${to}`} onClick={go} className={className}>
+      {children}
+    </a>
   );
 }
 
@@ -318,16 +356,16 @@ function SectionHead({ title, body }: { title: string; body?: string }) {
   );
 }
 
-function Phone({ src, alt, className = '', eager }: { src: string; alt: string; className?: string; eager?: boolean }) {
+function Phone({ clip, label, buttonClassName }: { clip: string; label: string; buttonClassName?: string }) {
   return (
-    <div className={`chrome-dark rounded-[2.2rem] bg-slate-900 p-2  ${className}`}>
-      <img
-        src={src}
-        alt={alt}
+    <div className="chrome-dark rounded-[2.2rem] bg-slate-900 p-2">
+      <Clip
+        name={clip}
+        label={label}
         width={SCREEN.width}
         height={SCREEN.height}
-        loading={eager ? 'eager' : 'lazy'}
-        className="block h-auto w-full rounded-[1.75rem] bg-paper"
+        className="rounded-[1.75rem]"
+        buttonClassName={buttonClassName}
       />
     </div>
   );
@@ -343,7 +381,7 @@ function Spotlight({
   title: string;
   body: string;
   points: string[];
-  screen: { src: string; alt: string };
+  screen: { clip: string; label: string };
   flip?: boolean;
 }): ReactNode {
   return (
@@ -362,8 +400,8 @@ function Spotlight({
         </ul>
       </div>
       <div className={`relative mx-auto w-full max-w-xs ${flip ? 'md:order-1' : ''}`}>
-        
-        <Phone src={screen.src} alt={screen.alt} className="relative" />
+        {/* On the corner of the frame, clear of the app’s own buttons. */}
+        <Phone {...screen} buttonClassName="-right-3 -bottom-3" />
       </div>
     </section>
   );

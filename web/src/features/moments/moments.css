@@ -97,3 +97,5 @@
   .moment, .moment[data-leaving] { animation: none; }
   .mv { animation-iteration-count: 1 !important; animation-delay: 0s !important; }
 }
+/* Played through: hold the parts that would loop for ever. */
+.scene-rest .mv { animation-play-state: paused; }
