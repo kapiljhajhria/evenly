@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   mayManageSettledTab,
   settleOf,
-  cleanTabBill, normalizeTab, planTabResettle, splitQtyFromName, tabExpenseFields, spreadTab, TabError, tabBreakdown, tabExpenses, tabSuggestions, upsertTabBill,
+  cleanTabBill, normalizeTab, planTabResettle, splitQtyFromName, tabExpenseFields, spreadTab, TabError, tabBreakdown, tabExpenses, tabRepeats, tabSuggestions, upsertTabBill,
   type TabBill,
 } from './tab.js';
 
@@ -170,6 +170,43 @@ describe('splitQtyFromName', () => {
     ['7Up', '7Up', 1],
   ])('reads %s', (input, name, qty) => {
     expect(splitQtyFromName(input)).toEqual({ name: qty === 1 ? input : name, qty });
+  });
+});
+
+describe('tabRepeats', () => {
+  const bills = [
+    bill({ id: 'a', date: '2026-12-01', items: [
+      { name: 'Kingfisher', category: 'drinks', pricePaise: 66000, qty: 3 },
+      { name: 'Fish thali', category: 'food', pricePaise: 38000 },
+      { name: 'Naan', category: 'food', pricePaise: 12000, qty: 2 },
+    ] }),
+    bill({ id: 'b', date: '2026-12-02', items: [
+      { name: 'kingfisher ', category: 'drinks', pricePaise: 48000, qty: 2 },
+      { name: 'Lime soda', category: 'drinks', pricePaise: 18000, qty: 2 },
+      { name: 'KINGFISHER', category: 'drinks', pricePaise: null },
+    ] }),
+  ];
+
+  it('adds up what was ordered more than once, most ordered first', () => {
+    expect(tabRepeats(bills)).toEqual([
+      { key: 'kingfisher', name: 'KINGFISHER', category: 'drinks', qty: 6, bills: 2, days: 2,
+        amountPaise: 114000, unpricedQty: 1, minUnitPaise: 22000, maxUnitPaise: 24000 },
+      // Two each: the costlier first. The single thali is left out.
+      { key: 'lime soda', name: 'Lime soda', category: 'drinks', qty: 2, bills: 1, days: 1,
+        amountPaise: 18000, unpricedQty: 0, minUnitPaise: 9000, maxUnitPaise: 9000 },
+      { key: 'naan', name: 'Naan', category: 'food', qty: 2, bills: 1, days: 1,
+        amountPaise: 12000, unpricedQty: 0, minUnitPaise: 6000, maxUnitPaise: 6000 },
+    ]);
+  });
+
+  it('uses what was really paid once settled, unpriced orders included', () => {
+    const { shares } = tabBreakdown(bills, 200000);
+    expect(tabRepeats(bills, shares)[0]).toMatchObject({ qty: 6, amountPaise: 66000 + 48000 + 18000 });
+  });
+
+  it('is empty when nothing repeats', () => {
+    expect(tabRepeats([])).toEqual([]);
+    expect(tabRepeats([bill({ items: [{ name: 'Tea', category: 'drinks', pricePaise: 2000 }] })])).toEqual([]);
   });
 });
 

@@ -5,7 +5,7 @@ import type { Expense, WithId } from '@app/shared';
 import {
   categoryInfo, cleanTabBill, mayManageSettledTab, settleOf, DEFAULT_TAB_CATEGORY, formatDate, formatPaise, formatTime, itemQty, localDateString,
   MAX_TAB_BILL_ITEMS, MAX_TAB_BILL_LABEL_LENGTH, MAX_TAB_BILLS, MAX_TAB_ITEM_NAME_LENGTH, MAX_TAB_ITEM_QTY,
-  paiseToDecimalString, parseRupeesToPaise, PRESET_CATEGORIES, pricedTotal, splitQtyFromName, tabBreakdown, tabExpenses, tabItems,
+  paiseToDecimalString, parseRupeesToPaise, PRESET_CATEGORIES, pricedTotal, splitQtyFromName, tabBreakdown, tabItemKey, tabExpenses, tabItems,
   tabSuggestions, upsertTabBill, type TabBill, type TabItem, type TabSuggestion,
 } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
@@ -21,7 +21,9 @@ import {
 } from './api.js';
 import { AmountBar, Figure } from '../group/GroupHero.js';
 import { tabDates } from './tabDates.js';
+import { OrderedView } from './OrderedView.js';
 import { RecheckView } from './Recheck.js';
+import { categoryColor, categoryTotals } from './tabCategories.js';
 
 const SELECT = `min-h-12 ${CONTROL}`;
 
@@ -46,7 +48,7 @@ export function TabPage() {
   const settledTab = tabs.find((t) => t.id === tabId && t.status === 'settled');
   const { expenses: groupExpenses, loading: expensesLoading } = useAllExpenses(settledTab ? groupId : undefined);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [mode, setMode] = useState<'log' | 'recheck'>('log');
+  const [mode, setMode] = useState<'log' | 'ordered' | 'recheck'>('log');
   const [addingMissed, setAddingMissed] = useState(false);
   // The dock's shortcut to the settle form steps aside once that form is on screen.
   const [settleSeen, setSettleSeen] = useState(false);
@@ -107,7 +109,7 @@ export function TabPage() {
       Add a slip that’s missing
     </Button>
   );
-  const switchTo = (next: 'log' | 'recheck') => {
+  const switchTo = (next: 'log' | 'ordered' | 'recheck') => {
     setMode(next);
     setEditingId(null);
     setAddingMissed(false);
@@ -144,12 +146,14 @@ export function TabPage() {
         <Segmented
           label="View"
           value={mode}
-          options={[['log', 'Bills'], ['recheck', 'Recheck']]}
+          options={[['log', 'Bills'], ['ordered', 'Most ordered'], ['recheck', 'Recheck']]}
           onChange={switchTo}
         />
       )}
 
-      {mode === 'recheck' && tab.bills.length > 0 ? (
+            {mode === 'ordered' && tab.bills.length > 0 ? (
+        <OrderedView tab={tab} />
+      ) : mode === 'recheck' && tab.bills.length > 0 ? (
         <RecheckView
           tab={tab}
           open={editable}
@@ -300,12 +304,12 @@ function PrintedAndTax({ printed, paid }: { printed: number; paid: number }) {
 function CategoryStrip({ items }: { items: readonly TabItem[] }) {
   const byCategory = categoryTotals(items);
   if (byCategory.length < 2) return null;
-  const color = (index: number) => `var(--person-${(index + 2) % 9})`;
+  
   return (
     <div className="space-y-2">
       <div aria-hidden className="flex h-3.5 gap-0.5 overflow-hidden rounded-[5px] bg-edge shadow-[0_0_0_2px_var(--color-edge)]">
         {byCategory.map(([category, paise], index) => (
-          <span key={category} className="min-w-1" style={{ flex: `${paise} 0 0`, background: color(index) }} />
+          <span key={category} className="min-w-1" style={{ flex: `${paise} 0 0`, background: categoryColor(index) }} />
         ))}
       </div>
       <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
@@ -314,7 +318,7 @@ function CategoryStrip({ items }: { items: readonly TabItem[] }) {
             <span
               aria-hidden
               className="size-2.5 rounded-[3px] shadow-[0_0_0_1.5px_var(--color-edge)]"
-              style={{ background: color(index) }}
+              style={{ background: categoryColor(index) }}
             />
             {categoryInfo(category).label} <span className="tabular font-bold">{rupees(paise)}</span>
           </li>
@@ -361,11 +365,7 @@ function Summary({ groupId, tab, open, canReopen }: { groupId: string; tab: TabW
   );
 }
 
-function categoryTotals(items: readonly TabItem[]): [string, number][] {
-  const totals = new Map<string, number>();
-  for (const item of items) totals.set(item.category, (totals.get(item.category) ?? 0) + (item.pricePaise ?? 0));
-  return [...totals].filter(([, paise]) => paise > 0).sort((a, b) => b[1] - a[1]);
-}
+
 
 interface DraftItem {
   key: number;
@@ -386,7 +386,6 @@ const draftItem = (item?: TabItem): DraftItem => ({
   priceRaw: item?.pricePaise ? paiseToDecimalString(Math.round(item.pricePaise / itemQty(item))) : '',
 });
 
-const nameKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');
 /** null when what was typed is not a whole number from 1 up. */
 const parseQty = (raw: string): number | null => {
   if (!raw.trim()) return 1;
@@ -425,7 +424,7 @@ function BillForm({
   const addItem = () => setItems((rows) => [...rows, { ...draftItem(), category: rows.at(-1)?.category ?? DEFAULT_TAB_CATEGORY }]);
   const removeItem = (key: number) => setItems((rows) => (rows.length > 1 ? rows.filter((r) => r.key !== key) : rows));
 
-  const byName = useMemo(() => new Map(suggestions.map((s) => [nameKey(s.name), s])), [suggestions]);
+  const byName = useMemo(() => new Map(suggestions.map((s) => [tabItemKey(s.name), s])), [suggestions]);
   const lines = items.map((row) => {
     const each = row.priceRaw.trim() ? parseRupeesToPaise(row.priceRaw) : null;
     // "2× Beer" typed with the quantity box left empty means two.
@@ -442,7 +441,7 @@ function BillForm({
 
   /** Typing a name ordered before brings its category and price along, unless a price is already in. */
   const typeName = (row: DraftItem, name: string) => {
-    const known = byName.get(nameKey(name));
+    const known = byName.get(tabItemKey(name));
     setItem(row.key, {
       name,
       ...(known && !row.priceRaw.trim()
@@ -454,7 +453,7 @@ function BillForm({
   /** One tap per order: a second tap on the same thing makes it two. */
   const addSuggestion = (s: TabSuggestion) =>
     setItems((rows) => {
-      const same = rows.find((row) => nameKey(row.name) === nameKey(s.name));
+      const same = rows.find((row) => tabItemKey(row.name) === tabItemKey(s.name));
       if (same) {
         return rows.map((row) => (row === same ? { ...row, qtyRaw: String((parseQty(row.qtyRaw) ?? 1) + 1) } : row));
       }
@@ -560,7 +559,7 @@ function BillForm({
               <p className="text-sm text-slate-500">Ordered before. Tap to add.</p>
               <ul className="flex flex-wrap gap-1.5">
                 {suggestions.slice(0, 8).map((s) => (
-                  <li key={nameKey(s.name)}>
+                  <li key={tabItemKey(s.name)}>
                     <button
                       type="button"
                       onClick={() => addSuggestion(s)}
@@ -576,7 +575,7 @@ function BillForm({
           )}
           <datalist id={`tab-items-${tab.id}`}>
             {suggestions.map((s) => (
-              <option key={nameKey(s.name)} value={s.name} />
+              <option key={tabItemKey(s.name)} value={s.name} />
             ))}
           </datalist>
           {items.map((row, i) => (

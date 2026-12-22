@@ -71,6 +71,7 @@ const FEATURES: { heading: string; items: [string, string][] }[] = [
       ['Price of one, times quantity', 'Enter what the menu says; items you ordered before are suggested with a tap.'],
       ['Recheck against the slips', 'Tick each line off against the paper bills; fix or add whatever doesn’t match.'],
       ['Tax shared fairly', 'Enter the total you paid; tax and service charge spread over the items in proportion.'],
+            ['Most ordered', 'Everything ordered more than once: how many, on how many bills, and what it all came to.'],
       ['Turns into expenses', 'Each day’s food, drinks and so on become expenses, each linked back to its tab.'],
       ['Undo or correct later', 'The payer or group creator can reopen a settled tab or fix a bill, and the expenses follow.'],
     ],

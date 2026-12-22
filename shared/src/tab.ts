@@ -359,6 +359,64 @@ export function tabExpenses(totalPaise: Paise, bills: readonly TabBill[]): TabEx
     });
 }
 
+/** One item under any spelling: case and spacing make no difference. */
+export const tabItemKey = (name: string): string => name.trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** Something ordered more than once on a tab. */
+export interface TabRepeat {
+  /** tabItemKey of its name. */
+  key: string;
+  /** The latest spelling and category. */
+  name: string;
+  category: string;
+  /** How many in all, over every bill. */
+  qty: number;
+  /** Bills and days it appears on. */
+  bills: number;
+  days: number;
+  amountPaise: Paise;
+  /** How many of `qty` were logged without a price. */
+  unpricedQty: number;
+  /** The printed price of one, lowest and highest; null if it was never priced. */
+  minUnitPaise: Paise | null;
+  maxUnitPaise: Paise | null;
+}
+
+/**
+ * Everything ordered more than once, most ordered first (the costlier first on
+ * a tie). Three beers on one bill count, as do one each on three days.
+ * Amounts are the printed prices, or `shares` of what was paid when given:
+ * one per item in tabItems order, as tabBreakdown returns them.
+ */
+export function tabRepeats(bills: readonly TabBill[], shares: readonly Paise[] | null = null): TabRepeat[] {
+  const seen = new Map<string, Omit<TabRepeat, 'bills' | 'days'> & { billIds: Set<string>; dates: Set<string> }>();
+  tabItems(bills).forEach(({ bill, item }, i) => {
+    // A day logged before items existed is a whole list in one name, not one item.
+    if (!item.name || item.name.length > MAX_TAB_ITEM_NAME_LENGTH) return;
+    const key = tabItemKey(item.name);
+    const qty = itemQty(item);
+    const unit = item.pricePaise !== null ? Math.round(item.pricePaise / qty) : null;
+    const prev = seen.get(key);
+    seen.set(key, {
+      key,
+      // Bills are in date order, so the last one seen is the latest.
+      name: item.name,
+      category: item.category,
+      qty: (prev?.qty ?? 0) + qty,
+      amountPaise: (prev?.amountPaise ?? 0) + (shares?.[i] ?? item.pricePaise ?? 0),
+      unpricedQty: (prev?.unpricedQty ?? 0) + (unit === null ? qty : 0),
+      minUnitPaise: unit === null ? (prev?.minUnitPaise ?? null) : Math.min(unit, prev?.minUnitPaise ?? unit),
+      maxUnitPaise: unit === null ? (prev?.maxUnitPaise ?? null) : Math.max(unit, prev?.maxUnitPaise ?? unit),
+      billIds: (prev?.billIds ?? new Set<string>()).add(bill.id),
+      dates: (prev?.dates ?? new Set<string>()).add(bill.date),
+    });
+  });
+  return [...seen.values()]
+    .filter((r) => r.qty > 1)
+    .sort((a, b) => b.qty - a.qty || b.amountPaise - a.amountPaise)
+    .map(({ billIds, dates, ...r }) => ({ ...r, bills: billIds.size, days: dates.size }));
+}
+
 /** Something ordered before, offered again so a daily coffee is one tap. */
 export interface TabSuggestion {
   name: string;
@@ -379,7 +437,7 @@ export function tabSuggestions(bills: readonly TabBill[], limit = 50): TabSugges
   for (const { bill, item } of tabItems(bills)) {
     // A day logged before items existed is a whole list in one name: nothing to offer again.
     if (!item.name || item.name.length > MAX_TAB_ITEM_NAME_LENGTH) continue;
-    const key = item.name.toLowerCase().replace(/\s+/g, ' ');
+    const key = tabItemKey(item.name);
     const when = `${bill.date} ${bill.time ?? ''}`;
     const prev = seen.get(key);
     const newer = !prev || when >= prev.latest;
