@@ -107,51 +107,29 @@ describe('how you are paid', () => {
     loading: false,
     legacy: false,
   });
-  /** The function runs a moment after the save. */
-  const shown = async (groupId: string, name: string | null) => {
-    let payTo: { name: string } | null | undefined;
-    for (let i = 0; i < 60; i += 1) {
-      const slot = (await getDocs(membersCol(groupId))).docs.find((d) => d.data()['uid'] === user.uid);
-      payTo = slot?.data()['payTo'];
-      if (payTo !== undefined && (payTo?.name ?? null) === name) return;
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
-    throw new Error(`expected ${name}, still ${JSON.stringify(payTo)}`);
-  };
+  const shown = async (groupId: string, currency: string) => payToIn(await saved(), groupId, currency)?.name ?? null;
 
-  it('puts the default in every group, and another or nothing where you say so', async () => {
-    const make = (name: string, currency: string) =>
-      createGroup({ name, currency, memberNames: ['Kunal'], uid: user.uid, displayName: 'Kunal', photoURL: null });
-    const [goa, rome] = await Promise.all([make('Goa', 'INR'), make('Rome', 'EUR')]);
-
+  it('uses the default in every group, and another or nothing where you say so', async () => {
     // From the old single UPI ID: the first save keeps it and takes it off the profile.
     await updateDoc(userDoc(user.uid), { upiId: upi.details });
     await saveMethod(user.uid, { ...NO_PAYMENTS, methods: [upi], defaultId: 'upi', loading: false, legacy: true }, bank);
     expect((await getDoc(userDoc(user.uid))).data()?.['upiId']).toBeNull();
-    await shown(goa, 'UPI');
-    await shown(rome, null);
+    expect(await shown('goa', 'INR')).toBe('UPI');
+    expect(await shown('rome', 'EUR')).toBeNull();
 
-    await setGroupMethod(user.uid, await saved(), rome, 'b');
-    await shown(rome, 'Bank transfer');
-    await shown(goa, 'UPI');
+    await setGroupMethod(user.uid, await saved(), 'rome', 'b');
+    expect(await shown('rome', 'EUR')).toBe('Bank transfer');
+    expect(await shown('goa', 'INR')).toBe('UPI');
 
     await setDefaultMethod(user.uid, await saved(), 'b');
-    await shown(goa, 'Bank transfer');
-    await setGroupMethod(user.uid, await saved(), goa, 'none');
-    await shown(goa, null);
-    await setGroupMethod(user.uid, await saved(), goa, null);
-    await shown(goa, 'Bank transfer');
+    expect(await shown('goa', 'INR')).toBe('Bank transfer');
+    await setGroupMethod(user.uid, await saved(), 'goa', 'none');
+    expect(await shown('goa', 'INR')).toBeNull();
+    await setGroupMethod(user.uid, await saved(), 'goa', null);
+    expect(await shown('goa', 'INR')).toBe('Bank transfer');
 
     await removeMethod(user.uid, await saved(), 'b');
-    await shown(goa, 'UPI');
-    await shown(rome, null);
-    expect(payToIn(await saved(), goa, 'INR')?.details).toBe('kunal@oksbi');
-  });
-
-  it('comes along to a group made later', async () => {
-    const later = await createGroup({
-      name: 'Later', currency: 'INR', memberNames: ['Kunal'], uid: user.uid, displayName: 'Kunal', photoURL: null,
-    });
-    await shown(later, 'UPI');
+    expect(await shown('goa', 'INR')).toBe('UPI');
+    expect(await shown('rome', 'EUR')).toBeNull();
   });
 });

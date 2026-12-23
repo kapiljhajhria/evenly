@@ -1,9 +1,8 @@
 /**
  * How a person can be paid. They keep a list only they can read
  * (users/{uid}/settings/payments), with one as the default and, where they
- * want, another one or none for a particular group. The onPaymentsWrite and
- * joinGroup functions copy the one that applies onto their member document in
- * each group, which is all the other members ever see.
+ * want, another one or none for a particular group. The getPayTo function
+ * shows the one that applies to someone who has to pay them, and nobody else.
  */
 import { isValidUpiId, normalizeUpiId } from './upi.js';
 
@@ -13,7 +12,7 @@ export const MAX_METHOD_DETAILS = 300;
 /** In `groups`: show nothing in that one. */
 export const PAY_TO_NOTHING = 'none';
 
-/** What the group sees. `details` is a UPI ID, or free text with one detail on each line. */
+/** What someone paying them sees. `details` is a UPI ID, or free text with one detail on each line. */
 export interface PayTo {
   kind: 'upi' | 'other';
   /** "UPI", "PayPal", "Bank transfer". */
@@ -34,6 +33,13 @@ export interface PaymentPrefs {
 }
 
 export const NO_PAYMENTS: PaymentPrefs = { methods: [], defaultId: null, groups: {} };
+
+/** A UPI ID saved on the profile before there were payment methods, as one. */
+export const fromUpiId = (upiId: string): PaymentPrefs => ({
+  methods: [{ id: 'upi', kind: 'upi', name: 'UPI', details: upiId }],
+  defaultId: 'upi',
+  groups: {},
+});
 
 /** Tidied up, or what is wrong with it. */
 export function checkPayTo(input: PayTo): { payTo: PayTo } | { error: string } {
@@ -75,7 +81,7 @@ export function readPaymentPrefs(data: unknown): PaymentPrefs {
 /** UPI moves rupees only. */
 export const worksIn = (method: PayTo, currency: string): boolean => method.kind !== 'upi' || currency === 'INR';
 
-/** What the members of a group are shown. A choice that no longer exists falls back to the default. */
+/** How they are paid in a group. A choice that no longer exists falls back to the default. */
 export function payToIn(prefs: PaymentPrefs, groupId: string, currency: string): PayTo | null {
   const choice = prefs.groups[groupId];
   if (choice === PAY_TO_NOTHING) return null;

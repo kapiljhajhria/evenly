@@ -1,17 +1,10 @@
 import { useState } from 'react';
 import type { Timestamp } from 'firebase/firestore';
-import type { Member, WithId } from '@app/shared';
+import { allInSummary, type Member, type WithId } from '@app/shared';
 import { Avatar, Card, ErrorNote, Heading, Switch } from '../../components/ui.js';
 import { setAllIn } from './api.js';
 
 type Members = WithId<Member<Timestamp>>[];
-
-/** Who has ticked "all my expenses are in", out of everyone who has joined. */
-export function allInSummary(members: Members): { confirmed: Members; joined: Members; everyone: boolean } {
-  const joined = members.filter((m) => m.uid !== null);
-  const confirmed = joined.filter((m) => Boolean(m.allInAt));
-  return { confirmed, joined, everyone: joined.length > 0 && confirmed.length === joined.length };
-}
 
 /**
  * The thing people actually argue about at settle-up time is not the maths
@@ -56,7 +49,7 @@ export function AllInCard({
         <p className="text-sm text-pretty text-slate-500">
           {everyone
             ? 'Everyone has confirmed their expenses are in.'
-            : 'Before anyone pays, each person ticks this once all their bills are added. Adding another expense clears your tick.'}
+            : 'Before anyone pays, each person ticks this once all their bills are added. Payment details open once half have. Adding another expense clears your tick.'}
         </p>
       </div>
 

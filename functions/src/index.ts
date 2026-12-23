@@ -2,7 +2,7 @@ export { getJoinInfo, joinGroup } from './joinGroup.js';
 export { onGroupCreated, onMemberCreated, onTabCreated } from './countCreates.js';
 export { onExpenseWrite } from './onExpenseWrite.js';
 export { updateExpense } from './updateExpense.js';
-export { onPaymentsWrite } from './payTo.js';
+export { getPayTo } from './payTo.js';
 export { removeMember } from './removeMember.js';
 export { deleteGroup } from './deleteGroup.js';
 export { autoClose } from './autoClose.js';

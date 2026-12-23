@@ -6,7 +6,6 @@
  * integer basis points (25.5% -> 2550). Nothing here is ever a float.
  */
 
-import type { PayTo } from './payTo.js';
 
 export type Uid = string;
 export type MemberId = string;
@@ -165,12 +164,6 @@ export interface Member<TS = TimestampLike> {
    * onExpenseWrite when they add another. Absent or null = not ticked.
    */
   allInAt?: TS | null;
-  /**
-   * How they want to be paid in this group; null = nothing to show. Only the
-   * functions write it (see payTo.ts). Absent on slots claimed before payment
-   * methods, whose owner may still have a `upiId` on their profile.
-   */
-  payTo?: PayTo | null;
 }
 
 export interface Expense<TS = TimestampLike> {

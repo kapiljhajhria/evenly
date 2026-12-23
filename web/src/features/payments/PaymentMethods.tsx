@@ -55,8 +55,8 @@ export function PaymentMethods({ uid }: { uid: string }) {
       <div>
         <Heading>How people pay you</Heading>
         <p className="text-sm text-pretty text-slate-500">
-          People who owe you can copy these details when they settle up. Each group sees only one: your default, or
-          another you pick in that group’s settings.
+          Private until someone owes you: only they can open these when settling up, not the whole group. They see one:
+          your default, or another you pick in that group’s settings.
         </p>
       </div>
       {mine.loading ? (

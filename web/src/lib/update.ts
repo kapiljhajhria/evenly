@@ -43,25 +43,36 @@ export async function lazy<T>(load: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Activate a waiting service worker (if any) and reload onto the new build. */
+/** Time to finish downloading a build on a slow phone. After this, reload anyway. */
+const UPDATE_WAIT_MS = 10_000;
+
+/**
+ * Puts the new service worker in charge. Watches the worker itself rather than
+ * `controllerchange`, which never fires in a tab no worker controls: one that
+ * was hard-refreshed.
+ */
+async function activateNewWorker(): Promise<void> {
+  const registration = await navigator.serviceWorker?.getRegistration();
+  if (!registration) return;
+  if (!registration.waiting && !registration.installing) await registration.update();
+  const worker = registration.waiting ?? registration.installing;
+  if (!worker) return;
+  await new Promise<void>((resolve) => {
+    const step = () => {
+      if (worker.state === 'installed') worker.postMessage({ type: 'SKIP_WAITING' });
+      else if (worker.state === 'activated' || worker.state === 'redundant') resolve();
+    };
+    worker.addEventListener('statechange', step);
+    step();
+  });
+}
+
+/** Move this window onto the new build. Always ends in a reload, whatever the worker does. */
 export async function applyUpdateAndReload(): Promise<void> {
-  try {
-    const registration = await navigator.serviceWorker?.getRegistration();
-    if (registration) {
-      if (!registration.waiting) await registration.update().catch(() => undefined);
-      const waiting = registration.waiting;
-      if (waiting) {
-        await new Promise<void>((resolve) => {
-          navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true });
-          waiting.postMessage({ type: 'SKIP_WAITING' });
-          // Belt and braces: never hang on a worker that does not answer.
-          setTimeout(resolve, 3000);
-        });
-      }
-    }
-  } catch {
-    // Fall through to the reload regardless.
-  }
+  await Promise.race([
+    activateNewWorker().catch(() => undefined),
+    new Promise((resolve) => setTimeout(resolve, UPDATE_WAIT_MS)),
+  ]);
   window.location.reload();
 }
 

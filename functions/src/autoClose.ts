@@ -26,6 +26,19 @@ const settledSince = (cutoffMs: number) =>
     .limit(BATCH_SIZE)
     .get();
 
+/**
+ * Payment details used to be copied onto member documents, which the whole
+ * group can read. Takes those copies off; once they are gone, finds nothing.
+ */
+async function removeCopiedPayTo(): Promise<void> {
+  const copies = await db.collectionGroup('members').where('payTo', '!=', null).limit(BATCH_SIZE).get();
+  if (copies.empty) return;
+  const batch = db.batch();
+  for (const doc of copies.docs) batch.update(doc.ref, { payTo: FieldValue.delete() });
+  await batch.commit();
+  logger.info('autoClose: removed copied payment details', { count: copies.size });
+}
+
 const ms = (value: unknown): number | null => (value instanceof Timestamp ? value.toMillis() : null);
 
 const factsOf = (group: Group<Timestamp>): LifecycleFacts => ({
@@ -77,6 +90,8 @@ export const autoClose = onSchedule(
   { schedule: 'every day 03:00', timeZone: 'Asia/Kolkata', timeoutSeconds: 300 },
   async () => {
     const now = Date.now();
+    // Its failure must not keep groups from closing.
+    await removeCopiedPayTo().catch((error: unknown) => logger.error('autoClose: payTo clean-up failed', { error }));
 
     // 1. Close what is due.
     const due = await settledSince(now - AUTO_CLOSE_QUIET_DAYS * DAY_MS);

@@ -41,9 +41,9 @@ To hit real Firebase instead, put your web app config in `web/.env.local`
 ## Tests
 
 ```bash
-npm test                 # pure logic in shared/ and web/ (664 tests, no emulator)
+npm test                 # pure logic in shared/ and web/ (676 tests, no emulator)
 npm run test:rules       # Firestore + Storage rules vs the emulators (251 tests)
-npm run test:integration # functions + real client modules (127 tests)
+npm run test:integration # functions + real client modules (132 tests)
 npm run test:all         # all of the above
 npm run typecheck        # all three workspaces
 ```
@@ -117,12 +117,15 @@ workspace-only version spec is unresolvable from the public registry.
   one change the recorder may make without owning the expense. On a payment
   only the receiver may confirm (`mayConfirmExpense`), not even the group
   creator; if anyone else then changes the amount, it needs confirming again.
-- **Clients never write a member's `payTo`.** People keep their payment methods
-  in `users/{uid}/settings/payments`, which only they can read: a list, a
-  default, and a different choice for any group. `onPaymentsWrite` and
-  `joinGroup` copy the one that applies onto their member slot, so a group sees
-  one method and nobody can put their own details on someone else. The old
-  `upiId` on the profile is only read for people who haven't saved a method since.
+- **Payment details go only to someone who has to pay.** People keep their
+  payment methods in `users/{uid}/settings/payments`, which only they can read:
+  a list, a default, and a different choice for any group. The `getPayTo`
+  callable returns the one that applies, and only when Settle up asks the caller
+  to pay that person and at least half of those who joined have ticked "all my
+  expenses are in" (`allInSummary`). Never copy details onto a document the group
+  can read: hiding them in the app would not hide them. `autoClose` removes the
+  `payTo` copies older versions left on member slots. The old `upiId` on the
+  profile is only read for people who haven't saved a method since.
 - **A trip lasts from its first expense to its last.** Never from when the group
   was made, settled or closed. `tripDays` leaves out anything more than a week
   apart from the rest (an early booking) and guesses which groups are trips; the

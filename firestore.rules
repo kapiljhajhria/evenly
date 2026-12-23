@@ -71,9 +71,9 @@ service cloud.firestore {
                   && request.resource.data.upiId.matches('^[a-zA-Z0-9][a-zA-Z0-9._-]+@[a-zA-Z][a-zA-Z0-9]+$')));
       }
 
-      // Display name + avatar of people you share groups with. One at a time,
-      // by uid: a list would hand anyone who signs up every user there is.
-      allow get: if isSignedIn();
+      // Yours alone: groups show the name and photo on the member slot, and an
+      // old profile may still hold a UPI ID.
+      allow get: if isSignedIn() && uid() == userId;
       allow create: if isSignedIn() && uid() == userId && validProfile()
         && request.resource.data.keys().hasOnly(['displayName', 'photoURL', 'upiId', 'createdAt']);
       // createdAt is set once, at create.
@@ -128,9 +128,9 @@ service cloud.firestore {
     }
 
     // How you are paid, and where you want something other than the default.
-    // Yours alone: group-mates see only the method that applies to their group,
-    // copied onto your member slot by onPaymentsWrite, which also checks each
-    // method (rules cannot go through a list).
+    // Yours alone: the getPayTo function shows the method that applies to a
+    // group-mate who owes you, and checks each one (rules cannot go through a
+    // list).
     match /users/{userId}/settings/payments {
       allow read: if isSignedIn() && uid() == userId;
       allow create, update: if isSignedIn() && uid() == userId

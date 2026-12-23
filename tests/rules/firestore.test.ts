@@ -62,11 +62,13 @@ describe('users: your own profile', () => {
     await assertFails(updateDoc(doc(as(ALICE), 'users', ALICE), { createdAt: Timestamp.now() }));
   });
 
-  it('blocks profile reads when signed out', async () => {
+  it('blocks profile reads by anyone else, signed in or out', async () => {
     await env.withSecurityRulesDisabled(async (context) => {
       await setDoc(doc(context.firestore(), 'users', ALICE), profile());
     });
     await assertFails(getDoc(doc(anon(), 'users', ALICE)));
+    await assertFails(getDoc(doc(as(BOB), 'users', ALICE)));
+    await assertSucceeds(getDoc(doc(as(ALICE), 'users', ALICE)));
   });
 });
 
@@ -1302,8 +1304,8 @@ describe('misuse', () => {
     await assertSucceeds(updateDoc(doc(as(ALICE), 'groups', GROUP_ID), { defaultSplit: null }));
   });
 
-  it('shows one profile by uid, never the list of everyone', async () => {
-    await assertSucceeds(getDoc(doc(as(ALICE), 'users', BOB)));
+  it("shows nobody else's profile, nor the list of everyone", async () => {
+    await assertFails(getDoc(doc(as(ALICE), 'users', BOB)));
     await assertFails(getDocs(collection(as(ALICE), 'users')));
   });
 

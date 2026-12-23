@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { applyUpdateAndReload } from '../lib/update.js';
 import { detectPlatform, isStandalonePwa, updateSteps } from '../lib/platform.js';
 import { Button } from './ui.js';
 
@@ -30,7 +31,6 @@ export function UpdateTicker() {
 
   const {
     needRefresh: [needRefresh, setNeedRefresh],
-    updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;
@@ -65,7 +65,9 @@ export function UpdateTicker() {
             busy={updating}
             onClick={() => {
               setUpdating(true);
-              void updateServiceWorker(true);
+              // Not the plugin's updateServiceWorker: it never reloads a tab that
+              // was hard-refreshed, and the button spins for good.
+              void applyUpdateAndReload();
             }}
             className="min-h-11 shrink-0 px-4 text-sm"
           >

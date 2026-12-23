@@ -7,7 +7,7 @@ import { setGroupMethod, useMyPayments } from './prefs.js';
 const DEFAULT = 'default';
 const summary = (method: PaymentMethod): string => method.details.split('\n').join(', ');
 
-/** Which of your payment methods the members of this group see. */
+/** Which of your payment methods people who owe you in this group see. */
 export function GroupPayTo({ uid, groupId, currency }: { uid: string; groupId: string; currency: string }) {
   const mine = useMyPayments();
   const [error, setError] = useState<string | null>(null);
@@ -43,9 +43,12 @@ export function GroupPayTo({ uid, groupId, currency }: { uid: string; groupId: s
   return (
     <Card className="space-y-2">
       <Heading aside="only you">How this group pays you</Heading>
+      <p className="text-sm text-pretty text-slate-500">
+        Only someone who owes you here can open it, once half the group has ticked that their expenses are in.
+      </p>
       {usual ? (
         <fieldset>
-          <legend className="sr-only">What the members of this group see</legend>
+          <legend className="sr-only">What people who owe you in this group see</legend>
           {options.map((option) => (
             <label key={option.value} className="flex min-h-14 cursor-pointer items-center gap-3 py-2">
               <input

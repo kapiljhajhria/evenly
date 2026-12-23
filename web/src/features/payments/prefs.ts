@@ -1,11 +1,11 @@
 import { deleteField, onSnapshot, writeBatch } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
 import {
-  NO_PAYMENTS, payToIn, readPaymentPrefs, type Member, type PaymentMethod, type PaymentPrefs, type PayTo, type UserDoc,
+  fromUpiId, NO_PAYMENTS, readPaymentPrefs, type PaymentMethod, type PaymentPrefs, type PayTo, type UserDoc,
 } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useLive, type Source } from '../../hooks/live.js';
-import { useUpiIds } from '../../hooks/useUpiIds.js';
-import { db } from '../../lib/firebase.js';
+import { db, functions } from '../../lib/firebase.js';
 import { paymentPrefsDoc, userDoc } from '../../lib/paths.js';
 
 export interface MyPayments extends PaymentPrefs {
@@ -15,13 +15,6 @@ export interface MyPayments extends PaymentPrefs {
 }
 
 const LOADING: MyPayments = { ...NO_PAYMENTS, loading: true, legacy: false };
-
-/** A UPI ID saved before there were payment methods, as one. */
-const fromUpiId = (upiId: string): PaymentPrefs => ({
-  methods: [{ id: 'upi', kind: 'upi', name: 'UPI', details: upiId }],
-  defaultId: 'upi',
-  groups: {},
-});
 
 const paymentsSource = (uid: string): Source<MyPayments> => ({
   key: `payments/${uid}`,
@@ -54,10 +47,7 @@ export function useMyPayments(): MyPayments {
   return useLive(user ? paymentsSource(user.uid) : null, LOADING);
 }
 
-/**
- * The first save also takes the old UPI ID off the profile, which anyone
- * signed in may read. The onPaymentsWrite function then updates your groups.
- */
+/** The first save also takes the old UPI ID off the profile. */
 function save(uid: string, mine: MyPayments, change: { methods?: PaymentMethod[]; defaultId?: string | null; groups?: object }): Promise<void> {
   const batch = writeBatch(db);
   batch.set(paymentPrefsDoc(uid), { methods: mine.methods, defaultId: mine.defaultId, ...change }, { merge: true });
@@ -83,20 +73,5 @@ export const setDefaultMethod = (uid: string, mine: MyPayments, id: string) => s
 export const setGroupMethod = (uid: string, mine: MyPayments, groupId: string, choice: string | null) =>
   save(uid, mine, { groups: { [groupId]: choice ?? deleteField() } });
 
-/**
- * How each member wants to be paid here, by member id; null when they have
- * nothing to show, absent while that is not known yet.
- */
-export function usePayTo(members: { id: string; uid: Member['uid']; payTo?: PayTo | null }[], groupId: string, currency: string): Record<string, PayTo | null> {
-  // Slots from before payment methods: the UPI ID may still be on the profile.
-  const old = members.filter((m) => m.uid !== null && m.payTo === undefined).map((m) => m.uid!);
-  const upiIds = useUpiIds(currency === 'INR' ? old : []);
-  const found: Record<string, PayTo | null> = {};
-  for (const { id, uid, payTo } of members) {
-    if (uid === null) found[id] = null;
-    else if (payTo !== undefined) found[id] = payTo;
-    else if (currency !== 'INR') found[id] = null;
-    else if (uid in upiIds) found[id] = upiIds[uid] ? payToIn(fromUpiId(upiIds[uid]), groupId, currency) : null;
-  }
-  return found;
-}
+/** How to pay one member. Refused unless you owe them and enough of the group has its expenses in. */
+export const getPayTo = httpsCallable<{ groupId: string; memberId: string }, { payTo: PayTo | null }>(functions, 'getPayTo');

@@ -169,7 +169,7 @@ but two of them cost money if you get them wrong.
 | `deploy:rules` | Cloud Storage needs an IAM Role to use cross-service rules. Grant the new role? | **Yes** | `storage.rules` calls `firestore.get()` to check group membership. Without the role, every receipt upload is denied. |
 | `deploy:functions` | API `[…]` not enabled. Enable and retry? | **Yes** | Repeats for Cloud Build, Artifact Registry, Cloud Run, Eventarc, Pub/Sub and Cloud Scheduler. All are required. |
 | `deploy:functions` | How many days do you want to keep container images before they're deleted? `(1)` | **`1`** | See below — this is the only line item likely to show up on your bill. |
-| `deploy:functions` | Functions found in your project but not in local source. Proceed with deletion? | **No**, unless you deleted them on purpose | Answering yes removes live functions. |
+| `deploy:functions` | Functions found in your project but not in local source. Proceed with deletion? | **No**, unless you deleted them on purpose | Answering yes removes live functions. `onPaymentsWrite` was removed on purpose: say yes to that one, or it keeps copying payment details where the whole group can read them. |
 
 ### The container image cleanup prompt
 

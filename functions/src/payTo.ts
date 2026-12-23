@@ -1,37 +1,55 @@
 import type { Timestamp } from 'firebase-admin/firestore';
-import { onDocumentWritten } from 'firebase-functions/v2/firestore';
-import { groupCurrency, payToIn, readPaymentPrefs, type Group } from '@app/shared';
-import { db, groupRef } from './common.js';
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import {
+  allInSummary, fromUpiId, groupCurrency, NO_PAYMENTS, pairDebts, pairwiseDebts, paymentPlan, payToIn, readPaymentPrefs,
+  type Expense, type Group, type Member, type PaymentPrefs, type PayTo, type UserDoc,
+} from '@app/shared';
+import { guardCall } from './abuse.js';
+import { db, expensesRef, groupRef, membersRef } from './common.js';
 
-export const paymentsRef = (uid: string) => db.collection('users').doc(uid).collection('settings').doc('payments');
+async function paymentPrefsOf(uid: string): Promise<PaymentPrefs> {
+  const user = db.collection('users').doc(uid);
+  const [payments, profile] = await db.getAll(user.collection('settings').doc('payments'), user);
+  if (payments!.exists) return readPaymentPrefs(payments!.data());
+  // From before payment methods, and not saved since.
+  const upiId = (profile!.data() as UserDoc | undefined)?.upiId;
+  return upiId ? fromUpiId(upiId) : NO_PAYMENTS;
+}
 
 /**
- * Someone changed how they are paid: put the method that now applies on their
- * member document in every group. It reads the settings again inside the
- * transaction, so two quick changes cannot finish in the wrong order, and is
- * retried on failure, since old details would send money to the wrong place.
+ * How to pay one member. The only way anyone sees another person's payment
+ * details, so it is refused unless the caller has a reason to: Settle up asks
+ * them to pay that person, and enough of the group has ticked that their
+ * expenses are in. Null when that person has nothing to show here.
  */
-export const onPaymentsWrite = onDocumentWritten(
-  { document: 'users/{uid}/settings/payments', retry: true },
-  async (event) => {
-    const { uid } = event.params;
-    await db.runTransaction(async (tx) => {
-      const prefs = readPaymentPrefs((await tx.get(paymentsRef(uid))).data());
-      const slots = (await tx.get(db.collectionGroup('members').where('uid', '==', uid))).docs;
-      if (slots.length === 0) return;
-      const groupIds = slots.map((slot) => slot.ref.parent.parent!.id);
-      const groups = await tx.getAll(...groupIds.map(groupRef));
-      slots.forEach((slot, i) => {
-        const group = groups[i]!.data() as Group<Timestamp> | undefined;
-        if (!group) return;
-        const payTo = payToIn(prefs, groupIds[i]!, groupCurrency(group));
-        const now = slot.get('payTo');
-        if (now !== undefined && JSON.stringify(fields(now)) === JSON.stringify(fields(payTo))) return;
-        tx.update(slot.ref, { payTo });
-      });
-    });
-  },
-);
+export const getPayTo = onCall(async (request): Promise<{ payTo: PayTo | null }> => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  const { uid } = request.auth;
+  await guardCall(uid);
+  const { groupId, memberId } = (request.data ?? {}) as { groupId?: unknown; memberId?: unknown };
+  if (typeof groupId !== 'string' || groupId === '' || typeof memberId !== 'string' || memberId === '') {
+    throw new HttpsError('invalid-argument', 'groupId and memberId are required.');
+  }
 
-/** Firestore gives a map's keys back in its own order. */
-const fields = (payTo: { kind: string; name: string; details: string } | null) => payTo && [payTo.kind, payTo.name, payTo.details];
+  const [groupSnap, memberSnaps] = await Promise.all([groupRef(groupId).get(), membersRef(groupId).get()]);
+  const group = groupSnap.data() as Group<Timestamp> | undefined;
+  const members = memberSnaps.docs.map((doc) => ({ id: doc.id, ...(doc.data() as Member<Timestamp>) }));
+  const me = members.find((m) => m.uid === uid);
+  if (!group || !me) throw new HttpsError('permission-denied', 'You are not in this group.');
+  if (group.status !== 'active') throw new HttpsError('failed-precondition', 'This group is closed.');
+  if (!allInSummary(members).ready) {
+    throw new HttpsError('failed-precondition', 'Not enough people have confirmed that their expenses are in yet.');
+  }
+
+  // Groups older than `pairs` get it with their next expense.
+  const debts = group.pairs
+    ? pairDebts(group.pairs)
+    : pairwiseDebts((await expensesRef(groupId).get()).docs.map((doc) => doc.data() as Expense<Timestamp>));
+  const plan = paymentPlan({ balances: group.balances ?? {}, debts, simplify: group.simplifyDebts === true });
+  if (!plan.some((t) => t.from === me.id && t.to === memberId)) {
+    throw new HttpsError('permission-denied', 'You can see how to pay someone only when you owe them.');
+  }
+
+  const receiverUid = members.find((m) => m.id === memberId)?.uid;
+  return { payTo: receiverUid ? payToIn(await paymentPrefsOf(receiverUid), groupId, groupCurrency(group)) : null };
+});

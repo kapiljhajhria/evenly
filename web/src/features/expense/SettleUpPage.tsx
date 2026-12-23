@@ -1,11 +1,10 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { localDateString, localTimeString, paymentPlan } from '@app/shared';
+import { allInSummary, localDateString, localTimeString, paymentPlan, payToIn, type PayTo } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
 import { OFFLINE_HINT, useOnline } from '../../hooks/useOnline.js';
 import { useGroup, useMembers } from '../../hooks/useGroup.js';
 import { useDirectDebts } from '../../hooks/useDebts.js';
-import { allInSummary } from '../group/AllInCard.js';
 import { celebrate } from '../moments/moments.js';
 import { addSettlement } from './api.js';
 import { ChevronIcon, AppShell } from '../../components/Layout.js';
@@ -15,7 +14,7 @@ import {
 import { usePersonStyle } from '../../components/people.js';
 import { paymentWarning } from './payment.js';
 import { PayDetails } from '../payments/PayDetails.js';
-import { useMyPayments, usePayTo } from '../payments/prefs.js';
+import { getPayTo, useMyPayments } from '../payments/prefs.js';
 import { PaymentAmountField } from './PaymentAmountField.js';
 import { emptyRow, parseRows, type PartRow } from './parts.js';
 import { ReceiptField } from '../receipt/ReceiptPicker.js';
@@ -45,13 +44,12 @@ export function SettleUpPage() {
   const { members } = useMembers(groupId);
   const { debts } = useDirectDebts(groupId, group);
   const upi = money.currency === 'INR';
-  const payToOf = usePayTo(members, groupId ?? '', money.currency);
   const myPayments = useMyPayments();
   const [busy, setBusy] = useState<string | null>(null);
   /** Which suggestion (or 'custom') is showing its "has this been paid?" question. */
   const [confirming, setConfirming] = useState<string | null>(null);
-  /** The suggestion whose payment details are open. */
-  const [paying, setPaying] = useState<string | null>(null);
+  /** Payment details asked for so far, by member id; null when they have none to show. */
+  const [payToOf, setPayToOf] = useState<Record<string, PayTo | null>>({});
   const online = useOnline();
   const [error, setError] = useState<string | null>(null);
 
@@ -139,6 +137,19 @@ export function SettleUpPage() {
     }
   };
 
+  const showPayTo = async (memberId: string) => {
+    setBusy(`pay-${memberId}`);
+    setError(null);
+    try {
+      const { data } = await getPayTo({ groupId, memberId });
+      setPayToOf((known) => ({ ...known, [memberId]: data.payTo }));
+    } catch (err) {
+      setError((err as Error).message || 'Could not get their payment details.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!canRecord) return;
@@ -169,8 +180,10 @@ export function SettleUpPage() {
     const key = `${transfer.from}-${transfer.to}`;
     const asking = confirming === key;
     const receiver = members.find((m) => m.id === transfer.to);
-    // Undefined until it is known, so "ask them" never flashes up first.
-    const payTo = transfer.from === myMemberId ? payToOf[transfer.to] : undefined;
+    // Undefined until asked for.
+    const iPay = transfer.from === myMemberId;
+    const payTo = !iPay ? undefined : receiver?.uid === null ? null : payToOf[transfer.to];
+    const canAsk = iPay && payTo === undefined && allIn.ready;
     return (
       <li key={key} className="space-y-3 border-t border-slate-200 py-4 first:border-t-0 first:pt-0">
           <DebtBar
@@ -181,8 +194,17 @@ export function SettleUpPage() {
             }`}
             amount={money(transfer.amountPaise)}
           />
-          {payTo && paying === key && (
+          {payTo && (
             <PayDetails payTo={payTo} name={receiver?.name ?? 'them'} amountPaise={transfer.amountPaise} />
+          )}
+          {iPay && payTo === undefined && !allIn.ready && (
+            <p className="text-sm text-pretty text-slate-600">
+              How to pay {receiver?.name ?? 'them'} shows here once {allIn.needed} of {allIn.joined.length} people have{' '}
+              <Link to={`/group/${groupId}`} className="font-medium underline underline-offset-2">
+                ticked that their expenses are in
+              </Link>
+              . So far {allIn.confirmed.length} {allIn.confirmed.length === 1 ? 'has' : 'have'}.
+            </p>
           )}
           {payTo === null && receiver && (
             <p className="text-sm text-pretty text-slate-600">
@@ -194,13 +216,15 @@ export function SettleUpPage() {
           )}
           {!asking && (
             <div className="flex flex-wrap gap-2">
-              {payTo && paying !== key && (
+              {canAsk && (
                 <button
                   type="button"
-                  onClick={() => setPaying(key)}
-                  className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center rounded-btn bg-emerald-600 px-4 text-base font-bold break-words text-on-tone hover:bg-emerald-700"
+                  disabled={busy !== null || !online}
+                  aria-busy={busy === `pay-${transfer.to}`}
+                  onClick={() => void showPayTo(transfer.to)}
+                  className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center rounded-btn bg-emerald-600 px-4 text-base font-bold break-words text-on-tone hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  Pay via {payTo.name}
+                  {busy === `pay-${transfer.to}` ? 'Getting details…' : `How to pay ${receiver?.name ?? 'them'}`}
                 </button>
               )}
               <Button
@@ -215,7 +239,7 @@ export function SettleUpPage() {
                 type="button"
                 onClick={() => prefill(transfer.from, transfer.to, transfer.amountPaise)}
                 aria-label="Record a different amount, or add a screenshot"
-                className={`min-h-12 text-base font-semibold text-brand-600 underline underline-offset-4 ${payTo ? 'w-full' : 'flex-1'}`}
+                className={`min-h-12 text-base font-semibold text-brand-600 underline underline-offset-4 ${canAsk ? 'w-full' : 'flex-1'}`}
               >
                 Edit, add screenshot
               </button>
@@ -281,14 +305,14 @@ export function SettleUpPage() {
                   )}
                 </p>
               )}
-              {!myPayments.loading && mine.some((t) => t.to === myMemberId) && payToOf[myMemberId ?? ''] === null && (
+              {!myPayments.loading && mine.some((t) => t.to === myMemberId) && payToIn(myPayments, groupId, money.currency) === null && (
                 <p className="px-1 text-sm text-pretty text-slate-500">
                   People who owe you see no way to pay you here.{' '}
                   <Link
                     to={myPayments.methods.length > 0 ? `/group/${groupId}/settings` : '/profile'}
                     className="text-brand-600 underline underline-offset-2"
                   >
-                    {myPayments.methods.length > 0 ? 'Choose what this group sees' : 'Add how you’d like to be paid'}
+                    {myPayments.methods.length > 0 ? 'Choose what they see' : 'Add how you’d like to be paid'}
                   </Link>
                 </p>
               )}
