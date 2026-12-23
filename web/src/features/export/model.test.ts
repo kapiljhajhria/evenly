@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { setMoneyLocale } from '@app/shared';
 import {
   buildExport,
   exportFileName,
@@ -34,6 +35,7 @@ const expense = (overrides: Partial<ExportExpense> = {}): ExportExpense => ({
 
 const input = (overrides: Partial<ExportInput> = {}): ExportInput => ({
   groupName: 'Goa trip',
+  currency: 'INR',
   closed: false,
   members,
   balances: { 'm-a': 15000, 'm-b': -15000 },
@@ -44,13 +46,24 @@ const input = (overrides: Partial<ExportInput> = {}): ExportInput => ({
 
 describe('pdf formatting', () => {
   it('uses ₹ with the embedded font', () => {
-    expect(pdfMoney(123456, true)).toBe('₹1,234.56');
+    expect(pdfMoney(123456, 'INR', true)).toBe('₹1,234.56');
   });
 
   it('spells the currency out without it, because Helvetica has no rupee glyph', () => {
-    expect(pdfMoney(123456)).toBe('Rs 1,234.56');
-    expect(pdfMoney(5)).toBe('Rs 0.05');
-    expect(pdfMoney(123456)).not.toContain('₹');
+    expect(pdfMoney(123456, 'INR')).toBe('Rs 1,234.56');
+    expect(pdfMoney(5, 'INR')).toBe('Rs 0.05');
+    expect(pdfMoney(123456, 'INR')).not.toContain('₹');
+  });
+
+  it('writes other currencies their own way, by code when the font cannot draw the sign', () => {
+    expect(pdfMoney(123450, 'EUR', true)).toBe('€1,234.50');
+    expect(pdfMoney(123450, 'EUR')).toBe('EUR 1234.50');
+    expect(pdfMoney(1234, 'JPY', true)).toBe('¥1,234');
+    setMoneyLocale('de-DE');
+    expect(pdfMoney(123450, 'EUR', true)).toBe('1.234,50 €');
+    setMoneyLocale('ar-EG');
+    expect(pdfMoney(123450, 'EGP', true)).toBe('EGP 1234.50');
+    setMoneyLocale('en');
   });
 
   it('formats dates like the app list, without depending on locale or timezone', () => {
@@ -125,7 +138,7 @@ describe('buildExport', () => {
   });
 
   it('prints ₹ when the PDF has a font for it, and keeps ZIP names plain', () => {
-    const model = buildExport(input({ rupeeSign: true, expenses: [expense({ receiptPath: 'receipts/g/a.webp' })] }));
+    const model = buildExport(input({ currencySigns: true, expenses: [expense({ receiptPath: 'receipts/g/a.webp' })] }));
     expect(model.ledgerRows[0]![3]).toBe('₹300.01');
     expect(model.ledgerRows[0]![4]).toBe('Asha ₹150.01\nBilal ₹150.00');
     expect(model.balanceRows[0]).toEqual(['Asha', 'is owed ₹150.00']);

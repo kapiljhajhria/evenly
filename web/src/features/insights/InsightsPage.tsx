@@ -2,17 +2,20 @@ import { useMemo, useState } from 'react';
 
 import type { Timestamp } from 'firebase/firestore';
 import type { CategorySpend, DaySpend, InsightRange, Insights, Member, MemberSpend, WithId } from '@app/shared';
-import { computeInsights, filterToRange, rangeSteps, formatDate, formatPaise } from '@app/shared';
+import { computeInsights, filterToRange, rangeSteps, formatDate,
+} from '@app/shared';
 
 import { useAllExpenses } from '../../hooks/useExpenses.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
 
-import { Avatar, Card, EmptyState, ErrorNote, Loading, rupees } from '../../components/ui.js';
+import { Avatar, Card, EmptyState, ErrorNote, Loading,
+} from '../../components/ui.js';
 import { useGroupContext } from '../group/GroupShell.js';
 import { dayLabel } from '../expense/days.js';
 import { CategoryBreakdown, SectionTitle, Stat } from './parts.js';
 import { PlacesSection } from './PlacesSection.js';
 import { TimeRange } from './TimeRange.js';
+import { useMoney } from '../../lib/money.js';
 
 /**
  * Where the group's money went: by person, by category, by day — for the
@@ -176,6 +179,7 @@ function Hero({
   activeCategory: CategorySpend | null;
   onClearCategory: () => void;
 }) {
+  const money = useMoney();
   const perDay = insights.spanDays > 0 ? Math.round(insights.totalPaise / insights.spanDays) : 0;
   const eyebrow = scopeName === null ? 'Group spent' : isMe ? 'Your share' : `${scopeName}'s share`;
   const fraction = groupTotal ? Math.round((insights.totalPaise / groupTotal) * 100) : null;
@@ -186,7 +190,7 @@ function Hero({
         <div className="min-w-0">
           <p className="text-base font-semibold">{eyebrow}</p>
           <p className="tabular mt-0.5 text-[clamp(3rem,15vw,4rem)] leading-none font-extrabold tracking-tight">
-            {rupees(insights.totalPaise)}
+            {money(insights.totalPaise)}
           </p>
           {activeCategory && (
             <button
@@ -203,11 +207,11 @@ function Hero({
 
         <dl className="grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:flex sm:gap-x-10">
           {scopeName !== null && (
-            <Stat label={isMe ? 'You paid' : `${scopeName} paid`} value={rupees(insights.paidPaise)} />
+            <Stat label={isMe ? 'You paid' : `${scopeName} paid`} value={money(insights.paidPaise)} />
           )}
           {fraction !== null && <Stat label="Of the group's spend" value={`${fraction}%`} />}
           <Stat label={insights.count === 1 ? 'Expense' : 'Expenses'} value={String(insights.count)} />
-          {insights.spanDays > 1 && <Stat label="Per day, on average" value={rupees(perDay)} />}
+          {insights.spanDays > 1 && <Stat label="Per day, on average" value={money(perDay)} />}
         </dl>
       </div>
 
@@ -244,6 +248,7 @@ function MemberBreakdown({
   /** Payments between members exist, so paid vs share is not the live balance. */
   hasSettlements: boolean;
 }) {
+  const money = useMoney();
   const visible = members.filter((m) => m.paidPaise > 0 || m.sharePaise > 0);
   const max = Math.max(1, ...visible.map((m) => Math.max(m.sharePaise, m.paidPaise)));
   const width = (paise: number) => `${Math.max((paise / max) * 100, paise > 0 ? 2 : 0)}%`;
@@ -287,7 +292,7 @@ function MemberBreakdown({
                         <span
                           className={`tabular shrink-0 text-base font-bold ${gap > 0 ? 'text-red-600' : gap < 0 ? 'text-emerald-600' : 'text-slate-400'}`}
                         >
-                          {gap > 0 ? `owes ${rupees(gap)}` : gap < 0 ? `is owed ${rupees(-gap)}` : 'even'}
+                          {gap > 0 ? `owes ${money(gap)}` : gap < 0 ? `is owed ${money(-gap)}` : 'even'}
                         </span>
                       )}
                     </span>
@@ -296,12 +301,12 @@ function MemberBreakdown({
                       <span aria-hidden className="block h-3 rounded-sm bg-track">
                         <span className="block h-full rounded-sm bg-bar transition-[width]" style={{ width: width(m.paidPaise) }} />
                       </span>
-                      <span className="tabular w-20 text-right font-bold">{rupees(m.paidPaise)}</span>
+                      <span className="tabular w-20 text-right font-bold">{money(m.paidPaise)}</span>
                       <span className="text-slate-500">Share</span>
                       <span aria-hidden className="block h-3 rounded-sm bg-track">
                         <span className="block h-full rounded-sm bg-slate-400 transition-[width]" style={{ width: width(m.sharePaise) }} />
                       </span>
-                      <span className="tabular w-20 text-right text-slate-700">{rupees(m.sharePaise)}</span>
+                      <span className="tabular w-20 text-right text-slate-700">{money(m.sharePaise)}</span>
                     </span>
                   </span>
                 </button>
@@ -343,6 +348,7 @@ function DayBreakdown({
   dateFormat: Parameters<typeof formatDate>[1];
   perPerson: boolean;
 }) {
+  const money = useMoney();
   const [open, setOpen] = useState<string | null>(null);
   if (days.length === 0) {
     return (
@@ -359,7 +365,7 @@ function DayBreakdown({
     <Card className="space-y-4">
       <SectionTitle
         title="Day by day"
-        hint={`Busiest: ${formatDate(busiest.date, dateFormat)} (${shortWeekday(busiest.date)}), ${rupees(busiest.paise)}.`}
+        hint={`Busiest: ${formatDate(busiest.date, dateFormat)} (${shortWeekday(busiest.date)}), ${money(busiest.paise)}.`}
       />
       {days.length > 1 && (
         <DayChart days={days} selected={open} onSelect={(date) => setOpen(date)} dateFormat={dateFormat} />
@@ -387,7 +393,7 @@ function DayBreakdown({
                   </span>
                 </span>
                 <span className="text-right">
-                  <span className="tabular block text-lg font-bold">{rupees(day.paise)}</span>
+                  <span className="tabular block text-lg font-bold">{money(day.paise)}</span>
                   <span className="block text-sm text-slate-500">
                     {day.count} {day.count === 1 ? 'expense' : 'expenses'}
                   </span>
@@ -429,6 +435,7 @@ function DayBreakdown({
 }
 
 function BreakdownList({ title, rows }: { title: string; rows: { key: string; label: string; paise: number }[] }) {
+  const money = useMoney();
   return (
     <div>
       <p className="mb-1 text-sm font-semibold text-slate-500">{title}</p>
@@ -436,7 +443,7 @@ function BreakdownList({ title, rows }: { title: string; rows: { key: string; la
         {rows.map((row) => (
           <li key={row.key} className="flex justify-between gap-3">
             <span className="truncate">{row.label}</span>
-            <span className="tabular font-semibold">{rupees(row.paise)}</span>
+            <span className="tabular font-semibold">{money(row.paise)}</span>
           </li>
         ))}
       </ul>
@@ -484,6 +491,7 @@ function DayChart({
   onSelect: (date: string) => void;
   dateFormat: Parameters<typeof formatDate>[1];
 }) {
+  const money = useMoney();
   const [hover, setHover] = useState<string | null>(null);
   const series = fillDays(days);
   const max = Math.max(1, ...series.map((d) => d.paise));
@@ -497,7 +505,7 @@ function DayChart({
         {focus ? (
           <>
             <span className="font-bold text-slate-900">{formatDate(focus.date, dateFormat)}</span>{' '}
-            <span className="text-slate-500">{shortWeekday(focus.date)}</span> · {rupees(focus.paise)}
+            <span className="text-slate-500">{shortWeekday(focus.date)}</span> · {money(focus.paise)}
           </>
         ) : (
           <span className="text-slate-500">Tap a day to see its breakdown</span>
@@ -523,7 +531,7 @@ function DayChart({
                 onMouseEnter={() => setHover(d.date)}
                 onFocus={() => setHover(d.date)}
                 onBlur={() => setHover(null)}
-                aria-label={`${formatDate(d.date, dateFormat)}: ${formatPaise(d.paise)}`}
+                aria-label={`${formatDate(d.date, dateFormat)}: ${money.full(d.paise)}`}
                 className="group flex h-full max-w-14 min-w-0 flex-1 items-end disabled:cursor-default"
               >
                 <span

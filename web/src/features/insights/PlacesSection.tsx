@@ -3,16 +3,16 @@ import type { DateFormat, Place, PlaceExpense } from '@app/shared';
 import {
   computePlaces,
   formatDate,
-  
   journeyStops,
   locationsNeeded,
   mapIsUseful,
   sharePercent,
 } from '@app/shared';
-import { Card, Heading, rupees, Spinner, Switch } from '../../components/ui.js';
+import { Card, Heading, Spinner, Switch } from '../../components/ui.js';
 import { useOnline } from '../../hooks/useOnline.js';
 import { useLazy } from '../../lib/useLazy.js';
 import type { PlacesMapProps } from './PlacesMap.js';
+import { useMoney } from '../../lib/money.js';
 
 /** The list stays short; the map already shows the long tail. */
 const TOP_PLACES = 6;
@@ -34,6 +34,7 @@ export function PlacesSection({
   category: string | null;
   dateFormat: DateFormat;
 }) {
+  const money = useMoney();
   // Primitives, not a scope object: a fresh object each render would recompute
   // and, through the effect below, wipe the selection on every render.
   const places = useMemo(() => computePlaces(expenses, { memberId, category }), [expenses, memberId, category]);
@@ -86,7 +87,7 @@ export function PlacesSection({
           hint={
             places.located === places.count
               ? `${places.places.length} ${places.places.length === 1 ? 'place' : 'places'}, every expense mapped.`
-              : `${places.places.length} ${places.places.length === 1 ? 'place' : 'places'} · ${places.located} of ${places.count} expenses mapped (${rupees(places.locatedPaise)}).`
+              : `${places.places.length} ${places.places.length === 1 ? 'place' : 'places'} · ${places.located} of ${places.count} expenses mapped (${money(places.locatedPaise)}).`
           }
         />
         {journey.length >= 2 && (
@@ -115,7 +116,7 @@ export function PlacesSection({
           {places.days.map((day) => (
             <DayChip key={day.date} on={selectedDate === day.date} onClick={() => chooseDay(day.date)}>
               {formatDate(day.date, dateFormat)}
-              <span className="tabular font-semibold">{rupees(day.paise)}</span>
+              <span className="tabular font-semibold">{money(day.paise)}</span>
             </DayChip>
           ))}
         </div>
@@ -143,7 +144,7 @@ export function PlacesSection({
                   </span>
                 </span>
                 <span className="text-right">
-                  <span className="tabular block text-lg font-bold">{rupees(place.paise)}</span>
+                  <span className="tabular block text-lg font-bold">{money(place.paise)}</span>
                   <span className="tabular block text-sm text-slate-500">{sharePercent(place.paise, places.locatedPaise)}</span>
                 </span>
               </button>

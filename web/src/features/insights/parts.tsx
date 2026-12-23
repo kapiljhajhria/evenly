@@ -1,6 +1,8 @@
 import type { CategorySpend } from '@app/shared';
 import { sharePercent, UNCATEGORIZED } from '@app/shared';
-import { Card, Heading, rupees } from '../../components/ui.js';
+import { Card, Heading,
+} from '../../components/ui.js';
+import { useMoney } from '../../lib/money.js';
 
 /** What a group's insights and your own stats both draw with. */
 
@@ -26,6 +28,7 @@ export function CategoryBreakdown({
   onSelect: (key: string) => void;
   title: string;
 }) {
+  const money = useMoney();
   const total = categories.reduce((sum, c) => sum + c.paise, 0);
   const max = Math.max(1, ...categories.map((c) => c.paise));
   const untagged = categories.find((c) => c.key === UNCATEGORIZED);
@@ -53,7 +56,7 @@ export function CategoryBreakdown({
                     <span aria-hidden className="w-6 text-center text-lg leading-none">{c.emoji}</span>
                     <span className="min-w-0 flex-1 truncate font-semibold">{c.label}</span>
                     <span className="tabular text-sm text-slate-500">{share}</span>
-                    <span className="tabular min-w-20 text-right text-lg font-bold">{rupees(c.paise)}</span>
+                    <span className="tabular min-w-20 text-right text-lg font-bold">{money(c.paise)}</span>
                   </span>
                   <Bar
                     fraction={c.paise / max}

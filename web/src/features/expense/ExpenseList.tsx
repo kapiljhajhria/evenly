@@ -5,7 +5,8 @@ import { categoryInfo, formatDate, formatTime, receiptFilePaths, usableParts } f
 import { dayLabel, groupByDay, involvementOf, type Involvement } from './days.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { Link } from 'react-router';
-import { Avatar, Button, EmptyState, rupees } from '../../components/ui.js';
+import { Avatar, Button, EmptyState,
+} from '../../components/ui.js';
 import { SplitBars } from '../../components/SplitBars.js';
 import { deleteExpense, expensePermissions } from './api.js';
 import { LocationSummary } from './LocationField.js';
@@ -17,6 +18,7 @@ import { celebrate, useMoments } from '../moments/moments.js';
 import { CommentThread } from './CommentThread.js';
 import { UnconfirmedNotice } from './UnconfirmedNotice.js';
 import { useExpenseTabs } from '../tab/api.js';
+import { useMoney } from '../../lib/money.js';
 
 /**
  * The running list, one section per day: a day heading, then that day's
@@ -47,6 +49,7 @@ export function ExpenseList({
   onLoadMore: () => void;
   comments: CommentsByExpense;
 }) {
+  const money = useMoney();
   // Every hook before the early return: the list is empty while the first
   // page loads, and a hook skipped then is React error #310 once it arrives.
   const tabOf = useExpenseTabs(groupId);
@@ -71,7 +74,7 @@ export function ExpenseList({
               {dayLabel(day.date)}, {formatDate(day.date, dateFormat)}
             </h2>
             {day.spentPaise > 0 && (
-              <span className="tabular shrink-0 text-sm text-slate-500">{rupees(day.spentPaise)} spent</span>
+              <span className="tabular shrink-0 text-sm text-slate-500">{money(day.spentPaise)} spent</span>
             )}
           </div>
           <ul>
@@ -130,12 +133,12 @@ export function ExpenseList({
                         <p className="text-sm text-slate-500">
                           {isSettlement ? (
                             <>
-                              <span className="tabular">{rupees(expense.amountPaise)}</span>
+                              <span className="tabular">{money(expense.amountPaise)}</span>
                               {parts ? ` in ${parts.length} transfers` : ' payment'}
                             </>
                           ) : (
                             <>
-                              {whoIs(expense.paidBy)} paid <span className="tabular">{rupees(expense.amountPaise)}</span>
+                              {whoIs(expense.paidBy)} paid <span className="tabular">{money(expense.amountPaise)}</span>
                             </>
                           )}
                         </p>
@@ -248,7 +251,7 @@ export function ExpenseList({
                                 <span className="tabular mr-2 text-slate-400">{index + 1}.</span>
                                 {part.note ?? 'Transfer'}
                               </span>
-                              <span className="tabular font-semibold">{rupees(part.amountPaise)}</span>
+                              <span className="tabular font-semibold">{money(part.amountPaise)}</span>
                             </li>
                           ))}
                         </ol>
@@ -306,7 +309,7 @@ export function ExpenseList({
                                     celebrate({
                                       scene: 'deleted',
                                       title,
-                                      amountPaise: expense.amountPaise,
+                                      amount: money(expense.amountPaise),
                                       note: 'Deleted, and out of the balances',
                                     }),
                                   (error: Error) => alert(error.message),
@@ -373,6 +376,7 @@ export function FromTabNote({ groupId, tabId, name }: { groupId: string; tabId: 
 
 /** The right-hand column: what this entry means for you. */
 function YourPart({ involvement, nameOf }: { involvement: Involvement; nameOf: (memberId: string) => string }) {
+  const money = useMoney();
   if (involvement.kind === 'none') {
     return <span className="shrink-0 text-sm text-slate-500">not involved</span>;
   }
@@ -380,7 +384,7 @@ function YourPart({ involvement, nameOf }: { involvement: Involvement; nameOf: (
     // Someone's personal spend: named, and muted — it moves nothing for you.
     return (
       <div className="max-w-28 shrink-0 text-right text-slate-500">
-        <p className="tabular text-xl leading-tight font-bold">{rupees(involvement.paise)}</p>
+        <p className="tabular text-xl leading-tight font-bold">{money(involvement.paise)}</p>
         <p className="truncate text-sm leading-tight">just {nameOf(involvement.memberId)}</p>
       </div>
     );
@@ -390,7 +394,7 @@ function YourPart({ involvement, nameOf }: { involvement: Involvement; nameOf: (
     <div className={`shrink-0 text-right ${tone}`}>
       <p className="tabular text-xl leading-tight font-bold">
         {sign}
-        {rupees(involvement.paise)}
+        {money(involvement.paise)}
       </p>
       <p className="text-sm leading-tight">{label}</p>
     </div>

@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Timestamp } from 'firebase/firestore';
-import type { BalanceMap, Member, PairDebt, WithId } from '@app/shared';
+import type { BalanceMap, Member, Money, PairDebt, WithId } from '@app/shared';
 import { netFor, paymentPlan } from '@app/shared';
-import { rupees } from '../../components/ui.js';
 import { usePersonStyle } from '../../components/people.js';
 import { useTween } from '../../lib/useTween.js';
 import type { MemberSides } from './totals.js';
+import { useMoney } from '../../lib/money.js';
 
 /** Above this share of the row, a bar leaves no room for the amount beside it. */
 const STACK_ABOVE = 42;
@@ -40,12 +40,13 @@ export function TwoBars({
   figure: string;
   note: ReactNode;
 }) {
+  const money = useMoney();
   const percent = amount > 0 ? Math.min(100, (part / amount) * 100) : 0;
   const width = part > 0 ? Math.max(percent, 4) : 0;
   const stacked = percent > STACK_ABOVE;
   return (
     <div className="space-y-[7px]">
-      <AmountBar label={label} amount={rupees(amount)} />
+      <AmountBar label={label} amount={money(amount)} />
       <div className={stacked ? 'space-y-3' : 'flex min-h-[78px]'}>
         {width > 0 && (
           <div aria-hidden className={`shrink-0 rounded-xl ${stacked ? 'h-9' : ''} ${partClassName}`} style={{ width: `${width}%` }} />
@@ -89,6 +90,7 @@ export function GroupHero({
   /** Null until every entry is loaded: then only the balance itself is shown. */
   sides: MemberSides | null;
 }) {
+  const money = useMoney();
   const personStyle = usePersonStyle();
   const net = netFor(balances, me);
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? 'Someone';
@@ -133,7 +135,7 @@ export function GroupHero({
                     />
                     <span className="truncate">{net > 0 ? `${nameOf(other.id)} owes` : `to ${nameOf(other.id)}`}</span>
                   </span>
-                  <span className="tabular block text-[17px] leading-snug font-bold min-[380px]:text-[19px]">{rupees(other.paise)}</span>
+                  <span className="tabular block text-[17px] leading-snug font-bold min-[380px]:text-[19px]">{money(other.paise)}</span>
                 </Link>
               </li>
             ))}
@@ -145,7 +147,7 @@ export function GroupHero({
                   </span>
                   <span className="tabular block text-[17px] leading-snug font-bold min-[380px]:text-[19px]">
 
-                    {rupees(rest.reduce((sum, other) => sum + other.paise, 0))}
+                    {money(rest.reduce((sum, other) => sum + other.paise, 0))}
                   </span>
                 </Link>
               </li>
@@ -154,8 +156,8 @@ export function GroupHero({
           {otherWay.length > 0 && (
             <Link to={`/group/${groupId}/settle`} className="flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
               {net > 0
-                ? `You ${others.length > 0 ? 'also ' : ''}owe ${listed(otherWay.map((t) => nameOf(t.to)))} ${rupees(sum(otherWay))}`
-                : `${listed(otherWay.map((t) => nameOf(t.from)))} ${otherWay.length === 1 ? 'owes' : 'owe'} you ${rupees(sum(otherWay))}`}
+                ? `You ${others.length > 0 ? 'also ' : ''}owe ${listed(otherWay.map((t) => nameOf(t.to)))} ${money(sum(otherWay))}`
+                : `${listed(otherWay.map((t) => nameOf(t.from)))} ${otherWay.length === 1 ? 'owes' : 'owe'} you ${money(sum(otherWay))}`}
             </Link>
           )}
         </div>
@@ -168,17 +170,18 @@ const sum = (debts: PairDebt[]) => debts.reduce((total, debt) => total + debt.am
 const listed = (names: string[]) => (names.length > 2 ? `${names.length} people` : names.join(' and '));
 
 function Bars({ id, net, sides, open }: { id: string; net: number; sides: MemberSides | null; open: boolean }) {
+  const money = useMoney();
   // The bars and the figure run together from the last position to this one.
   const putIn = useTween(`${id}/in`, sides && sides.paidPaise + sides.sentPaise);
   const used = useTween(`${id}/used`, sides && sides.sharePaise + sides.receivedPaise);
-  const figure = rupees(Math.abs(useTween(`${id}/net`, net)));
+  const figure = money(Math.abs(useTween(`${id}/net`, net)));
   if (net === 0) {
     return (
       <div className="space-y-4">
         {sides && putIn > 0 && (
           <div className="space-y-[7px]">
-            <AmountBar label={inLabel(sides)} amount={rupees(putIn)} />
-            <AmountBar label={shareLabel(sides)} amount={rupees(used)} />
+            <AmountBar label={inLabel(sides)} amount={money(putIn)} />
+            <AmountBar label={shareLabel(sides, money)} amount={money(used)} />
           </div>
         )}
         <Figure figure="Even." note={open ? 'in total, with payments still to make' : 'You are all settled up'} />
@@ -201,21 +204,21 @@ function Bars({ id, net, sides, open }: { id: string; net: number; sides: Member
                 figure={figure}
         note={
           sides.receivedPaise > 0
-            ? `comes back, after your ${rupees(sides.sharePaise)} share and ${rupees(sides.receivedPaise)} paid to you`
-            : `comes back, after your ${rupees(sides.sharePaise)} share`
+            ? `comes back, after your ${money(sides.sharePaise)} share and ${money(sides.receivedPaise)} paid to you`
+            : `comes back, after your ${money(sides.sharePaise)} share`
         }
       />
     );
   }
   return (
     <TwoBars
-      label={shareLabel(sides)}
+      label={shareLabel(sides, money)}
       amount={used}
       part={putIn}
             figure={figure}
       note={
         sides.paidPaise + sides.sentPaise > 0
-          ? `you owe, after the ${rupees(sides.paidPaise + sides.sentPaise)} you put in`
+          ? `you owe, after the ${money(sides.paidPaise + sides.sentPaise)} you put in`
           : 'you owe'
       }
     />
@@ -223,5 +226,5 @@ function Bars({ id, net, sides, open }: { id: string; net: number; sides: Member
 }
 
 const inLabel = (sides: MemberSides) => (sides.sentPaise > 0 && sides.paidPaise === 0 ? 'You paid others' : 'You put in');
-const shareLabel = (sides: MemberSides) =>
-  sides.receivedPaise > 0 ? `Your share, and ${rupees(sides.receivedPaise)} paid to you` : 'Your share';
+const shareLabel = (sides: MemberSides, money: Money) =>
+  sides.receivedPaise > 0 ? `Your share, and ${money(sides.receivedPaise)} paid to you` : 'Your share';

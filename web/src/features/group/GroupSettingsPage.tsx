@@ -12,6 +12,8 @@ import { Button, Card, ErrorNote, FullPageSpinner, Heading } from '../../compone
 import { SplitEditor } from '../expense/SplitEditor.js';
 import { defaultSplitFrom, defaultSplitValue } from '../expense/startingSplit.js';
 import { setMuted, useNotificationPrefs } from '../notifications/prefs.js';
+import { currencyName } from '../../lib/currencies.js';
+import { useMoney } from '../../lib/money.js';
 import { setDefaultSplit } from './api.js';
 import { SimplifySetting } from './BalancesView.js';
 import { ClosedCard, SettledCard } from './CloseGroupCard.js';
@@ -27,6 +29,7 @@ type Members = WithId<Member<Timestamp>>[];
  * The shortcuts on the group's own pages stay where they are.
  */
 export function GroupSettingsPage() {
+  const money = useMoney();
   const { id: groupId } = useParams<{ id: string }>();
   const { user } = useAuth();
   const { group, loading, error } = useGroup(groupId);
@@ -80,6 +83,7 @@ export function GroupSettingsPage() {
 
       <Card className="space-y-3">
         <Heading>Splitting and settling</Heading>
+        <Fact title="Currency">{currencyName(money.currency)} ({money.currency}). Set when the group was created, and can’t be changed.</Fact>
         {members.length > 1 && (
           canEdit ? (
             <UsualSplit

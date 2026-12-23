@@ -1,6 +1,7 @@
 import { getDocs, orderBy, query, type Timestamp } from 'firebase/firestore';
 import { getDownloadURL, ref } from 'firebase/storage';
 import type { BalanceMap, Expense } from '@app/shared';
+import { currencyDigits } from '@app/shared';
 import { auth, storage } from '../../lib/firebase.js';
 import { expensesCol } from '../../lib/paths.js';
 import {
@@ -29,6 +30,7 @@ export type ExportProgress =
 type ExportArgs = {
   groupId: string;
   groupName: string;
+  currency: string;
   closed: boolean;
   balances: BalanceMap;
   simplifyDebts?: boolean;
@@ -66,7 +68,7 @@ export async function exportGroupZip(args: ExportArgs): Promise<ExportResult & {
   const [{ buildXlsx }, { buildSheets }, { buildTabsJson }] = sheetsModule;
   const names = zipEntryNames(built.model.receipts);
   const json = buildExportJson(built.input, built.model, names);
-  const tabsJson = tabs.length > 0 ? buildTabsJson(tabs, built.input.generatedAt) : null;
+  const tabsJson = tabs.length > 0 ? buildTabsJson(tabs, built.input.generatedAt, built.input.currency) : null;
   const base = built.fileName.replace(/\.pdf$/i, '');
   const files: Record<string, Uint8Array | [Uint8Array, { level: 0 }]> = {
     [built.fileName]: [built.bytes, { level: 0 }],
@@ -75,7 +77,7 @@ export async function exportGroupZip(args: ExportArgs): Promise<ExportResult & {
     [`${base}.json`]: strToU8(JSON.stringify(json, null, 2)),
     // The same again as a spreadsheet: what most people open first. No images
     // in it; a "Receipt files" column names each receipt's file in this ZIP.
-    [`${base}.xlsx`]: [buildXlsx(buildSheets(json, tabsJson)), { level: 0 }],
+    [`${base}.xlsx`]: [buildXlsx(buildSheets(json, tabsJson), currencyDigits(json.currency)), { level: 0 }],
   };
   // Tabs bill by bill and item by item, with how each settled one adds up.
   if (tabsJson) files[`${base}-tabs.json`] = strToU8(JSON.stringify(tabsJson, null, 2));
@@ -174,6 +176,7 @@ async function buildGroupPdf(
   const generatedAt = new Date();
   const input: ExportInput = {
     groupName: args.groupName,
+    currency: args.currency,
     closed: args.closed,
     members: args.members,
     balances: args.balances,
@@ -181,7 +184,7 @@ async function buildGroupPdf(
     expenses,
     generatedAt,
     dateFormat: usePreferences.getState().displayDateFormat,
-    rupeeSign: fonts !== null,
+    currencySigns: fonts !== null,
     myMemberId: me,
     viewMemberId: view,
   };
@@ -194,7 +197,7 @@ async function buildGroupPdf(
   const lastY = () => (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
 
   const includeReceipts = args.includeReceipts ?? true;
-  writeSummary(doc, autoTable, model, lastY, font, fonts !== null, includeReceipts);
+  writeSummary(doc, autoTable, model, lastY, font, (paise) => pdfMoney(paise, args.currency, fonts !== null), includeReceipts);
 
   let missingReceipts = 0;
   let pdfLib: PdfLib | null = null;
@@ -484,12 +487,11 @@ function writeSummary(
   model: ExportModel,
   lastY: () => number,
   font: string,
-  rupeeSign: boolean,
+  money: (paise: number) => string,
   includeReceipts: boolean,
 ): void {
   const TABLE: TableStyle = { ...TABLE_BASE, styles: { ...TABLE_BASE.styles, font } };
   const pageWidth = doc.internal.pageSize.getWidth();
-  const money = (paise: number) => pdfMoney(paise, rupeeSign);
 
   // Masthead: the marigold band, the group, and when it was exported.
   doc.setFillColor(...MARIGOLD);

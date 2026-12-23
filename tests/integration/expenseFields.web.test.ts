@@ -29,7 +29,7 @@ beforeAll(async () => {
   user = credential.user;
 
   groupId = await createGroup({
-    name: 'Fields', memberNames: ['Me', 'Riya'],
+    name: 'Fields', currency: 'INR', memberNames: ['Me', 'Riya'],
     uid: user.uid, displayName: 'Me', photoURL: null,
   });
   const members = await getDocs(membersCol(groupId));

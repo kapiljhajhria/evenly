@@ -64,7 +64,7 @@ export function SignInPage() {
             <Logo />
           </Link>
           <h1 className="pt-4 text-4xl leading-tight font-bold">{mode === 'signin' ? 'Welcome back' : 'Create your account'}</h1>
-          <p className="text-base text-slate-500">Split the bill, settle over UPI, stay friends.</p>
+          <p className="text-base text-slate-500">Split the bill, settle up, stay friends.</p>
         </div>
 
         {inWebview && <WebviewBanner />}

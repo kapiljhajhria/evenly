@@ -1,3 +1,4 @@
+import { useMoney } from '../../lib/money.js';
 import { useState } from 'react';
 import { recoverFromStaleApp, StaleAppError } from '../../lib/update.js';
 import type { BalanceMap } from '@app/shared';
@@ -50,6 +51,7 @@ export function ExportButton({
   receiptsOption?: boolean;
   onExported?: (result: ExportResult) => void;
 }) {
+  const { currency } = useMoney();
   const [progress, setProgress] = useState<ExportProgress | null>(null);
   const [busy, setBusy] = useState<Kind | null>(null);
   const [done, setDone] = useState<{ kind: Kind; result: ExportResult & { originals?: number } } | null>(null);
@@ -65,6 +67,7 @@ export function ExportButton({
       const args = {
         groupId,
         groupName,
+        currency,
         closed,
         balances,
         simplifyDebts,

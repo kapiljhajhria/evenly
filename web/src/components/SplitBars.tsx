@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { usePersonStyle } from './people.js';
-import { rupees } from './ui.js';
+import { useMoney } from '../lib/money.js';
 
 /** Everyone's part of one expense, each as a bar in their own colour, to one scale. */
 export function SplitBars({
@@ -10,6 +10,7 @@ export function SplitBars({
   splits: readonly { memberId: string; owedPaise: number }[];
   nameOf: (memberId: string) => string;
 }) {
+  const money = useMoney();
   const personStyle = usePersonStyle();
   const most = Math.max(1, ...splits.map((s) => s.owedPaise));
   return (
@@ -26,7 +27,7 @@ export function SplitBars({
               />
               <BarName name={nameOf(split.memberId)} fill={(split.owedPaise / most) * 62} color={style.color} />
             </span>
-            <span className="tabular w-20 shrink-0 text-right text-base font-bold">{rupees(split.owedPaise)}</span>
+            <span className="tabular w-20 shrink-0 text-right text-base font-bold">{money(split.owedPaise)}</span>
           </li>
         );
       })}

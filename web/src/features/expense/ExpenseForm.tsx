@@ -7,8 +7,6 @@ import {
   PLACE_RADIUS_METRES,
   localTimeString,
   MAX_NOTE_LENGTH,
-  paiseToDecimalString,
-  parseRupeesToPaise,
 } from '@app/shared';
 import { Button, CONTROL, ErrorNote, Field, Heading, Input, Switch } from '../../components/ui.js';
 import { DOCK_BUTTON } from '../../components/Layout.js';
@@ -23,6 +21,7 @@ import type { EncodedReceipt } from '../receipt/encode.js';
 import { PaymentAmountField } from './PaymentAmountField.js';
 import { CategoryPicker } from './CategoryPicker.js';
 import { parseRows, rowsFrom, type PartRow } from './parts.js';
+import { useMoney } from '../../lib/money.js';
 
 export interface ExpenseFormValues {
   description: string;
@@ -93,13 +92,14 @@ export function ExpenseForm({
   recentPlaces?: readonly RecentPlace[];
   onSubmit: (values: ExpenseFormValues) => Promise<void>;
 }) {
+  const money = useMoney();
   const [description, setDescription] = useState(initial?.description ?? '');
   const [note, setNote] = useState(initial?.note ?? '');
   const [category, setCategory] = useState<string | null>(initial?.category ?? null);
   const [amountRaw, setAmountRaw] = useState(
-    initial?.amountPaise !== undefined ? paiseToDecimalString(initial.amountPaise) : '',
+    initial?.amountPaise !== undefined ? money.input(initial.amountPaise) : '',
   );
-  const [rows, setRows] = useState<PartRow[]>(() => rowsFrom(initial?.amountPaise, initial?.parts ?? null));
+  const [rows, setRows] = useState<PartRow[]>(() => rowsFrom(initial?.amountPaise, initial?.parts ?? null, money));
   const [date, setDate] = useState(initial?.date ?? localDateString());
   const [time, setTime] = useState(initial?.time ?? localTimeString());
   const [paidBy, setPaidBy] = useState(initial?.paidBy ?? myMemberId ?? members[0]?.id ?? '');
@@ -135,8 +135,8 @@ export function ExpenseForm({
   useEffect(() => {
     if (knownName) rename(knownName);
   }, [knownName, rename]);
-  const payment = useMemo(() => parseRows(rows), [rows]);
-  const typedPaise = useMemo(() => parseRupeesToPaise(amountRaw) ?? 0, [amountRaw]);
+  const payment = useMemo(() => parseRows(rows, money), [rows, money]);
+  const typedPaise = useMemo(() => money.parse(amountRaw) ?? 0, [amountRaw, money]);
   const amountPaise = settlementMode ? payment.amountPaise : typedPaise;
 
   const submit = async (event: FormEvent) => {
@@ -212,17 +212,21 @@ export function ExpenseForm({
             <label className="block">
               <span className="text-sm font-semibold">Amount</span>
               <span className="flex items-baseline border-b-2 border-slate-900 focus-within:border-brand-600">
-                <span aria-hidden className="tabular text-[clamp(2.75rem,15vw,3.875rem)] leading-none font-extrabold">₹</span>
+                {!money.symbolAfter && <CurrencySign symbol={money.symbol} className="mr-0.5" />}
                 <input
-                  inputMode="decimal"
+                  inputMode={money.digits > 0 ? 'decimal' : 'numeric'}
                   value={amountRaw}
                   onChange={(e) => setAmountRaw(e.target.value)}
                   placeholder="0"
-                  aria-label="Amount (₹)"
+                  aria-label={`Amount (${money.symbol})`}
                   required
                   autoFocus
-                  className="tabular w-full min-w-0 border-0 bg-transparent p-0 text-[clamp(2.75rem,15vw,3.875rem)] leading-tight font-extrabold tracking-tight outline-none placeholder:text-slate-300"
+                  className={`tabular min-w-0 border-0 bg-transparent p-0 text-[clamp(2.75rem,15vw,3.875rem)] leading-tight font-extrabold tracking-tight outline-none placeholder:text-slate-300 ${
+                    // The sign follows the digits as they are typed, not the far edge.
+                    money.symbolAfter ? 'field-sizing-content' : 'w-full'
+                  }`}
                 />
+                {money.symbolAfter && <CurrencySign symbol={money.symbol} className="ml-3" />}
               </span>
             </label>
 
@@ -324,5 +328,15 @@ export function ExpenseForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** As big as the digits when it is a single sign; "CHF" and "F CFA" leave them the room. */
+function CurrencySign({ symbol, className }: { symbol: string; className: string }) {
+  const size = symbol.length > 2 ? 'text-[clamp(1.25rem,6vw,1.75rem)]' : 'text-[clamp(2.75rem,15vw,3.875rem)]';
+  return (
+    <span aria-hidden className={`tabular shrink-0 leading-none font-extrabold ${size} ${className}`}>
+      {symbol}
+    </span>
   );
 }

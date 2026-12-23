@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { SplitInput, SplitType, WithId, Member } from '@app/shared';
+import type { SplitInput, SplitType, WithId, Member, Money } from '@app/shared';
 import {
   basisPointsToPercentString,
   computeSplits,
-  paiseToDecimalString,
   parsePercentToBasisPoints,
-  parseRupeesToPaise,
   SplitError,
 } from '@app/shared';
 import type { Timestamp } from 'firebase/firestore';
-import { ErrorNote, Heading, Input, rupees, Segmented } from '../../components/ui.js';
+import { ErrorNote, Heading, Input, Segmented } from '../../components/ui.js';
 import { usePersonStyle } from '../../components/people.js';
 import { BarName } from '../../components/SplitBars.js';
+import { useMoney } from '../../lib/money.js';
 
 const SPLIT_LABELS: Record<SplitType, string> = {
   equal: 'Equal',
@@ -46,6 +45,7 @@ export function SplitEditor({
     onChange,
   portionsOnly = false,
 }: SplitEditorProps) {
+  const money = useMoney();
   const personStyle = usePersonStyle();
   const included = members.filter((m) => m.id in value);
 
@@ -67,10 +67,16 @@ export function SplitEditor({
     onChange(next);
   };
 
-  const format = FORMATS[splitType];
+  const format = useMemo<CellFormat>(
+    () =>
+      splitType === 'amount'
+        ? { show: blankZero(money.input), parse: money.parse, inputMode: money.digits > 0 ? 'decimal' : 'numeric' }
+        : FORMATS[splitType],
+    [splitType, money],
+  );
 
   // A new split type starts from its own sensible values, never the last
-  // type's numbers: 1 portion read as 0.01 rupees, ₹500 as 50000%.
+  // type's numbers: 1 portion read as 0.01, 500 as 50000%.
   const changeType = (type: SplitType) => {
     onSplitTypeChange(type);
     if (type !== splitType) onChange(startingValues(type, Object.keys(value), amountPaise));
@@ -89,7 +95,7 @@ export function SplitEditor({
     <section className="space-y-3">
       {!portionsOnly && (
         <>
-          <Heading aside={summary(splitType, included.length, amountPaise, typed, preview !== null)}>Split</Heading>
+          <Heading aside={summary(splitType, included.length, amountPaise, typed, preview !== null, money)}>Split</Heading>
           <Segmented
             label="Split type"
             value={splitType}
@@ -133,7 +139,7 @@ export function SplitEditor({
                   </span>
                 )}
                 <span className={`tabular relative text-base ${isIn ? 'font-bold' : 'text-slate-500'}`}>
-                  {!isIn ? 'not in it' : preview ? rupees(preview[member.id] ?? 0) : portionsOnly ? '' : '—'}
+                  {!isIn ? 'not in it' : preview ? money(preview[member.id] ?? 0) : portionsOnly ? '' : '—'}
                 </span>
               </label>
 
@@ -178,16 +184,16 @@ export function SplitEditor({
 const FULL_BAR = 62;
 
 /** What the heading says at the right: how it stands, or how far it is from adding up. */
-function summary(type: SplitType, people: number, amountPaise: number, typed: number, valid: boolean): string {
+function summary(type: SplitType, people: number, amountPaise: number, typed: number, valid: boolean, money: Money): string {
   const who = `${people} ${people === 1 ? 'person' : 'people'}`;
   if (type === 'amount' && amountPaise > 0 && typed !== amountPaise) {
-    return typed < amountPaise ? `${rupees(amountPaise - typed)} left` : `${rupees(typed - amountPaise)} too much`;
+    return typed < amountPaise ? `${money(amountPaise - typed)} left` : `${money(typed - amountPaise)} too much`;
   }
   if (type === 'percent' && typed !== 10_000) {
     const gap = basisPointsToPercentString(Math.abs(10_000 - typed)).replace(/\.?0+$/, '');
     return typed < 10_000 ? `${gap}% left` : `${gap}% too much`;
   }
-  if (type === 'equal' && valid) return `${who}, ${rupees(Math.floor(amountPaise / people))} each`;
+  if (type === 'equal' && valid) return `${who}, ${money(Math.floor(amountPaise / people))} each`;
   return who;
 }
 
@@ -216,8 +222,7 @@ interface CellFormat {
 /** Zero shows as an empty box, so tapping in and typing just works. */
 const blankZero = (show: (value: number) => string) => (value: number) => (value === 0 ? '' : show(value));
 
-const FORMATS: Record<SplitType, CellFormat> = {
-  amount: { show: blankZero(paiseToDecimalString), parse: parseRupeesToPaise, inputMode: 'decimal' },
+const FORMATS: Record<Exclude<SplitType, 'amount'>, CellFormat> = {
   percent: { show: blankZero(basisPointsToPercentString), parse: parsePercentToBasisPoints, inputMode: 'decimal' },
   portions: {
     show: String,
@@ -244,8 +249,8 @@ function startingValues(type: SplitType, memberIds: string[], amountPaise: numbe
   return Object.fromEntries(memberIds.map((id) => [id, 1]));
 }
 
-/** Empty, or a lone ".", while typing: counts as 0 rather than being refused. */
-const isBlank = (text: string): boolean => /^\s*\.?\s*$/.test(text);
+/** Empty, or a lone decimal mark, while typing: counts as 0 rather than being refused. */
+const isBlank = (text: string): boolean => /^\s*[.,]?\s*$/.test(text);
 
 function parseTyped(format: CellFormat, text: string): number | null {
   if (isBlank(text)) return 0;

@@ -6,8 +6,9 @@ import {
   citiesVisited,
   computeInsights,
   computePlaces,
+  DEFAULT_CURRENCY,
   formatDate,
-  formatPaise,
+  groupCurrency,
   ME,
   monthlyAverage,
   monthlySpending,
@@ -17,7 +18,8 @@ import {
   UNCATEGORIZED,
 } from '@app/shared';
 import { AppShell, ChevronIcon } from '../../components/Layout.js';
-import { Button, Card, EmptyState, ErrorNote, Loading, rupees } from '../../components/ui.js';
+import { Button, Card, EmptyState, ErrorNote, Loading,
+} from '../../components/ui.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useMyExpenses } from '../../hooks/useMyExpenses.js';
 import { useMyGroups } from '../../hooks/useMyGroups.js';
@@ -29,13 +31,13 @@ import { SceneTile } from '../moments/SceneTile.js';
 import { sceneFor } from '../moments/scenes.js';
 import { useCities } from './cities.js';
 import { ShareCard } from './ShareCard.js';
+import { currencyLabel } from '../../lib/currencies.js';
+import { CurrencyProvider, useMoney } from '../../lib/money.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthName = (month: string): string => `${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
-const plural = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
-/** Averages, to the rupee: paise there are noise. */
-const about = (paise: number): string => rupees(Math.round(paise / 100) * 100);
-const kilometres = (metres: number): string => `${Math.round(metres / 1000).toLocaleString('en-IN')} km`;
+const plural = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString(navigator.language)} ${n === 1 ? one : many}`;
+const kilometres = (metres: number): string => `${Math.round(metres / 1000).toLocaleString(navigator.language)} km`;
 
 function localToday(): string {
   const now = new Date();
@@ -54,10 +56,29 @@ export function StatsPage() {
   const groups = useMemo(() => allGroups.filter(({ group }) => group.status !== 'deleted'), [allGroups]);
   const { expenses, loading, missing } = useMyExpenses(groups);
 
-  const hasSpending = expenses.some((e) => myShare(e) > 0);
+  // Amounts in different currencies are never added up: one at a time, most used first.
+  const currencies = useMemo(() => {
+    const byGroup = new Map(groups.map(({ group }) => [group.id, groupCurrency(group)]));
+    const found = new Map<string, MyExpense[]>();
+    for (const e of expenses) {
+      const currency = byGroup.get(e.groupId) ?? DEFAULT_CURRENCY;
+      found.set(currency, [...(found.get(currency) ?? []), e]);
+    }
+    return [...found].filter(([, list]) => list.some((e) => myShare(e) > 0)).sort((a, b) => b[1].length - a[1].length);
+  }, [groups, expenses]);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [currency, inCurrency] = currencies.find(([c]) => c === chosen) ?? currencies[0] ?? [DEFAULT_CURRENCY, []];
   let body: ReactNode;
   if (groupsLoading || loading) body = online ? <Loading /> : <Offline />;
-  else if (hasSpending) body = <Stats expenses={expenses} names={Object.fromEntries(groups.map(({ group }) => [group.id, group.name]))} />;
+  else if (currencies.length > 0)
+    body = (
+      <CurrencyProvider currency={currency}>
+        {currencies.length > 1 && (
+          <Chips label="Currency" value={currency} options={currencies.map(([c]) => [c, currencyLabel(c)])} onChange={setChosen} />
+        )}
+        <Stats key={currency} expenses={inCurrency} names={Object.fromEntries(groups.map(({ group }) => [group.id, group.name]))} />
+      </CurrencyProvider>
+    );
   else if (!online) body = <Offline />;
   else if (!error && missing === 0)
     body = (
@@ -78,11 +99,44 @@ export function StatsPage() {
   );
 }
 
+/** One of a few, in a row that scrolls sideways when it must. */
+function Chips<T extends string | null>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: (readonly [T, string])[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+      {options.map(([option, text]) => (
+        <button
+          key={option ?? 'all'}
+          type="button"
+          role="radio"
+          aria-checked={value === option}
+          onClick={() => onChange(option)}
+          className={`tabular min-h-11 shrink-0 rounded-btn px-3.5 text-base transition active:scale-[0.97] ${
+            value === option ? 'bg-brand-600 font-bold text-on-solid' : 'bg-white ring-1 ring-slate-200 ring-inset hover:ring-slate-400'
+          }`}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Offline() {
   return <EmptyState title="You're offline" body="Your stats will appear as soon as you’re connected again." />;
 }
 
 function Stats({ expenses, names }: { expenses: MyExpense[]; names: Record<string, string> }) {
+  const money = useMoney();
   const dateFormat = useDisplayDateFormat();
   const today = localToday();
   const years = useMemo(
@@ -122,32 +176,22 @@ function Stats({ expenses, names }: { expenses: MyExpense[]; names: Record<strin
   return (
     <div className="space-y-6">
       {years.length > 1 && (
-        <div role="radiogroup" aria-label="Year" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
-          {[...years, null].map((y) => (
-            <button
-              key={y ?? 'all'}
-              type="button"
-              role="radio"
-              aria-checked={year === y}
-              onClick={() => {
-                setYear(y);
-                setMonth(null);
-              }}
-              className={`tabular min-h-11 shrink-0 rounded-btn px-3.5 text-base transition active:scale-[0.97] ${
-                year === y ? 'bg-brand-600 font-bold text-on-solid' : 'bg-white ring-1 ring-slate-200 ring-inset hover:ring-slate-400'
-              }`}
-            >
-              {y ?? 'All time'}
-            </button>
-          ))}
-        </div>
+        <Chips
+          label="Year"
+          value={year}
+          options={[...years, null].map((y) => [y, y ?? 'All time'])}
+          onChange={(y) => {
+            setYear(y);
+            setMonth(null);
+          }}
+        />
       )}
 
       <section className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
         <div className="min-w-0">
           <p className="text-base font-semibold">You spent · {period}</p>
           <p className="tabular mt-0.5 text-[clamp(3rem,15vw,4rem)] leading-none font-extrabold tracking-tight">
-            {rupees(insights.totalPaise)}
+            {money(insights.totalPaise)}
           </p>
           {(picked || month) && (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -161,8 +205,8 @@ function Stats({ expenses, names }: { expenses: MyExpense[]; names: Record<strin
           )}
         </div>
         <dl className="grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:flex sm:gap-x-10">
-          {!month && months.length > 1 && <Stat label="A month, on average" value={about(monthlyAverage(months, today))} />}
-          <Stat label="You paid upfront" value={rupees(insights.paidPaise)} />
+          {!month && months.length > 1 && <Stat label="A month, on average" value={money.about(monthlyAverage(months, today))} />}
+          <Stat label="You paid upfront" value={money(insights.paidPaise)} />
           <Stat label={trips.length === 1 ? 'Group' : 'Groups'} value={String(trips.length)} />
           {places.places.length > 0 && <Stat label={places.places.length === 1 ? 'Place' : 'Places'} value={String(places.places.length)} />}
           {visits && visits.length > 0 && <Stat label={visits.length === 1 ? 'Town or city' : 'Towns and cities'} value={String(visits.length)} />}
@@ -187,7 +231,7 @@ function Stats({ expenses, names }: { expenses: MyExpense[]; names: Record<strin
             {everything.categories.slice(0, 3).map((c, i) => (
               <li key={c.key} className="min-w-0">
                 <SceneTile scene={sceneFor(c.key)} emoji={c.emoji} label={c.label} delayMs={i * 160} compact>
-                  <span className="tabular block text-lg font-bold">{rupees(c.paise)}</span>
+                  <span className="tabular block text-lg font-bold">{money(c.paise)}</span>
                 </SceneTile>
               </li>
             ))}
@@ -243,6 +287,7 @@ function ClearChip({ onClick, children }: { onClick: () => void; children: React
 
 /** One column per month; a tap narrows the whole page to it, another widens it again. */
 function MonthChart({ months, selected, onSelect }: { months: MonthSpend[]; selected: string | null; onSelect: (month: string) => void }) {
+  const money = useMoney();
   const [hover, setHover] = useState<string | null>(null);
   const max = Math.max(1, ...months.map((m) => m.paise));
   const focus = months.find((m) => m.month === (hover ?? selected));
@@ -252,7 +297,7 @@ function MonthChart({ months, selected, onSelect }: { months: MonthSpend[]; sele
       <p className="tabular mb-2 h-6 text-base" aria-live="polite">
         {focus ? (
           <>
-            <span className="font-bold">{monthName(focus.month)}</span> · {rupees(focus.paise)}
+            <span className="font-bold">{monthName(focus.month)}</span> · {money(focus.paise)}
           </>
         ) : (
           <span className="text-slate-500">Tap a month to see only that</span>
@@ -266,7 +311,7 @@ function MonthChart({ months, selected, onSelect }: { months: MonthSpend[]; sele
               type="button"
               disabled={paise === 0}
               aria-pressed={selected === month}
-              aria-label={`${monthName(month)}: ${formatPaise(paise)}`}
+              aria-label={`${monthName(month)}: ${money.full(paise)}`}
               onClick={() => onSelect(month)}
               onMouseEnter={() => setHover(month)}
               onFocus={() => setHover(month)}
@@ -300,6 +345,7 @@ function MonthChart({ months, selected, onSelect }: { months: MonthSpend[]; sele
 const TOP_TRIPS = 6;
 
 function Trips({ trips, categories, names, total, dateFormat }: { trips: TripStats[]; categories: CategorySpend[]; names: Record<string, string>; total: number; dateFormat: DateFormat }) {
+  const money = useMoney();
   const [all, setAll] = useState(false);
   // The colours of the category list below, so the two read as one.
   const colours = new Map(categories.map((c, i) => [c.key, c.key === UNCATEGORIZED ? 'var(--color-slate-400)' : `var(--person-${i % 9})`]));
@@ -308,7 +354,7 @@ function Trips({ trips, categories, names, total, dateFormat }: { trips: TripSta
     <Card className="space-y-4">
       <SectionTitle
         title="Trip by trip"
-        hint={trips.length > 1 ? `${plural(trips.length, 'group')}, ${about(average)} each on average. Tap one for its insights.` : 'Tap it for its insights.'}
+        hint={trips.length > 1 ? `${plural(trips.length, 'group')}, ${money.about(average)} each on average. Tap one for its insights.` : 'Tap it for its insights.'}
       />
       <ul className="grid gap-3 lg:grid-cols-2 lg:gap-4">
         {(all ? trips : trips.slice(0, TOP_TRIPS)).map((trip) => (
@@ -324,7 +370,7 @@ function Trips({ trips, categories, names, total, dateFormat }: { trips: TripSta
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1">
-                  <span className="tabular text-2xl leading-tight font-extrabold">{rupees(trip.paise)}</span>
+                  <span className="tabular text-2xl leading-tight font-extrabold">{money(trip.paise)}</span>
                   <ChevronIcon />
                 </span>
               </span>
@@ -337,7 +383,7 @@ function Trips({ trips, categories, names, total, dateFormat }: { trips: TripSta
                 {trip.categories.slice(0, 3).map((c) => (
                   <span key={c.key} className="inline-flex items-center gap-1.5">
                     <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: colours.get(c.key) }} />
-                    {c.label} <span className="tabular font-semibold">{rupees(c.paise)}</span>
+                    {c.label} <span className="tabular font-semibold">{money(c.paise)}</span>
                   </span>
                 ))}
                 {trip.categories.length > 3 && <span className="text-slate-500">+{trip.categories.length - 3} more</span>}
@@ -345,7 +391,7 @@ function Trips({ trips, categories, names, total, dateFormat }: { trips: TripSta
               <span className="mt-2 block text-sm text-slate-500">
                 {[
                   plural(trip.spanDays, 'day'),
-                  trip.spanDays > 1 ? `${about(trip.paise / trip.spanDays)} a day` : null,
+                  trip.spanDays > 1 ? `${money.about(trip.paise / trip.spanDays)} a day` : null,
                   plural(trip.count, 'expense'),
                   trip.places > 0 ? plural(trip.places, 'place') : null,
                   trip.metres >= 1000 ? `${kilometres(trip.metres)} between stops` : null,
@@ -384,6 +430,7 @@ function Where({
   visits: CityVisit[] | null;
   dateFormat: DateFormat;
 }) {
+  const money = useMoney();
   const [placeKey, setPlace] = useState<string | null>(null);
   const [cityKey, setCity] = useState<string | null>(null);
   const [all, setAll] = useState(false);
@@ -440,7 +487,7 @@ function Where({
                           {countries > 1 && <span className="font-normal text-slate-500">, {regions.of(visit.country)}</span>}
                         </span>
                         <span className="shrink-0 text-sm text-slate-500">{plural(visit.placeKeys.length, 'place')}</span>
-                        <span className="tabular min-w-20 text-right text-lg font-bold">{rupees(visit.paise)}</span>
+                        <span className="tabular min-w-20 text-right text-lg font-bold">{money(visit.paise)}</span>
                       </span>
                       <span aria-hidden className="mt-1 block h-1.5 rounded-full bg-track">
                         <span className="block h-full rounded-full bg-(--person-0)" style={{ width: `${Math.max(2, (visit.paise / most) * 100)}%` }} />
@@ -483,6 +530,7 @@ function Records({
   names: Record<string, string>;
   dateFormat: DateFormat;
 }) {
+  const money = useMoney();
   const top = <T,>(list: readonly T[], by: (item: T) => number): T | undefined =>
     list.reduce<T | undefined>((best, item) => (best === undefined || by(item) > by(best) ? item : best), undefined);
   const total = days.reduce((sum, d) => sum + d.paise, 0);
@@ -492,11 +540,11 @@ function Records({
   const furthest = top(trips, (t) => t.metres);
   const records: { label: string; what: string; detail: string }[] = [];
   if (day && days.length > 1)
-    records.push({ label: 'Priciest day', what: formatDate(day.date, dateFormat), detail: `${rupees(day.paise)}, ${sharePercent(day.paise, total)} of it all` });
+    records.push({ label: 'Priciest day', what: formatDate(day.date, dateFormat), detail: `${money(day.paise)}, ${sharePercent(day.paise, total)} of it all` });
   if (biggest && expenses.length > 1)
-    records.push({ label: 'Biggest expense', what: biggest.description || 'An expense', detail: `${rupees(myShare(biggest))} was yours · ${names[biggest.groupId] ?? ''}` });
+    records.push({ label: 'Biggest expense', what: biggest.description || 'An expense', detail: `${money(myShare(biggest))} was yours · ${names[biggest.groupId] ?? ''}` });
   if (visited && visited.count > 1)
-    records.push({ label: 'Most visited place', what: labelOf(visited), detail: `${plural(visited.count, 'expense')}, ${rupees(visited.paise)}` });
+    records.push({ label: 'Most visited place', what: labelOf(visited), detail: `${plural(visited.count, 'expense')}, ${money(visited.paise)}` });
   if (furthest && furthest.metres >= 10_000)
     records.push({ label: 'Furthest trip', what: names[furthest.groupId] ?? '', detail: `${kilometres(furthest.metres)} in straight lines between stops` });
   if (records.length === 0) return null;

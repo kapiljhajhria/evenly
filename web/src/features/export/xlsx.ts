@@ -7,7 +7,7 @@ import { strToU8, zipSync } from 'fflate';
  * Opens in Excel, Google Sheets, Numbers and LibreOffice.
  */
 
-/** A money cell holds paise and shows as rupees with two decimals, as a real number Excel can sum. */
+/** A money cell holds the smallest unit (paise) and shows with the currency's decimals, as a real number Excel can sum. */
 export type Cell = string | number | null | { paise: number };
 
 export interface Sheet {
@@ -39,18 +39,18 @@ export function columnName(index: number): string {
 
 export const safeSheetName = (name: string) => name.replace(/[[\]:*?/\\]/g, ' ').slice(0, 31) || 'Sheet';
 
-function cellXml(cell: Cell, ref: string, header: boolean): string {
+function cellXml(cell: Cell, ref: string, header: boolean, digits: number): string {
   if (cell === null || cell === '') return '';
   if (typeof cell === 'number') return Number.isFinite(cell) ? `<c r="${ref}"><v>${cell}</v></c>` : '';
-  if (typeof cell === 'object') return `<c r="${ref}" s="${STYLE_MONEY}"><v>${cell.paise / 100}</v></c>`;
+  if (typeof cell === 'object') return `<c r="${ref}" s="${STYLE_MONEY}"><v>${cell.paise / 10 ** digits}</v></c>`;
   const style = header ? ` s="${STYLE_HEADER}"` : '';
   return `<c r="${ref}" t="inlineStr"${style}><is><t xml:space="preserve">${escapeXml(cell)}</t></is></c>`;
 }
 
-function sheetXml(sheet: Sheet): string {
+function sheetXml(sheet: Sheet, digits: number): string {
   const rows = [sheet.columns.map((c) => c.header), ...sheet.rows];
   const body = rows
-    .map((row, r) => `<row r="${r + 1}">${row.map((cell, c) => cellXml(cell, `${columnName(c)}${r + 1}`, r === 0)).join('')}</row>`)
+    .map((row, r) => `<row r="${r + 1}">${row.map((cell, c) => cellXml(cell, `${columnName(c)}${r + 1}`, r === 0, digits)).join('')}</row>`)
     .join('');
   const cols = sheet.columns
     .map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.width ?? 14}" customWidth="1"/>`)
@@ -67,9 +67,13 @@ function sheetXml(sheet: Sheet): string {
   );
 }
 
-const STYLES =
+/** Built-in formats 3 and 4 are #,##0 and #,##0.00; three decimals need one of our own. */
+const moneyFormat = (digits: number): number => (digits === 0 ? 3 : digits === 2 ? 4 : 164);
+
+const styles = (digits: number): string =>
   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
   '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+  (digits === 3 ? '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.000"/></numFmts>' : '') +
   '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
   '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
   '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
@@ -77,11 +81,11 @@ const STYLES =
   '<cellXfs count="3">' +
   '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
   '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
-  // Built-in format 4: #,##0.00
-  '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+  `<xf numFmtId="${moneyFormat(digits)}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>` +
   '</cellXfs></styleSheet>';
 
-export function buildXlsx(sheets: Sheet[]): Uint8Array {
+/** `digits`: how many the currency has after the point. */
+export function buildXlsx(sheets: Sheet[], digits = 2): Uint8Array {
   const names = new Set<string>();
   const unique = sheets.map((s) => {
     let name = safeSheetName(s.name);
@@ -124,10 +128,10 @@ export function buildXlsx(sheets: Sheet[]): Uint8Array {
         `<Relationship Id="rId${unique.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
         '</Relationships>',
     ),
-    'xl/styles.xml': strToU8(STYLES),
+    'xl/styles.xml': strToU8(styles(digits)),
   };
   unique.forEach((sheet, i) => {
-    files[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(sheetXml(sheet));
+    files[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(sheetXml(sheet, digits));
   });
   return zipSync(files);
 }

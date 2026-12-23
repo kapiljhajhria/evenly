@@ -1,7 +1,8 @@
 /**
  * Domain types shared by `web` and `functions`.
  *
- * Money is ALWAYS integer paise (₹33.34 -> 3334). Percentages are ALWAYS
+ * Money is ALWAYS integer paise (₹33.34 -> 3334): the smallest unit of the
+ * group's currency, whatever that is called there. Percentages are ALWAYS
  * integer basis points (25.5% -> 2550). Nothing here is ever a float.
  */
 
@@ -10,7 +11,7 @@ export type MemberId = string;
 export type GroupId = string;
 export type ExpenseId = string;
 
-/** Integer paise. 100 paise = ₹1. */
+/** Integer count of the currency's smallest unit. 100 paise = ₹1, 100 cents = €1, 1 = ¥1. */
 export type Paise = number;
 /** Integer basis points. 10000 bp = 100%. */
 export type BasisPoints = number;
@@ -100,7 +101,8 @@ export interface DefaultSplit {
 
 export interface Group<TS = TimestampLike> {
   name: string;
-  currency: 'INR';
+  /** ISO 4217, chosen when the group is made and never changed: read it through groupCurrency(). */
+  currency: string;
   createdBy: Uid;
   status: GroupStatus;
   inviteToken: string;

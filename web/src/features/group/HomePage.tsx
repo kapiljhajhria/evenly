@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
-import { netFor } from '@app/shared';
+import { DEFAULT_CURRENCY, groupCurrency, moneyIn, netFor } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useOnline } from '../../hooks/useOnline.js';
 import { useMyGroups } from '../../hooks/useMyGroups.js';
 import { AppShell, ChevronIcon, DOCK_BUTTON, PlusIcon } from '../../components/Layout.js';
-import { Button, EmptyState, ErrorNote, Heading, Money, rupees, Spinner } from '../../components/ui.js';
+import { Button, EmptyState, ErrorNote, Heading, Money, Spinner } from '../../components/ui.js';
 import { NewActivityPill } from '../activity/WhatsNew.js';
 import { setAppBadge } from '../activity/badge.js';
 import { useTween } from '../../lib/useTween.js';
 import { AmountBar, Figure, TwoBars } from './GroupHero.js';
 import { InstallCard } from '../install/InstallCard.js';
 import { NotificationsNudge } from '../notifications/NotificationsNudge.js';
+import { CurrencyProvider, useMoney } from '../../lib/money.js';
+import { totalsByCurrency, type CurrencyTotals } from './currencyTotals.js';
 
 export function HomePage() {
   const { user } = useAuth();
@@ -30,18 +32,18 @@ export function HomePage() {
   useEffect(() => setAppBadge(totalNew), [totalNew]);
 
   const live = groups.filter(({ group }) => group.status !== 'deleted');
-  const nets = live
-    .filter(({ group }) => group.status === 'active')
-    .map(({ group, memberId }) => netFor(group.balances ?? {}, memberId));
-  const owedTotal = nets.filter((n) => n > 0).reduce((sum, n) => sum + n, 0);
-  const oweTotal = nets.filter((n) => n < 0).reduce((sum, n) => sum - n, 0);
-  const largest = Math.max(1, ...nets.map(Math.abs));
+  const totals = totalsByCurrency(
+    live
+      .filter(({ group }) => group.status === 'active')
+      .map(({ group, memberId }) => ({ currency: groupCurrency(group), net: netFor(group.balances ?? {}, memberId) })),
+  );
+  const largest = new Map(totals.map((t) => [t.currency, t.largest]));
 
   return (
     <AppShell
       title="Your groups"
       width="wide"
-      hero={live.length > 0 ? <Overall id={user?.uid ?? ''} owed={owedTotal} owe={oweTotal} /> : undefined}
+      hero={live.length > 0 ? <Overall id={user?.uid ?? ''} totals={totals} /> : undefined}
       dock={
         groups.length > 0 && (
           <Link to="/new" className="w-full sm:max-w-72">
@@ -92,6 +94,7 @@ export function HomePage() {
           <ul className="divide-y divide-slate-200 border-y border-slate-200 lg:grid lg:grid-cols-2 lg:gap-x-12">
             {live.map(({ group, memberId }, index) => {
               const net = netFor(group.balances ?? {}, memberId);
+              const currency = groupCurrency(group);
               const open = group.status === 'active' && net !== 0;
               return (
                 <li key={group.id} className="lg:-mt-px lg:border-t lg:border-b-0 lg:border-slate-200">
@@ -99,7 +102,7 @@ export function HomePage() {
                     to={`/group/${group.id}`}
                     className="group flex min-h-[88px] items-center gap-3.5 py-3 transition active:opacity-70"
                   >
-                    <GapBars index={index} gap={open ? net / largest : 0} quiet={group.status !== 'active'} />
+                    <GapBars index={index} gap={open ? net / (largest.get(currency) ?? 1) : 0} quiet={group.status !== 'active'} />
                     <span className="min-w-0 flex-1">
                       <span className="line-clamp-2 text-lg leading-snug font-semibold break-words group-hover:underline group-hover:underline-offset-4">
                         {group.name}
@@ -112,7 +115,9 @@ export function HomePage() {
                       </span>
                     </span>
                     {open ? (
-                      <Money paise={Math.abs(net)} className={`text-xl font-bold ${net > 0 ? 'text-emerald-600' : 'text-red-600'}`} />
+                      <CurrencyProvider currency={currency}>
+                        <Money paise={Math.abs(net)} className={`shrink-0 text-xl font-bold ${net > 0 ? 'text-emerald-600' : 'text-red-600'}`} />
+                      </CurrencyProvider>
                     ) : (
                       group.status === 'active' && <span className="tabular text-xl font-bold">Even</span>
                     )}
@@ -155,8 +160,36 @@ export function HomePage() {
   );
 }
 
-/** Every group together: what you are owed over what you owe, and the difference. */
-function Overall({ id, owed, owe }: { id: string; owed: number; owe: number }) {
+/**
+ * Every group together. Currencies are never added up: the one most of your
+ * groups are in gets the picture, any other with money outstanding a line.
+ */
+function Overall({ id, totals }: { id: string; totals: CurrencyTotals[] }) {
+  const [main, ...rest] = totals;
+  const others = rest.filter((t) => t.owed > 0 || t.owe > 0);
+  const currency = main?.currency ?? DEFAULT_CURRENCY;
+  return (
+    <CurrencyProvider currency={currency}>
+      <OneCurrency key={currency} id={`${id}/${currency}`} owed={main?.owed ?? 0} owe={main?.owe ?? 0} alone={others.length === 0} />
+      {others.length > 0 && (
+        <ul className="mt-4 max-w-2xl space-y-1 text-base font-semibold">
+          {others.map(({ currency: other, owed, owe }) => {
+            const money = moneyIn(other);
+            return (
+              <li key={other} className="tabular">
+                {[owed > 0 && `${money(owed)} owed to you`, owe > 0 && `${money(owe)} you owe`].filter(Boolean).join(' · ')}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </CurrencyProvider>
+  );
+}
+
+/** What you are owed over what you owe, and the difference. */
+function OneCurrency({ id, owed, owe, alone }: { id: string; owed: number; owe: number; alone: boolean }) {
+  const money = useMoney();
   const most = useTween(`home/${id}/most`, Math.max(owed, owe));
   const least = useTween(`home/${id}/least`, Math.min(owed, owe));
   const gap = useTween(`home/${id}/gap`, Math.abs(owed - owe));
@@ -165,11 +198,17 @@ function Overall({ id, owed, owe }: { id: string; owed: number; owe: number }) {
       <div className="max-w-2xl space-y-4">
         {owed > 0 && (
           <div className="space-y-[7px]">
-            <AmountBar label="Owed to you" amount={rupees(owed)} />
-            <AmountBar label="You owe" amount={rupees(owe)} />
+            <AmountBar label="Owed to you" amount={money(owed)} />
+            <AmountBar label="You owe" amount={money(owe)} />
           </div>
         )}
-        <Figure figure="Even." note={owed > 0 ? 'overall, with payments still to make' : 'You are square with everyone'} />
+        <Figure figure="Even." note={
+            owed > 0
+              ? 'overall, with payments still to make'
+              : alone
+                ? 'You are square with everyone'
+                : `in ${money.currency}, with other currencies still open`
+          } />
       </div>
     );
   }
@@ -179,8 +218,8 @@ function Overall({ id, owed, owe }: { id: string; owed: number; owe: number }) {
     return (
       <div className="py-2">
         <Figure
-          figure={rupees(most)}
-          note={ahead ? 'owed to you, and you owe nothing' : 'you owe, and nobody owes you'}
+          figure={money(most)}
+          note={alone ? (ahead ? 'owed to you, and you owe nothing' : 'you owe, and nobody owes you') : ahead ? 'owed to you' : 'you owe'}
         />
       </div>
     );
@@ -192,8 +231,8 @@ function Overall({ id, owed, owe }: { id: string; owed: number; owe: number }) {
         amount={most}
         part={least}
         partClassName="bg-(--person-1)"
-        figure={rupees(gap)}
-        note={ahead ? `ahead, after the ${rupees(owe)} you owe` : `to pay, after the ${rupees(owed)} owed to you`}
+        figure={money(gap)}
+        note={ahead ? `ahead, after the ${money(owe)} you owe` : `to pay, after the ${money(owed)} owed to you`}
       />
     </div>
   );

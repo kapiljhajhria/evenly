@@ -1,6 +1,7 @@
-import { formatPaise, MAX_PART_NOTE_LENGTH, MAX_PARTS } from '@app/shared';
+import { MAX_PART_NOTE_LENGTH, MAX_PARTS } from '@app/shared';
 import { Field, Input } from '../../components/ui.js';
 import { emptyRow, parseRows, type PartRow } from './parts.js';
+import { useMoney } from '../../lib/money.js';
 
 /**
  * A payment's amount: one box, or — for a friend who paid in a batch of UPI
@@ -8,6 +9,7 @@ import { emptyRow, parseRows, type PartRow } from './parts.js';
  * kept for reference; balances only ever use the total.
  */
 export function PaymentAmountField({ rows, onChange }: { rows: PartRow[]; onChange: (rows: PartRow[]) => void }) {
+  const money = useMoney();
   const set = (index: number, patch: Partial<PartRow>) =>
     onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
@@ -15,12 +17,12 @@ export function PaymentAmountField({ rows, onChange }: { rows: PartRow[]; onChan
     const row = rows[0] ?? emptyRow();
     return (
       <div className="space-y-1.5">
-        <Field label="Amount (₹)">
+        <Field label={`Amount (${money.symbol})`}>
           <Input
-            inputMode="decimal"
+            inputMode={money.digits > 0 ? 'decimal' : 'numeric'}
             value={row.amountRaw}
             onChange={(e) => onChange([{ ...row, amountRaw: e.target.value }])}
-            placeholder="0.00"
+            placeholder={money.input(0)}
             required
             className="tabular text-lg font-semibold"
           />
@@ -36,7 +38,7 @@ export function PaymentAmountField({ rows, onChange }: { rows: PartRow[]; onChan
     );
   }
 
-  const parsed = parseRows(rows);
+  const parsed = parseRows(rows, money);
 
   return (
     <div className="space-y-2">
@@ -48,10 +50,10 @@ export function PaymentAmountField({ rows, onChange }: { rows: PartRow[]; onChan
             {/* Widths live on wrappers: Input always applies w-full. */}
             <div className="w-28 shrink-0">
               <Input
-                inputMode="decimal"
+                inputMode={money.digits > 0 ? 'decimal' : 'numeric'}
                 value={row.amountRaw}
                 onChange={(e) => set(index, { amountRaw: e.target.value })}
-                placeholder="0.00"
+                placeholder={money.input(0)}
                 aria-label={`Transfer ${index + 1} amount`}
               />
             </div>
@@ -59,7 +61,7 @@ export function PaymentAmountField({ rows, onChange }: { rows: PartRow[]; onChan
               <Input
                 value={row.note}
                 onChange={(e) => set(index, { note: e.target.value })}
-                placeholder="UPI ref"
+                placeholder={money.currency === 'INR' ? 'UPI ref' : 'Reference'}
                 maxLength={MAX_PART_NOTE_LENGTH}
                 aria-label={`Transfer ${index + 1} note`}
                 className="text-sm"
@@ -89,7 +91,7 @@ export function PaymentAmountField({ rows, onChange }: { rows: PartRow[]; onChan
           <span className="text-xs text-slate-500">{MAX_PARTS} transfers is the most in one payment.</span>
         )}
         <span className="tabular text-sm font-semibold">
-          Total {formatPaise(parsed.amountPaise)}
+          Total {money.full(parsed.amountPaise)}
         </span>
       </div>
       {parsed.error && <p className="pl-7 text-xs text-amber-700">{parsed.error}</p>}

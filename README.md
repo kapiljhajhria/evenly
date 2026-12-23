@@ -1,6 +1,6 @@
 # Evenly
 
-Mobile-first PWA for splitting expenses among friend groups, INR-only, hosted
+Mobile-first PWA for splitting expenses among friend groups, in any currency, hosted
 entirely on Firebase. See [`expense-splitter-project-brief.md`](./expense-splitter-project-brief.md)
 for the settled product and technical decisions — this README covers how to run it.
 
@@ -82,6 +82,14 @@ workspace-only version spec is unresolvable from the public registry.
 - **Money is always integer paise.** `₹33.34` is `3334`. Percentages are integer
   basis points. Never floats — `balance === 0` has to be an exact check because
   auto-close depends on it.
+- **One currency per group, for good.** Chosen when the group is made and never
+  changed, because amounts are counted in its smallest unit. "Paise" in the code
+  means that unit whatever the currency: cents, or whole yen. Only write and read
+  amounts through `moneyIn(currency)` (`useMoney()` in the app), which knows the
+  decimals and where the sign goes for the viewer. Amounts in different
+  currencies are never added up, and nothing is converted. A new group starts on
+  the local currency: from the position if location is already allowed, else the
+  time zone, else the browser's language, else INR (`web/src/lib/currencies.ts`).
 - **Leftover paise go to members in ascending `memberId` order.** Computed once,
   stored on the expense, never recomputed differently elsewhere.
 - **Clients never write `balances`, `status` or `uids`.** `onExpenseWrite` owns

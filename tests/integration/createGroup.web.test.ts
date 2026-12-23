@@ -32,6 +32,7 @@ describe('createGroup (real client module)', () => {
   it('creates the group, its slots, and claims the creator spot', async () => {
     const groupId = await createGroup({
       name: 'Goa trip',
+      currency: 'INR',
       memberNames: ['Kunal', 'Riya', 'Dev'],
       uid: user.uid,
       displayName: 'Kunal',
@@ -40,6 +41,7 @@ describe('createGroup (real client module)', () => {
 
     const group = await getDoc(groupDoc(groupId));
     expect(group.exists()).toBe(true);
+    expect(group.data()?.['currency']).toBe('INR');
     expect(group.data()?.['createdBy']).toBe(user.uid);
     expect(group.data()?.['uids']).toEqual([user.uid]);
     expect(group.data()?.['balances']).toEqual({});
@@ -65,6 +67,7 @@ describe('createGroup (real client module)', () => {
   it('works with no friends listed yet', async () => {
     const groupId = await createGroup({
       name: 'Solo start',
+      currency: 'EUR',
       memberNames: ['Kunal'],
       uid: user.uid,
       displayName: 'Kunal',
@@ -80,11 +83,11 @@ describe('createGroup (real client module)', () => {
 describe('home page membership query (real client paths)', () => {
   it('finds every group the signed-in user belongs to, and can read each one', async () => {
     const first = await createGroup({
-      name: 'Flat 402', memberNames: ['Kunal', 'Riya'],
+      name: 'Flat 402', currency: 'INR', memberNames: ['Kunal', 'Riya'],
       uid: user.uid, displayName: 'Kunal', photoURL: null,
     });
     const second = await createGroup({
-      name: 'Sunday football', memberNames: ['Kunal'],
+      name: 'Sunday football', currency: 'INR', memberNames: ['Kunal'],
       uid: user.uid, displayName: 'Kunal', photoURL: null,
     });
 

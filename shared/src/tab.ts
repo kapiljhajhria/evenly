@@ -6,7 +6,8 @@
  * and food land under their own headings in the group's insights.
  */
 import { normalizeCategory } from './category.js';
-import { formatPaise, isInt } from './money.js';
+import { DEFAULT_CURRENCY } from './currency.js';
+import { isInt, moneyIn, type Money } from './money.js';
 import { assertSplitsValid, computeSplits } from './split.js';
 import type { MemberId, Paise, TimestampLike, Uid } from './types.js';
 
@@ -227,7 +228,7 @@ export function cleanTabBill(bill: TabBill, tab: Pick<Tab, 'startDate'>): TabBil
  * Some unpriced: priced entries keep their price, and the rest is shared
  * equally by the unpriced ones, leftover paise one each to the earliest.
  */
-export function spreadTab(totalPaise: Paise, entries: readonly Pick<TabItem, 'pricePaise'>[]): Paise[] {
+export function spreadTab(totalPaise: Paise, entries: readonly Pick<TabItem, 'pricePaise'>[], money: Money = moneyIn(DEFAULT_CURRENCY)): Paise[] {
   if (!isInt(totalPaise) || totalPaise <= 0) throw new TabError('Enter what you paid.');
   if (entries.length === 0) throw new TabError('Add at least one bill first.');
   if (entries.some((e) => e.pricePaise !== null && (!isInt(e.pricePaise) || e.pricePaise <= 0))) {
@@ -241,11 +242,11 @@ export function spreadTab(totalPaise: Paise, entries: readonly Pick<TabItem, 'pr
   if (unpriced === 0) return scaleTo(totalPaise, entries.map((e) => e.pricePaise!));
   if (rest < 0) {
     throw new TabError(
-      `The items you priced add up to ${formatPaise(priced)}, more than the ${formatPaise(totalPaise)} you paid.`,
+      `The items you priced add up to ${money.full(priced)}, more than the ${money.full(totalPaise)} you paid.`,
     );
   }
   if (rest < unpriced) {
-    throw new TabError(`Only ${formatPaise(rest)} is left for ${unpriced} items without a price.`);
+    throw new TabError(`Only ${money.full(rest)} is left for ${unpriced} items without a price.`);
   }
 
   const share = Math.floor(rest / unpriced);
@@ -324,9 +325,9 @@ export interface TabExpense {
  * What settling writes: the paid total spread over every item, then one
  * expense per day and category. In date order, categories in first-seen order.
  */
-export function tabExpenses(totalPaise: Paise, bills: readonly TabBill[]): TabExpense[] {
+export function tabExpenses(totalPaise: Paise, bills: readonly TabBill[], money: Money = moneyIn(DEFAULT_CURRENCY)): TabExpense[] {
   const entries = tabItems(bills);
-  const amounts = spreadTab(totalPaise, entries.map((e) => e.item));
+  const amounts = spreadTab(totalPaise, entries.map((e) => e.item), money);
   const groups = new Map<
     string,
     { date: string; category: string; amountPaise: number; printedPaise: number; allPriced: boolean; lines: string[] }
@@ -338,7 +339,7 @@ export function tabExpenses(totalPaise: Paise, bills: readonly TabBill[]): TabEx
     group.amountPaise += amounts[i]!;
     group.printedPaise += item.pricePaise ?? 0;
     group.allPriced &&= item.pricePaise !== null;
-    const price = item.pricePaise !== null ? ` ${formatPaise(item.pricePaise)}` : '';
+    const price = item.pricePaise !== null ? ` ${money.full(item.pricePaise)}` : '';
     const qty = itemQty(item) > 1 ? `${itemQty(item)}× ` : '';
     group.lines.push(`${bill.label ? `${bill.label}: ` : ''}${qty}${item.name}${price}`);
     groups.set(key, group);
@@ -351,9 +352,9 @@ export function tabExpenses(totalPaise: Paise, bills: readonly TabBill[]): TabEx
       const footer = !allPriced
         ? `Includes a share of the tab's unpriced items and charges.`
         : diff > 0
-          ? `Includes ${formatPaise(diff)} tax and charges.`
+          ? `Includes ${money.full(diff)} tax and charges.`
           : diff < 0
-            ? `Includes ${formatPaise(-diff)} off as a discount.`
+            ? `Includes ${money.full(-diff)} off as a discount.`
             : null;
       return { ...rest, note: fitNote(lines, footer) };
     });

@@ -2,8 +2,9 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import './places-map.css';
 import type { JourneyStop, Place, PlaceDay } from '@app/shared';
-import { formatDate, formatPaise, type DateFormat } from '@app/shared';
+import { formatDate, type DateFormat } from '@app/shared';
 import { addTiles } from '../../lib/mapTiles.js';
+import { useMoney } from '../../lib/money.js';
 
 const MIN_RADIUS = 7;
 const MAX_RADIUS = 30;
@@ -27,6 +28,7 @@ export interface PlacesMapProps {
 
 /** Loaded on demand from PlacesSection; keeps Leaflet out of the startup bundle. */
 export function PlacesMap({ places, selectedPlace, selectedDay, onSelectPlace, labelOf, journey, dateFormat }: PlacesMapProps) {
+  const money = useMoney();
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const placeLayer = useRef<L.LayerGroup | null>(null);
@@ -72,7 +74,7 @@ export function PlacesMap({ places, selectedPlace, selectedDay, onSelectPlace, l
         radius: radiusFor(place.paise, max),
         className: 'place-marker',
       })
-        .bindTooltip(`${labelOf(place)} · ${formatPaise(place.paise)}`, { direction: 'top', offset: [0, -4] })
+        .bindTooltip(`${labelOf(place)} · ${money.full(place.paise)}`, { direction: 'top', offset: [0, -4] })
         .on('click', () => select.current(place.key));
       marker.addTo(layer);
       markers.current.set(place.key, marker);
@@ -138,7 +140,7 @@ export function PlacesMap({ places, selectedPlace, selectedDay, onSelectPlace, l
         zIndexOffset: 1000,
       })
         .bindTooltip(
-          `Stop ${index + 1}${stop.label ? ` · ${stop.label}` : ''} · ${dates} · ${formatPaise(stop.paise)}` +
+          `Stop ${index + 1}${stop.label ? ` · ${stop.label}` : ''} · ${dates} · ${money.full(stop.paise)}` +
             (stop.count > 1 ? ` · ${stop.count} spends` : ''),
           { direction: 'top', offset: [0, -10] },
         )

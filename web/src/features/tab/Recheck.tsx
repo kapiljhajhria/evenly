@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { categoryInfo, formatDate, formatTime, itemQty, pricedTotal, tabItems, type TabBill, type TabItem } from '@app/shared';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
-import { Heading, rupees, Switch } from '../../components/ui.js';
+import { Heading, Switch } from '../../components/ui.js';
 import type { TabWithId } from './api.js';
+import { useMoney } from '../../lib/money.js';
 
 /**
  * A tick says "this line matches the paper". It is tied to what the line says
@@ -63,6 +64,7 @@ export function RecheckView({
   /** The form for a slip that was never logged. */
   addMissed: ReactNode;
 }) {
+  const money = useMoney();
   const dateFormat = useDisplayDateFormat();
   const { checks, set, clear } = useChecks(tab.id);
   const [showChecked, setShowChecked] = useState(false);
@@ -112,7 +114,7 @@ export function RecheckView({
       {doneBills === tab.bills.length && tab.bills.length > 0 && (
         <p className="rounded-xl bg-emerald-50 px-3.5 py-3 text-sm text-pretty text-emerald-800">
           Every bill matches its slip. Together they come to{' '}
-          <span className="tabular font-medium">{rupees(total)}</span> before tax — if the hotel’s final
+          <span className="tabular font-medium">{money(total)}</span> before tax — if the hotel’s final
           statement shows more before tax, a slip is still missing here.
         </p>
       )}
@@ -136,7 +138,7 @@ export function RecheckView({
                   {bill.time && <span className="text-slate-500"> · {formatTime(bill.time)}</span>}
                   {bill.label && <span className="text-slate-500"> · {bill.label}</span>}
                 </p>
-                <span className="tabular text-lg font-bold">{rupees(pricedTotal(bill.items))}</span>
+                <span className="tabular text-lg font-bold">{money(pricedTotal(bill.items))}</span>
               </div>
               <ul className="mt-1">
                 {bill.items.map((item, i) => {
@@ -164,12 +166,12 @@ export function RecheckView({
                           ) : qty > 1 ? (
                             <>
                               <span className="text-sm font-normal text-slate-500">
-                                {qty} × {rupees(Math.round(item.pricePaise / qty))} ={' '}
+                                {qty} × {money(Math.round(item.pricePaise / qty))} ={' '}
                               </span>
-                              {rupees(item.pricePaise)}
+                              {money(item.pricePaise)}
                             </>
                           ) : (
-                            rupees(item.pricePaise)
+                            money(item.pricePaise)
                           )}
                         </span>
                       </button>

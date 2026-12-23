@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { CategorySpend } from '@app/shared';
+import type { CategorySpend, Money } from '@app/shared';
 import { sharePercent } from '@app/shared';
-import { Button, Card, ErrorNote, rupees, Switch } from '../../components/ui.js';
+import { Button, Card, ErrorNote, Switch } from '../../components/ui.js';
 import { hasShareSheet } from '../../lib/platform.js';
 import { SectionTitle } from '../insights/parts.js';
+import { useMoney } from '../../lib/money.js';
 
 export interface ShareCardProps {
   period: string;
@@ -21,7 +22,7 @@ const PAD = 84;
 const INK = '#172027';
 
 /** The card as a picture. Without amounts it shows only shares and counts. */
-async function draw({ period, totalPaise, categories, facts, cities }: ShareCardProps, amounts: boolean): Promise<Blob> {
+async function draw({ period, totalPaise, categories, facts, cities }: ShareCardProps, amounts: boolean, money: Money): Promise<Blob> {
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -31,7 +32,7 @@ async function draw({ period, totalPaise, categories, facts, cities }: ShareCard
   const family = style.getPropertyValue('--t-font').trim() || 'sans-serif';
   const colour = (n: number) => style.getPropertyValue(`--person-${n % 9}`).trim() || '#3cc2b0';
   const font = (weight: number, size: number) => `${weight} ${size}px ${family}`;
-  await Promise.all([font(800, 100), font(600, 40)].map((f) => document.fonts.load(f, '₹0a'))).catch(() => undefined);
+  await Promise.all([font(800, 100), font(600, 40)].map((f) => document.fonts.load(f, `${money.symbol}0a`))).catch(() => undefined);
 
   /** Largest size up to `size` at which the text fits the width. */
   const text = (value: string, x: number, y: number, weight: number, size: number, max: number) => {
@@ -47,7 +48,7 @@ async function draw({ period, totalPaise, categories, facts, cities }: ShareCard
   text(period === 'All time' ? 'All my trips' : `My ${period}`, PAD, 170, 800, 92, W - 2 * PAD);
   let y = 330;
   if (amounts) {
-    text(rupees(totalPaise), PAD, y, 800, 170, W - 2 * PAD);
+    text(money(totalPaise), PAD, y, 800, 170, W - 2 * PAD);
     y += 90;
   } else y -= 70;
   text(facts.join('  ·  '), PAD, y, 600, 46, W - 2 * PAD);
@@ -63,7 +64,7 @@ async function draw({ period, totalPaise, categories, facts, cities }: ShareCard
   ctx.fill();
   top.forEach((c, i) => {
     const at = boxY + 30 + i * row;
-    const value = amounts ? rupees(c.paise) : sharePercent(c.paise, totalPaise);
+    const value = amounts ? money(c.paise) : sharePercent(c.paise, totalPaise);
     ctx.fillStyle = INK;
     ctx.textAlign = 'right';
     text(value, W - PAD - 12, at + 56, 800, 44, 280);
@@ -84,6 +85,7 @@ async function draw({ period, totalPaise, categories, facts, cities }: ShareCard
 
 /** A picture of the period to send to friends. Made here, on the device; amounts only if you say so. */
 export function ShareCard(props: ShareCardProps) {
+  const money = useMoney();
   const [amounts, setAmounts] = useState(false);
   const [open, setOpen] = useState(false);
   const [picture, setPicture] = useState<{ file: File; url: string } | null>(null);
@@ -98,7 +100,7 @@ export function ShareCard(props: ShareCardProps) {
     let url: string | null = null;
     setFailed(false);
     setCopied(false);
-    draw(JSON.parse(what) as ShareCardProps, amounts).then(
+    draw(JSON.parse(what) as ShareCardProps, amounts, money).then(
       (blob) => {
         if (!live) return;
         url = URL.createObjectURL(blob);
@@ -112,7 +114,7 @@ export function ShareCard(props: ShareCardProps) {
       setPicture(null);
       if (url) URL.revokeObjectURL(url);
     };
-  }, [open, what, amounts]);
+  }, [open, what, amounts, money]);
 
   const canShare = picture !== null && hasShareSheet() && Boolean(navigator.canShare?.({ files: [picture.file] }));
   const canCopy = !canShare && typeof ClipboardItem !== 'undefined' && Boolean(navigator.clipboard?.write);

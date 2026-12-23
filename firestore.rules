@@ -140,7 +140,9 @@ service cloud.firestore {
         && request.resource.data.createdBy == uid()
         && request.resource.data.uids == [uid()]
         && request.resource.data.status == 'active'
-        && request.resource.data.currency == 'INR'
+        && request.resource.data.currency is string
+        // Set for good: every amount in the group is counted in its units.
+        && request.resource.data.currency.matches('[A-Z]{3}')
         && request.resource.data.balances == {}
         && (!('pairs' in request.resource.data) || request.resource.data.pairs == {})
         && request.resource.data.balancesZero == true

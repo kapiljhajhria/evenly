@@ -3,7 +3,7 @@ import {
   addDoc, deleteDoc, deleteField, doc, getDocs, onSnapshot, orderBy, query, serverTimestamp, updateDoc, writeBatch,
   type QueryDocumentSnapshot, type Timestamp,
 } from 'firebase/firestore';
-import { localDateString, normalizeTab, tabExpenseFields, tabExpenses, type Expense, type StoredTab, type Tab, type TabBill, type WithId } from '@app/shared';
+import { localDateString, normalizeTab, tabExpenseFields, tabExpenses, type Expense, type Money, type StoredTab, type Tab, type TabBill, type WithId } from '@app/shared';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../lib/firebase.js';
 import { useLive, type Source } from '../../hooks/live.js';
@@ -67,11 +67,12 @@ export async function settleTab(args: {
   paidBy: string;
   splitWith: string[];
   uid: string;
+  money: Money;
 }): Promise<void> {
   const { groupId, tab } = args;
   const batch = writeBatch(db);
   const expenseIds: string[] = [];
-  for (const expense of tabExpenses(args.paidPaise, tab.bills)) {
+  for (const expense of tabExpenses(args.paidPaise, tab.bills, args.money)) {
     const ref = doc(expensesCol(groupId));
     expenseIds.push(ref.id);
     batch.set(

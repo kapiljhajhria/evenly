@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { localDateString, localTimeString, paiseToDecimalString, paymentPlan } from '@app/shared';
+import { localDateString, localTimeString, paymentPlan } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
 import { OFFLINE_HINT, useOnline } from '../../hooks/useOnline.js';
 import { useGroup, useMembers } from '../../hooks/useGroup.js';
@@ -11,7 +11,7 @@ import { celebrate } from '../moments/moments.js';
 import { addSettlement } from './api.js';
 import { ChevronIcon, AppShell } from '../../components/Layout.js';
 import {
-  Button, Card, CONTROL, EmptyState, ErrorNote, Field, FullPageSpinner, Heading, Input, rupees,
+  Button, Card, CONTROL, EmptyState, ErrorNote, Field, FullPageSpinner, Heading, Input,
 } from '../../components/ui.js';
 import { usePersonStyle } from '../../components/people.js';
 import { paymentWarning } from './payment.js';
@@ -21,6 +21,7 @@ import { emptyRow, parseRows, type PartRow } from './parts.js';
 import { ReceiptField } from '../receipt/ReceiptPicker.js';
 import type { EncodedReceipt } from '../receipt/encode.js';
 import { pendingFor, queuePicked } from '../receipt/queue.js';
+import { useMoney } from '../../lib/money.js';
 
 const SELECT_CLASS = `min-h-12 ${CONTROL}`;
 
@@ -36,13 +37,16 @@ const SELECT_CLASS = `min-h-12 ${CONTROL}`;
  * the balances net to exactly zero.
  */
 export function SettleUpPage() {
+  const money = useMoney();
   const { id: groupId } = useParams<{ id: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
   const { group, loading } = useGroup(groupId);
   const { members } = useMembers(groupId);
   const { debts } = useDirectDebts(groupId, group);
-  const upiIds = useUpiIds(members.map((m) => m.uid).filter((uid): uid is string => uid !== null));
+  // UPI moves rupees only.
+  const upi = money.currency === 'INR';
+  const upiIds = useUpiIds(upi ? members.map((m) => m.uid).filter((uid): uid is string => uid !== null) : []);
   const [busy, setBusy] = useState<string | null>(null);
   /** Which suggestion (or 'custom') is showing its "has this been paid?" question. */
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -73,10 +77,10 @@ export function SettleUpPage() {
     if (memberId === myMemberId) return 'You';
     return members.find((m) => m.id === memberId)?.name ?? 'Someone';
   };
-  const { amountPaise, parts, error: partsError } = parseRows(rows);
+  const { amountPaise, parts, error: partsError } = parseRows(rows, money);
   const warning =
     from && to && from !== to && amountPaise > 0
-      ? paymentWarning({ balances, debts, simplify }, from, to, amountPaise, nameOf)
+      ? paymentWarning({ balances, debts, simplify, money }, from, to, amountPaise, nameOf)
       : null;
   const canRecord =
     from !== '' && to !== '' && from !== to && amountPaise > 0 && partsError === null && busy === null && online;
@@ -120,7 +124,7 @@ export function SettleUpPage() {
       celebrate({
         scene: allEven ? 'even' : 'payment',
         title: allEven ? 'Everyone is even.' : `${nameOf(payer)} paid ${receiver === myMemberId ? 'you' : nameOf(receiver)}`,
-        amountPaise: paise,
+        amount: money(paise),
         note: allEven ? `Nothing left to settle in ${group.name}` : clears ? `${left} ${left === 1 ? 'payment' : 'payments'} to go` : 'Payment recorded',
         entryId: settlementId,
         between: [payer, receiver],
@@ -151,15 +155,15 @@ export function SettleUpPage() {
     setConfirming(null);
     setFrom(payer);
     setTo(receiver);
-    setRows([{ amountRaw: paiseToDecimalString(paise), note: '' }]);
+    setRows([{ amountRaw: money.input(paise), note: '' }]);
     document.getElementById('record-payment')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   /** "Has Mihir already paid kapil ₹2,384.34?" — reads right for "You" too. */
   const question = (payer: string, receiver: string, paise: number): string =>
     payer === myMemberId
-      ? `Have you already paid ${nameOf(receiver)} ${rupees(paise)}?`
-      : `Has ${nameOf(payer)} already paid ${receiver === myMemberId ? 'you' : nameOf(receiver)} ${rupees(paise)}?`;
+      ? `Have you already paid ${nameOf(receiver)} ${money(paise)}?`
+      : `Has ${nameOf(payer)} already paid ${receiver === myMemberId ? 'you' : nameOf(receiver)} ${money(paise)}?`;
 
   const suggestion = (transfer: { from: string; to: string; amountPaise: number }) => {
     const key = `${transfer.from}-${transfer.to}`;
@@ -175,7 +179,7 @@ export function SettleUpPage() {
             text={`${nameOf(transfer.from)} ${transfer.from === myMemberId ? 'owe' : 'owes'} ${
               transfer.to === myMemberId ? 'you' : nameOf(transfer.to)
             }`}
-            amount={rupees(transfer.amountPaise)}
+            amount={money(transfer.amountPaise)}
           />
           {payTo && paying === key && (
             <PayByUpi upiId={payTo} name={receiver?.name ?? 'them'} amountPaise={transfer.amountPaise} />
@@ -226,7 +230,7 @@ export function SettleUpPage() {
       <div className="space-y-1">
         <p className="text-sm text-pretty text-slate-600">
           This page is for payments that have <span className="font-medium text-slate-900">already been made</span>{' '}
-          — over UPI, in cash, however. Recording one moves no money; it just marks that debt as paid.
+          — {upi ? 'over UPI' : 'by bank transfer'}, in cash, however. Recording one moves no money; it just marks that debt as paid.
         </p>
         {simplify && (
           <p className="text-sm text-pretty text-slate-500">
@@ -269,7 +273,7 @@ export function SettleUpPage() {
                   )}
                 </p>
               )}
-              {mine.some((t) => t.to === myMemberId) && (upiIds[user.uid] ?? null) === null && (
+              {upi && mine.some((t) => t.to === myMemberId) && (upiIds[user.uid] ?? null) === null && (
                 <p className="px-1 text-sm text-pretty text-slate-500">
                   Add your UPI ID on{' '}
                   <Link to="/profile" className="text-brand-600 underline underline-offset-2">

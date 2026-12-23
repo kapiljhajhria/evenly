@@ -1,7 +1,8 @@
-import { categoryInfo, tabBreakdown, tabItems, tabRepeats, type TabRepeat } from '@app/shared';
-import { Card, Heading, rupees } from '../../components/ui.js';
+import { categoryInfo, tabBreakdown, tabItems, tabRepeats, type Money, type TabRepeat } from '@app/shared';
+import { Card, Heading } from '../../components/ui.js';
 import type { TabWithId } from './api.js';
 import { categoryColor, categoryTotals } from './tabCategories.js';
+import { useMoney } from '../../lib/money.js';
 
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
@@ -10,6 +11,7 @@ const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
  * at the prices on the bills. Settled: what each really came to, tax included.
  */
 export function OrderedView({ tab }: { tab: TabWithId }) {
+  const money = useMoney();
   const shares = tab.status === 'settled' && tab.paidPaise !== null ? tabBreakdown(tab.bills, tab.paidPaise).shares : null;
   const repeats = tabRepeats(tab.bills, shares);
   if (repeats.length === 0) {
@@ -32,7 +34,7 @@ export function OrderedView({ tab }: { tab: TabWithId }) {
   return (
     <Card className="space-y-2">
       <div>
-        <Heading aside={rupees(total)}>Most ordered</Heading>
+        <Heading aside={money(total)}>Most ordered</Heading>
         <p className="text-sm text-pretty text-slate-500">
           {count(repeats.length, 'item')} ordered more than once.{' '}
           {shares ? 'Amounts are what you paid, with each item’s share of tax and charges.' : 'Amounts are before tax.'}
@@ -47,10 +49,10 @@ export function OrderedView({ tab }: { tab: TabWithId }) {
             </span>
             <span className="min-w-0">
               <span className="block text-base leading-tight font-semibold break-words">{r.name}</span>
-              <span className="mt-0.5 block text-sm text-pretty text-slate-500">{details(r, shares !== null)}</span>
+              <span className="mt-0.5 block text-sm text-pretty text-slate-500">{details(r, shares !== null, money)}</span>
             </span>
             <span className="tabular text-lg leading-tight font-bold">
-              {r.amountPaise > 0 ? rupees(r.amountPaise) : <span className="text-sm font-medium text-slate-500">No price</span>}
+              {r.amountPaise > 0 ? money(r.amountPaise) : <span className="text-sm font-medium text-slate-500">No price</span>}
             </span>
             <span aria-hidden className="col-span-3 mt-2.5 h-2.5 overflow-hidden rounded-[5px] bg-track">
               <span
@@ -66,10 +68,10 @@ export function OrderedView({ tab }: { tab: TabWithId }) {
 }
 
 /** "Drinks · ₹220 each · 2 bills over 2 days" */
-function details(r: TabRepeat, settled: boolean): string {
+function details(r: TabRepeat, settled: boolean, money: Money): string {
   const parts = [categoryInfo(r.category).label];
   if (r.minUnitPaise !== null && r.maxUnitPaise !== null) {
-    const each = r.minUnitPaise === r.maxUnitPaise ? rupees(r.minUnitPaise) : `${rupees(r.minUnitPaise)} to ${rupees(r.maxUnitPaise)}`;
+    const each = r.minUnitPaise === r.maxUnitPaise ? money(r.minUnitPaise) : `${money(r.minUnitPaise)} to ${money(r.maxUnitPaise)}`;
     parts.push(`${each} each${settled ? ' on the bill' : ''}`);
   }
   parts.push(r.days > 1 ? `${count(r.bills, 'bill')} over ${r.days} days` : count(r.bills, 'bill'));

@@ -74,11 +74,11 @@ describe('per-group slot name', () => {
   it('renames you in one group without touching the other', async () => {
     await useAuthStore.getState().updateDisplayName('Kunal');
     const first = await createGroup({
-      name: 'Goa', memberNames: ['Kunal', 'Riya'],
+      name: 'Goa', currency: 'INR', memberNames: ['Kunal', 'Riya'],
       uid: user.uid, displayName: 'Kunal', photoURL: null,
     });
     const second = await createGroup({
-      name: 'Flat', memberNames: ['Kunal'],
+      name: 'Flat', currency: 'INR', memberNames: ['Kunal'],
       uid: user.uid, displayName: 'Kunal', photoURL: null,
     });
 

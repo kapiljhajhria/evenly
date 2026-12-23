@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import type { Timestamp } from 'firebase/firestore';
-import type { Expense, WithId } from '@app/shared';
+import type { Expense, Money, WithId } from '@app/shared';
 import {
-  categoryInfo, cleanTabBill, mayManageSettledTab, settleOf, DEFAULT_TAB_CATEGORY, formatDate, formatPaise, formatTime, itemQty, localDateString,
+  categoryInfo, cleanTabBill, mayManageSettledTab, settleOf, DEFAULT_TAB_CATEGORY, formatDate, formatTime, itemQty, localDateString,
   MAX_TAB_BILL_ITEMS, MAX_TAB_BILL_LABEL_LENGTH, MAX_TAB_BILLS, MAX_TAB_ITEM_NAME_LENGTH, MAX_TAB_ITEM_QTY,
-  paiseToDecimalString, parseRupeesToPaise, PRESET_CATEGORIES, pricedTotal, splitQtyFromName, tabBreakdown, tabItemKey, tabExpenses, tabItems,
+  PRESET_CATEGORIES, pricedTotal, splitQtyFromName, tabBreakdown, tabItemKey, tabExpenses, tabItems,
   tabSuggestions, upsertTabBill, type TabBill, type TabItem, type TabSuggestion,
 } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
@@ -15,7 +15,7 @@ import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { celebrate } from '../moments/moments.js';
 import { AppShell, DOCK_BUTTON } from '../../components/Layout.js';
 import { DateField } from '../../components/DateField.js';
-import { Avatar, Button, Card, CONTROL, ErrorNote, Field, FullPageSpinner, Heading, Input, Panel, rupees, Segmented } from '../../components/ui.js';
+import { Avatar, Button, Card, CONTROL, ErrorNote, Field, FullPageSpinner, Heading, Input, Panel, Segmented } from '../../components/ui.js';
 import {
   deleteTab, reopenTab, saveTabBills, saveTabStartDate, settleTab, updateSettledTab, useTabs, type TabWithId,
 } from './api.js';
@@ -24,6 +24,7 @@ import { tabDates } from './tabDates.js';
 import { OrderedView } from './OrderedView.js';
 import { RecheckView } from './Recheck.js';
 import { categoryColor, categoryTotals } from './tabCategories.js';
+import { useMoney } from '../../lib/money.js';
 
 const SELECT = `min-h-12 ${CONTROL}`;
 
@@ -180,6 +181,7 @@ export function TabPage() {
  * plus what was spread on top (or taken off), equals what was paid.
  */
 function SettledSummary({ groupId, tab, canReopen }: { groupId: string; tab: TabWithId; canReopen: boolean }) {
+  const money = useMoney();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const b = tabBreakdown(tab.bills, tab.paidPaise ?? 0);
@@ -216,18 +218,18 @@ function SettledSummary({ groupId, tab, canReopen }: { groupId: string; tab: Tab
       <dl className="tabular divide-y divide-slate-200 border-y border-slate-200 text-base">
         <div className="flex justify-between gap-3 py-2.5">
           <dt>Bills, as printed</dt>
-          <dd className="font-semibold">{rupees(b.printedPaise)}</dd>
+          <dd className="font-semibold">{money(b.printedPaise)}</dd>
         </div>
         <div className="flex justify-between gap-3 py-2.5">
           <dt>{differenceLabel}</dt>
           <dd className="font-semibold">
             {b.differencePaise >= 0 ? '+' : '−'}
-            {rupees(Math.abs(b.differencePaise))}
+            {money(Math.abs(b.differencePaise))}
           </dd>
         </div>
         <div className="flex justify-between gap-3 py-2.5 font-bold">
           <dt>Paid</dt>
-          <dd>{rupees(b.paidPaise)}</dd>
+          <dd>{money(b.paidPaise)}</dd>
         </div>
       </dl>
       <p className="text-sm text-pretty text-slate-500">
@@ -251,12 +253,13 @@ const SETTLE_ID = 'settle-tab';
 
 /** What is logged so far, and where it is going by category. */
 function LoggedSoFar({ tab }: { tab: TabWithId }) {
+  const money = useMoney();
   const items = tabItems(tab.bills).map((e) => e.item);
   const unpriced = items.filter((i) => i.pricePaise === null).length;
   return (
     <div className="space-y-3.5">
       <Figure
-        figure={rupees(pricedTotal(items))}
+        figure={money(pricedTotal(items))}
         note={
           <>
             logged so far, before tax. {tab.bills.length} {tab.bills.length === 1 ? 'bill' : 'bills'}, {items.length}{' '}
@@ -283,25 +286,27 @@ function SettledHero({ tab }: { tab: TabWithId }) {
 
 /** The bills as one bar and the charges on top as a second one, to the same scale. */
 function PrintedAndTax({ printed, paid }: { printed: number; paid: number }) {
+  const money = useMoney();
   const extra = paid - printed;
   const percent = extra > 0 && paid > 0 ? Math.min(60, Math.max(3, (extra / paid) * 100)) : 0;
   return (
     <div>
       <div className="flex gap-1">
         <div className="min-w-0 flex-1">
-          <AmountBar label="Bills as printed" amount={rupees(printed)} />
+          <AmountBar label="Bills as printed" amount={money(printed)} />
         </div>
         {percent > 0 && <div aria-hidden className="rounded-xl bg-(--person-1)" style={{ width: `${percent}%` }} />}
       </div>
       <p className="tabular mt-2 flex justify-between gap-3 text-base font-bold">
-        <span>Paid {rupees(paid)}</span>
-        {extra !== 0 && <span>{extra > 0 ? `${rupees(extra)} on top` : `${rupees(-extra)} off`}</span>}
+        <span>Paid {money(paid)}</span>
+        {extra !== 0 && <span>{extra > 0 ? `${money(extra)} on top` : `${money(-extra)} off`}</span>}
       </p>
     </div>
   );
 }
 
 function CategoryStrip({ items }: { items: readonly TabItem[] }) {
+  const money = useMoney();
   const byCategory = categoryTotals(items);
   if (byCategory.length < 2) return null;
   
@@ -320,7 +325,7 @@ function CategoryStrip({ items }: { items: readonly TabItem[] }) {
               className="size-2.5 rounded-[3px] shadow-[0_0_0_1.5px_var(--color-edge)]"
               style={{ background: categoryColor(index) }}
             />
-            {categoryInfo(category).label} <span className="tabular font-bold">{rupees(paise)}</span>
+            {categoryInfo(category).label} <span className="tabular font-bold">{money(paise)}</span>
           </li>
         ))}
       </ul>
@@ -378,12 +383,12 @@ interface DraftItem {
 }
 
 let draftKey = 0;
-const draftItem = (item?: TabItem): DraftItem => ({
+const draftItem = (money: Money, item?: TabItem): DraftItem => ({
   key: ++draftKey,
   name: item?.name ?? '',
   category: item?.category ?? DEFAULT_TAB_CATEGORY,
   qtyRaw: item && itemQty(item) > 1 ? String(itemQty(item)) : '',
-  priceRaw: item?.pricePaise ? paiseToDecimalString(Math.round(item.pricePaise / itemQty(item))) : '',
+  priceRaw: item?.pricePaise ? money.input(Math.round(item.pricePaise / itemQty(item))) : '',
 });
 
 /** null when what was typed is not a whole number from 1 up. */
@@ -408,25 +413,26 @@ function BillForm({
   save: (bills: TabBill[]) => Promise<void>;
   onDone?: () => void;
 }) {
+  const money = useMoney();
   const settled = tab.status === 'settled';
   // A missed slip on a settled tab belongs inside the stay, which ended at checkout.
   const defaultDate = settled ? (tab.endDate ?? tab.bills.at(-1)?.date ?? tab.startDate) : maxDate(localDateString(), tab.startDate);
   const [date, setDate] = useState(bill?.date ?? defaultDate);
   const [time, setTime] = useState(bill?.time ?? '');
   const [label, setLabel] = useState(bill?.label ?? '');
-  const [items, setItems] = useState<DraftItem[]>(() => (bill ? bill.items.map(draftItem) : [draftItem()]));
+  const [items, setItems] = useState<DraftItem[]>(() => (bill ? bill.items.map((item) => draftItem(money, item)) : [draftItem(money)]));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const setItem = (key: number, patch: Partial<DraftItem>) =>
     setItems((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   // A new row takes the previous row's category: a bar round is usually all drinks.
-  const addItem = () => setItems((rows) => [...rows, { ...draftItem(), category: rows.at(-1)?.category ?? DEFAULT_TAB_CATEGORY }]);
+  const addItem = () => setItems((rows) => [...rows, { ...draftItem(money), category: rows.at(-1)?.category ?? DEFAULT_TAB_CATEGORY }]);
   const removeItem = (key: number) => setItems((rows) => (rows.length > 1 ? rows.filter((r) => r.key !== key) : rows));
 
   const byName = useMemo(() => new Map(suggestions.map((s) => [tabItemKey(s.name), s])), [suggestions]);
   const lines = items.map((row) => {
-    const each = row.priceRaw.trim() ? parseRupeesToPaise(row.priceRaw) : null;
+    const each = row.priceRaw.trim() ? money.parse(row.priceRaw) : null;
     // "2× Beer" typed with the quantity box left empty means two.
     const fromName = row.qtyRaw.trim() ? null : splitQtyFromName(row.name);
     const qty = fromName && fromName.qty <= MAX_TAB_ITEM_QTY ? fromName.qty : parseQty(row.qtyRaw);
@@ -445,7 +451,7 @@ function BillForm({
     setItem(row.key, {
       name,
       ...(known && !row.priceRaw.trim()
-        ? { category: known.category, priceRaw: known.unitPaise ? paiseToDecimalString(known.unitPaise) : '' }
+        ? { category: known.category, priceRaw: known.unitPaise ? money.input(known.unitPaise) : '' }
         : {}),
     });
   };
@@ -458,10 +464,10 @@ function BillForm({
         return rows.map((row) => (row === same ? { ...row, qtyRaw: String((parseQty(row.qtyRaw) ?? 1) + 1) } : row));
       }
       const filled = {
-        ...draftItem(),
+        ...draftItem(money),
         name: s.name,
         category: s.category,
-        priceRaw: s.unitPaise ? paiseToDecimalString(s.unitPaise) : '',
+        priceRaw: s.unitPaise ? money.input(s.unitPaise) : '',
       };
       const last = rows.at(-1);
       return last && !last.name.trim() && !last.priceRaw.trim() ? [...rows.slice(0, -1), filled] : [...rows, filled];
@@ -504,7 +510,7 @@ function BillForm({
         // Ready for the next slip from the same counter: same day, fresh rows.
         setTime('');
         setLabel('');
-        setItems([draftItem()]);
+        setItems([draftItem(money)]);
         setBusy(false);
       }
     } catch (err) {
@@ -530,7 +536,7 @@ function BillForm({
         <Heading>{bill ? 'Edit bill' : 'Add a bill'}</Heading>
         {settled && (
           <p className="rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-pretty text-amber-900">
-            This tab is settled. Saving spreads the same {formatPaise(tab.paidPaise ?? 0)} you paid over the bills
+            This tab is settled. Saving spreads the same {money.full(tab.paidPaise ?? 0)} you paid over the bills
             again, and the tab’s expenses update to match. A change that leaves every amount alone, like a
             quantity, only updates the item list in that expense’s note.
           </p>
@@ -566,7 +572,7 @@ function BillForm({
                       className="min-h-11 rounded-btn bg-white px-3.5 text-base ring-1 ring-slate-200 transition ring-inset hover:ring-slate-400 active:scale-[0.97]"
                     >
                       {s.name}
-                      {s.unitPaise !== null && <span className="tabular text-slate-500"> {rupees(s.unitPaise)}</span>}
+                      {s.unitPaise !== null && <span className="tabular text-slate-500"> {money(s.unitPaise)}</span>}
                     </button>
                   </li>
                 ))}
@@ -616,11 +622,11 @@ function BillForm({
                   ))}
                 </select>
                 <Input
-                  aria-label={`Price of one of item ${i + 1}, in rupees`}
+                  aria-label={`Price of one of item ${i + 1}, in ${money.currency}`}
                   inputMode="decimal"
                   value={row.priceRaw}
                   onChange={(e) => setItem(row.key, { priceRaw: e.target.value })}
-                  placeholder="₹ each"
+                  placeholder={`${money.symbol} each`}
                   className="tabular text-right"
                 />
               </div>
@@ -656,9 +662,9 @@ function BillForm({
                   {lines[i]!.amount !== null ? (
                     <>
                       {(lines[i]!.qty ?? 1) > 1 && (
-                        <span className="text-slate-500">{lines[i]!.qty} × {rupees(lines[i]!.each!)} = </span>
+                        <span className="text-slate-500">{lines[i]!.qty} × {money(lines[i]!.each!)} = </span>
                       )}
-                      <span className="text-base font-bold">{rupees(lines[i]!.amount!)}</span>
+                      <span className="text-base font-bold">{money(lines[i]!.amount!)}</span>
                     </>
                   ) : (
                     <span className="text-sm text-slate-500">no price</span>
@@ -681,7 +687,7 @@ function BillForm({
         <ErrorNote>{error}</ErrorNote>
         <div className="flex items-center justify-between gap-3 text-base">
           <span className="text-slate-500">This bill</span>
-          <span className="tabular text-xl font-bold">{rupees(billTotal)}</span>
+          <span className="tabular text-xl font-bold">{money(billTotal)}</span>
         </div>
         <Button type="submit" busy={busy} disabled={!items.some((row) => row.name.trim())} className="w-full">
           {bill ? 'Save bill' : 'Add bill'}
@@ -725,6 +731,7 @@ function BillList({
   editor: ReactNode;
   onEdit: (billId: string) => void;
 }) {
+  const money = useMoney();
   const dateFormat = useDisplayDateFormat();
   // Settled tabs store only the total; each item's share is recomputed exactly as it was written,
   // so the printed price and what it actually cost sit side by side.
@@ -752,10 +759,10 @@ function BillList({
                 {[bill.label && formatDate(bill.date, dateFormat), bill.time && formatTime(bill.time)].filter(Boolean).join(', ')}
               </span>
             </p>
-            <span className={`tabular text-lg ${shares ? '' : 'font-bold'}`}>{rupees(pricedTotal(bill.items))}</span>
+            <span className={`tabular text-lg ${shares ? '' : 'font-bold'}`}>{money(pricedTotal(bill.items))}</span>
             {shares && (
               <span className="tabular w-24 text-right text-lg font-bold">
-                {rupees(bill.items.reduce((sum, item) => sum + (shares.get(item) ?? 0), 0))}
+                {money(bill.items.reduce((sum, item) => sum + (shares.get(item) ?? 0), 0))}
               </span>
             )}
           </div>
@@ -767,12 +774,12 @@ function BillList({
                   {item.name} <span className="text-sm text-slate-500">{categoryInfo(item.category).label}</span>
                 </span>
                 {item.pricePaise !== null ? (
-                  <span className="tabular shrink-0 text-slate-600">{rupees(item.pricePaise)}</span>
+                  <span className="tabular shrink-0 text-slate-600">{money(item.pricePaise)}</span>
                 ) : (
                   <span className="shrink-0 text-sm text-slate-500">no price</span>
                 )}
                 {shares?.has(item) && (
-                  <span className="tabular w-24 shrink-0 text-right font-semibold">{rupees(shares.get(item)!)}</span>
+                  <span className="tabular w-24 shrink-0 text-right font-semibold">{money(shares.get(item)!)}</span>
                 )}
               </li>
             ))}
@@ -801,6 +808,7 @@ function SettleCard({
   /** Tells the page whether this form is on screen. */
   onSeen: (seen: boolean) => void;
 }) {
+  const money = useMoney();
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => onSeen(entry!.isIntersecting), { rootMargin: '0px 0px -30% 0px' });
@@ -815,7 +823,7 @@ function SettleCard({
   const me = members.find((m) => m.uid === uid)?.id ?? '';
   const lastBill = tab.bills.at(-1)!.date;
   // Settled before and undone: start from the same amount, payer and split.
-  const [paidRaw, setPaidRaw] = useState(tab.settle ? paiseToDecimalString(tab.settle.paidPaise) : '');
+  const [paidRaw, setPaidRaw] = useState(tab.settle ? money.input(tab.settle.paidPaise) : '');
   const [endDate, setEndDate] = useState(maxDate(localDateString(), lastBill));
   const [paidBy, setPaidBy] = useState<string | null>(tab.settle?.paidBy ?? null);
   const [splitWith, setSplitWith] = useState<string[] | null>(tab.settle?.splitWith ?? null);
@@ -826,16 +834,16 @@ function SettleCard({
   // Default: you paid it and it was all yours.
   const payer = paidBy ?? me;
   const sharers = splitWith ?? (me ? [me] : []);
-  const paidPaise = parseRupeesToPaise(paidRaw);
+  const paidPaise = money.parse(paidRaw);
   const endError = endDate < lastBill ? `The last bill is on ${formatDate(lastBill, dateFormat)}; checkout can’t be before it.` : null;
   const preview = useMemo(() => {
     if (!paidPaise) return null;
     try {
-      return { expenses: tabExpenses(paidPaise, tab.bills), error: null };
+      return { expenses: tabExpenses(paidPaise, tab.bills, money), error: null };
     } catch (err) {
       return { expenses: null, error: (err as Error).message };
     }
-  }, [paidPaise, tab.bills]);
+  }, [paidPaise, tab.bills, money]);
   const count = preview?.expenses?.length ?? 0;
 
   const toggle = (memberId: string) =>
@@ -843,15 +851,15 @@ function SettleCard({
 
   const settle = async () => {
     if (!paidPaise || !preview?.expenses || endError) return;
-    if (!window.confirm(`Record ${count} expenses totalling ${formatPaise(paidPaise)}? The tab then closes.`)) return;
+    if (!window.confirm(`Record ${count} expenses totalling ${money.full(paidPaise)}? The tab then closes.`)) return;
     setBusy(true);
     setError(null);
     try {
-            await settleTab({ groupId, tab, paidPaise, endDate, paidBy: payer, splitWith: sharers, uid });
+            await settleTab({ groupId, tab, paidPaise, endDate, paidBy: payer, splitWith: sharers, uid, money });
       celebrate({
         scene: 'tab',
         title: `${tab.name} is settled`,
-        amountPaise: paidPaise,
+        amount: money(paidPaise),
         note: `${count} ${count === 1 ? 'expense' : 'expenses'} added to the group`,
       });
       navigate(`/group/${groupId}`, { replace: true });
@@ -873,8 +881,8 @@ function SettleCard({
       </div>
       {paidPaise ? <PrintedAndTax printed={pricedTotal(tabItems(tab.bills).map((e) => e.item))} paid={paidPaise} /> : null}
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Total paid (₹)">
-          <Input inputMode="decimal" value={paidRaw} onChange={(e) => setPaidRaw(e.target.value)} placeholder="0.00" className="tabular" />
+        <Field label={`Total paid (${money.symbol})`}>
+          <Input inputMode="decimal" value={paidRaw} onChange={(e) => setPaidRaw(e.target.value)} placeholder={money.input(0)} className="tabular" />
         </Field>
         <Field label="Checked out">
           <DateField value={endDate} onChange={setEndDate} required />
@@ -929,7 +937,7 @@ function SettleCard({
               <span>
                 {formatDate(e.date, dateFormat)} <span className="text-slate-500">· {categoryInfo(e.category).label}</span>
               </span>
-              <span className="tabular font-bold">{rupees(e.amountPaise)}</span>
+              <span className="tabular font-bold">{money(e.amountPaise)}</span>
             </li>
           ))}
           </ul>
@@ -951,6 +959,7 @@ function SettleCard({
 
 /** Says where the money that is not in the item prices goes. */
 function ChargesNote({ paidPaise, tab }: { paidPaise: number; tab: TabWithId }) {
+  const money = useMoney();
   const items = tabItems(tab.bills).map((e) => e.item);
   const priced = pricedTotal(items);
   const unpriced = items.filter((i) => i.pricePaise === null).length;
@@ -959,11 +968,11 @@ function ChargesNote({ paidPaise, tab }: { paidPaise: number; tab: TabWithId }) 
 
   let text: string;
   if (unpriced > 0) {
-    text = `${formatPaise(diff)} left after the priced items is shared by the ${unpriced} ${unpriced === 1 ? 'item' : 'items'} without a price, tax included. Price every item for an exact split.`;
+    text = `${money.full(diff)} left after the priced items is shared by the ${unpriced} ${unpriced === 1 ? 'item' : 'items'} without a price, tax included. Price every item for an exact split.`;
   } else if (diff > 0) {
-    text = `Tax and charges: ${formatPaise(diff)}${pct} on top of the item prices, added to each item in proportion.`;
+    text = `Tax and charges: ${money.full(diff)}${pct} on top of the item prices, added to each item in proportion.`;
   } else if (diff < 0) {
-    text = `Discount: ${formatPaise(-diff)}${pct} off the item prices, taken off each item in proportion.`;
+    text = `Discount: ${money.full(-diff)}${pct} off the item prices, taken off each item in proportion.`;
   } else {
     return null;
   }

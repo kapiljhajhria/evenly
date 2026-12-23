@@ -7,22 +7,23 @@ type ExpenseRow = ExportJson['expenses'][number];
 
 /**
  * The export as spreadsheet tables, built from the same data as the JSON so
- * the two never disagree. Amounts are real numbers (rupees), so a column
+ * the two never disagree. Amounts are real numbers (rupees, euros), so a column
  * sums; each member gets a share column, so "what did Asha spend on drinks"
  * is a filter and a SUM. Deleted entries get their own sheet, so they never
  * slip into a total.
  */
 export function buildSheets(json: ExportJson, tabs: TabsJson | null): Sheet[] {
   const members = json.members;
+  const unit = json.currency === 'INR' ? '₹' : json.currency;
   const expenseColumns = [
     { header: 'Date', width: 11 },
     { header: 'Time', width: 7 },
     { header: 'Description', width: 28 },
     { header: 'Category', width: 14 },
     { header: 'Type', width: 9 },
-    { header: 'Amount (₹)', width: 12 },
+    { header: `Amount (${unit})`, width: 12 },
     { header: 'Paid by', width: 14 },
-    ...members.map((m) => ({ header: `${m.name}'s share (₹)`, width: 14 })),
+    ...members.map((m) => ({ header: `${m.name}'s share (${unit})`, width: 14 })),
     { header: 'Personal', width: 9 },
     { header: 'Unconfirmed', width: 11 },
     { header: 'Has receipt', width: 11 },
@@ -58,7 +59,7 @@ export function buildSheets(json: ExportJson, tabs: TabsJson | null): Sheet[] {
       name: 'Balances',
       columns: [
         { header: 'Member', width: 18 },
-        { header: 'Net (₹)', width: 12 },
+        { header: `Net (${unit})`, width: 12 },
         { header: 'Position', width: 10 },
       ],
       rows: json.balances.map((b) => [b.name, { paise: b.netPaise }, b.position]),
@@ -77,9 +78,9 @@ export function buildSheets(json: ExportJson, tabs: TabsJson | null): Sheet[] {
         { header: 'Item', width: 26 },
         { header: 'Category', width: 14 },
         { header: 'Qty', width: 6 },
-        { header: 'Price each (₹)', width: 13 },
-        { header: 'Printed (₹)', width: 12 },
-        { header: 'With tax, as settled (₹)', width: 14 },
+        { header: `Price each (${unit})`, width: 13 },
+        { header: `Printed (${unit})`, width: 12 },
+        { header: `With tax, as settled (${unit})`, width: 14 },
       ],
       rows: tabs.tabs.flatMap((tab) =>
         tab.bills.flatMap((bill) =>

@@ -8,7 +8,7 @@ import {
   MAX_EXPLAINED_SHORTCUTS,
   formatDate,
   formatDateTimeOf,
-  formatPaise,
+  moneyIn,
   formatTime,
   isPersonal,
   netFor,
@@ -39,6 +39,8 @@ export type ExportExpense = Pick<
 
 export interface ExportInput {
   groupName: string;
+  /** The group's ISO 4217 code. */
+  currency: string;
   closed: boolean;
   /** `uid` lets the export name who deleted an entry. */
   members: { id: string; name: string; uid?: string | null }[];
@@ -51,8 +53,8 @@ export interface ExportInput {
   generatedAt: Date;
   /** The exporting person's display setting; the list's default otherwise. */
   dateFormat?: DateFormat;
-  /** True when the PDF has a font with the ₹ glyph (see pdfMoney). */
-  rupeeSign?: boolean;
+  /** True when the PDF has a font with currency signs (see pdfMoney). */
+  currencySigns?: boolean;
   /** The exporter's slot: adds a "Your insights" section. Null when they have none. */
   myMemberId?: string | null;
   /** The group's "fewest payments" setting. Off or absent: the direct debts are the transfers. */
@@ -134,14 +136,26 @@ export interface ExportModel {
   myInsights: InsightsSection | null;
 }
 
+/** Latin and Cyrillic letters, and every currency sign: what the embedded Noto Sans subset can draw. */
+const DRAWABLE = /^[\x20-\x7e\u00a1-\u017f\u0400-\u045f\u20a0-\u20bf]*$/;
+
 /**
  * Amounts in the PDF. With the embedded Noto Sans font (the normal case) they
- * read "₹1,234.50" like the app. Without it — the font could not be loaded —
- * jsPDF falls back to Helvetica, which has no ₹ glyph, so they read
- * "Rs 1,234.50" instead of printing a stray character.
+ * read "₹1,234.50" or "12,50 €" like the app. Without it — the font could not
+ * be loaded — jsPDF falls back to Helvetica, which has no ₹ glyph, so they
+ * read "Rs 1,234.50" instead of printing a stray character. A currency whose
+ * sign the font lacks (Arabic script, say) is named by its code.
  */
-export const pdfMoney = (paise: number, rupeeSign = false): string =>
-  rupeeSign ? formatPaise(paise) : `Rs ${formatPaise(paise, { symbol: false })}`;
+export function pdfMoney(paise: number, currency: string, currencySigns = false): string {
+  // Non-breaking and narrow spaces, and the marks that order right-to-left text.
+  const text = moneyIn(currency).full(paise).replace(/[\u00a0\u202f\u2009]/g, ' ').replace(/[\u200e\u200f\u061c]/g, '');
+  if (currencySigns && DRAWABLE.test(text)) return text;
+  return currency === 'INR' ? text.replace('₹', 'Rs ') : namedMoney(paise, currency);
+}
+
+/** "Rs 12000.00", "EUR 12.50": plain enough for a file name. */
+const namedMoney = (paise: number, currency: string): string =>
+  `${currency === 'INR' ? 'Rs' : currency} ${moneyIn(currency).plain(paise)}`;
 
 /** Same format as the exporter sees in the app, so PDF and screen agree. */
 export const pdfDate = (date: string, format: DateFormat = DEFAULT_DISPLAY_DATE_FORMAT): string =>
@@ -211,7 +225,7 @@ function insightsSection(
 
 export function buildExport(input: ExportInput): ExportModel {
   const dateFormat = input.dateFormat ?? DEFAULT_DISPLAY_DATE_FORMAT;
-  const money = (paise: number) => pdfMoney(paise, input.rupeeSign ?? false);
+  const money = (paise: number) => pdfMoney(paise, input.currency, input.currencySigns);
   const names = new Map(input.members.map((m) => [m.id, m.name]));
   const nameOf = (memberId: string): string => names.get(memberId) ?? 'Removed member';
   const view = input.viewMemberId && names.has(input.viewMemberId) ? input.viewMemberId : null;
@@ -286,7 +300,7 @@ export function buildExport(input: ExportInput): ExportModel {
           `${pdfDate(expense.date, dateFormat)} · ${description} · ${money(expense.amountPaise)} · paid by ${payer}` +
           (files.length > 1 ? ` · file ${index + 1} of ${files.length}` : ''),
         // ISO date first, so the files sort by date in any file manager.
-        fileStem: `${expense.date} ${description} ${pdfMoney(expense.amountPaise, false).replace(/,/g, '')}${nth}`,
+        fileStem: `${expense.date} ${description} ${namedMoney(expense.amountPaise, input.currency)}${nth}`,
       });
     }
   }

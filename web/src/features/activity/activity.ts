@@ -1,5 +1,4 @@
-import type { SplitEntry } from '@app/shared';
-import { formatPaise } from '@app/shared';
+import type { Money, SplitEntry } from '@app/shared';
 
 /**
  * "What's new since your last visit", worked out on the client from data the
@@ -42,6 +41,7 @@ export interface ActivityInput {
   seenMs: number;
   uid: string;
   myMemberId: string | null;
+  money: Money;
   nameOfUid: (uid: string) => string;
   nameOfMember: (memberId: string) => string;
 }
@@ -54,7 +54,7 @@ export function involves(expense: Pick<ExpenseLike, 'paidBy' | 'splits'>, member
 }
 
 export function buildActivity(input: ActivityInput): ActivityItem[] {
-  const { seenMs, uid, myMemberId, nameOfUid, nameOfMember } = input;
+  const { seenMs, uid, myMemberId, money, nameOfUid, nameOfMember } = input;
   const byId = new Map<string, ExpenseLike>();
   for (const e of [...(input.known ?? []), ...input.deleted, ...input.added]) byId.set(e.id, e);
 
@@ -86,7 +86,7 @@ export function buildActivity(input: ActivityInput): ActivityItem[] {
           : fromMe
             ? `${actor} recorded you paying ${nameOfMember(receiver)}`
             : `${payer} paid ${nameOfMember(receiver)}${by}`,
-        detail: formatPaise(e.amountPaise),
+        detail: money.full(e.amountPaise),
         involvesMe: toMe || fromMe,
       });
     } else {
@@ -97,8 +97,8 @@ export function buildActivity(input: ActivityInput): ActivityItem[] {
         expenseId: e.id,
         text: `${actor} added ${e.description}`,
         detail: mine
-          ? `${formatPaise(e.amountPaise)} · your share ${formatPaise(mine.owedPaise)}`
-          : formatPaise(e.amountPaise),
+          ? `${money.full(e.amountPaise)} · your share ${money.full(mine.owedPaise)}`
+          : money.full(e.amountPaise),
         involvesMe: involves(e, myMemberId),
       });
     }
@@ -127,7 +127,7 @@ export function buildActivity(input: ActivityInput): ActivityItem[] {
       atMs: e.deletedAtMs,
       expenseId: e.id,
       text: `${e.deletedBy ? nameOfUid(e.deletedBy) : 'Someone'} deleted ${titleOf(e)}`,
-      detail: `${formatPaise(e.amountPaise)} · no longer counts`,
+      detail: `${money.full(e.amountPaise)} · no longer counts`,
       involvesMe: involves(e, myMemberId),
     });
   }

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Expense, Member, SplitType, WithId } from '@app/shared';
 import type { Timestamp } from 'firebase/firestore';
 import {
-  categoryInfo, customCategoriesIn, formatDate, formatDateTimeOf, formatPaise, formatTime, isDeleted, recentPlaces,
+  categoryInfo, customCategoriesIn, formatDate, formatDateTimeOf, formatTime, isDeleted, recentPlaces,
   usableParts,
 } from '@app/shared';
 import { LocationSummary } from './LocationField.js';
@@ -22,11 +22,14 @@ import { ReceiptSection } from '../receipt/ReceiptSection.js';
 import { CommentThread } from './CommentThread.js';
 import { UnconfirmedNotice } from './UnconfirmedNotice.js';
 import { AppShell } from '../../components/Layout.js';
-import { Avatar, Button, Card, ErrorNote, FullPageSpinner, Heading, rupees } from '../../components/ui.js';
+import { Avatar, Button, Card, ErrorNote, FullPageSpinner, Heading,
+} from '../../components/ui.js';
 import { SplitBars } from '../../components/SplitBars.js';
 import { involvementOf } from './days.js';
+import { useMoney } from '../../lib/money.js';
 
 export function EditExpensePage() {
+  const money = useMoney();
   const { id: groupId, expenseId } = useParams<{ id: string; expenseId: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -91,7 +94,7 @@ export function EditExpensePage() {
           deleter={deleter}
           deletedAt={expense.deletedAt ? formatDateTimeOf(expense.deletedAt.toDate(), dateFormat) : null}
           canRestore={canRestore}
-          summary={`${expense.description} · ${formatPaise(expense.amountPaise)} · ${byId[expense.paidBy]?.name ?? 'Someone'} paid`}
+          summary={`${expense.description} · ${money.full(expense.amountPaise)} · ${byId[expense.paidBy]?.name ?? 'Someone'} paid`}
         />
         <ExpenseHistory groupId={groupId} expense={expense} membersById={byId} />
         {discussion}
@@ -243,7 +246,7 @@ export function EditExpensePage() {
                     celebrate({
             scene: 'edited',
             title: values.description.trim() || 'Payment',
-            amountPaise: values.amountPaise,
+            amount: money(values.amountPaise),
             note:
               asksReceiver && values.amountPaise !== expense.amountPaise
                 ? `Awaiting ${byId[receiverId ?? '']?.name ?? 'the receiver'} again`
@@ -267,6 +270,7 @@ function ExpenseSummary({
   byId: Record<string, WithId<Member<Timestamp>>>;
   myMemberId: string | null;
 }) {
+  const money = useMoney();
   const dateFormat = useDisplayDateFormat();
   const nameOf = (id: string) => byId[id]?.name ?? 'Removed member';
   const category = categoryInfo(expense.category);
@@ -276,9 +280,9 @@ function ExpenseSummary({
   const involvement = involvementOf(expense, myMemberId);
   const forYou =
     involvement.kind === 'lent'
-      ? `You lent ${rupees(involvement.paise)} of it.`
+      ? `You lent ${money(involvement.paise)} of it.`
       : involvement.kind === 'owe'
-        ? `You owe ${rupees(involvement.paise)} of it.`
+        ? `You owe ${money(involvement.paise)} of it.`
         : null;
   return (
     <div className="space-y-5">
@@ -289,7 +293,7 @@ function ExpenseSummary({
             : expense.description}
         </h2>
         <p className="tabular text-[clamp(2.5rem,13vw,3.25rem)] leading-none font-extrabold tracking-tight">
-          {rupees(expense.amountPaise)}
+          {money(expense.amountPaise)}
         </p>
         <p className="mt-2 text-sm text-slate-600">
           {formatDate(expense.date, dateFormat)}

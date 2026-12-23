@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseRows, rowsFrom } from './parts.js';
+import { moneyIn } from '@app/shared';
+import { parseRows as parseIn, rowsFrom as rowsIn, type PartRow } from './parts.js';
+
+const rupees = moneyIn('INR');
+const parseRows = (rows: PartRow[]) => parseIn(rows, rupees);
+const rowsFrom = (paise: number | undefined, parts: Parameters<typeof rowsIn>[1]) => rowsIn(paise, parts, rupees);
 
 const row = (amountRaw: string, note = '') => ({ amountRaw, note });
 
@@ -51,5 +56,12 @@ describe('rowsFrom', () => {
   it('round-trips through parseRows', () => {
     const parts = [{ amountPaise: 1, note: 'a' }, { amountPaise: 99999, note: null }];
     expect(parseRows(rowsFrom(100000, parts)).parts).toEqual(parts);
+  });
+
+  it('counts in the currency’s own smallest unit', () => {
+    const yen = moneyIn('JPY');
+    expect(parseIn([row('1200')], yen).amountPaise).toBe(1200);
+    expect(rowsIn(1200, null, yen)).toEqual([row('1200')]);
+    expect(parseIn([row('1.250')], moneyIn('KWD')).amountPaise).toBe(1250);
   });
 });

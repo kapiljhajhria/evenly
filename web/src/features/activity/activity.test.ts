@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { moneyIn } from '@app/shared';
 import { buildActivity, type ActivityInput } from './activity.js';
 
 const ME = 'u-me';
@@ -27,6 +28,7 @@ const base = (overrides: Partial<ActivityInput> = {}): ActivityInput => ({
   seenMs: 1000,
   uid: ME,
   myMemberId: 'm-me',
+  money: moneyIn('INR'),
   nameOfUid: (uid) => names[uid] ?? '?',
   nameOfMember: (id) => names[id] ?? '?',
   ...overrides,

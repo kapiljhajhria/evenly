@@ -3,16 +3,17 @@ import type { Timestamp } from 'firebase/firestore';
 import { Link } from 'react-router';
 import type { BalanceMap, Member, PairDebt, WithId } from '@app/shared';
 import {
-  explainSettlement, formatPaise, MAX_EXPLAINED_SHORTCUTS, memberTotals, netFor, paymentPlan, sharePercent,
+  explainSettlement, MAX_EXPLAINED_SHORTCUTS, memberTotals, netFor, paymentPlan, sharePercent,
 } from '@app/shared';
 import { useAllExpenses } from '../../hooks/useExpenses.js';
 import { ChevronIcon } from '../../components/Layout.js';
-import { Avatar, ErrorNote, Heading, Money, rupees, Segmented, Spinner, Switch } from '../../components/ui.js';
+import { Avatar, ErrorNote, Heading, Money, Segmented, Spinner, Switch } from '../../components/ui.js';
 import { InlineEdit } from '../../components/InlineEdit.js';
 import { usePersonStyle } from '../../components/people.js';
 import { renameMember, setSimplifyDebts } from './api.js';
 import { MAX_SLOT_NAME } from './constants.js';
 import { shortcutSentence } from './settleWords.js';
+import { useMoney } from '../../lib/money.js';
 
 type Members = WithId<Member<Timestamp>>[];
 
@@ -147,6 +148,7 @@ function WhyThese({
   nameOf: (id: string) => string;
   myMemberId: string | null;
 }) {
+  const money = useMoney();
   const explained = explainSettlement(debts, plan);
   const shortcuts = explained?.shortcuts ?? [];
   return (
@@ -157,7 +159,7 @@ function WhyThese({
       ) : shortcuts.length > 0 && shortcuts.length <= MAX_EXPLAINED_SHORTCUTS ? (
         <ul className="space-y-1.5">
           {shortcuts.map((s) => (
-            <li key={`${s.from}-${s.via}-${s.to}`}>{shortcutSentence({ name: nameOf, me: myMemberId }, s, formatPaise)}</li>
+            <li key={`${s.from}-${s.via}-${s.to}`}>{shortcutSentence({ name: nameOf, me: myMemberId }, s, money.full)}</li>
           ))}
         </ul>
       ) : (
@@ -202,6 +204,7 @@ export function SimplifySetting({ groupId, simplify }: { groupId: string; simpli
 
 /** Everyone's balance, over a bar of what they paid with a mark at their share. */
 function Paid({ groupId, balances, members, myMemberId, canAct }: BalancesProps) {
+  const money = useMoney();
   const [excludePersonal, setExcludePersonal] = useState(true);
   const { expenses, loading, error } = useAllExpenses(groupId);
   const personStyle = usePersonStyle();
@@ -219,7 +222,7 @@ function Paid({ groupId, balances, members, myMemberId, canAct }: BalancesProps)
   return (
     <div className="space-y-4">
       <section>
-        <Heading className="pb-2" aside={totals && `${excludePersonal ? 'group' : 'total'} spending ${rupees(totals.totalPaise)}`}>
+        <Heading className="pb-2" aside={totals && `${excludePersonal ? 'group' : 'total'} spending ${money(totals.totalPaise)}`}>
           Everyone’s balance
         </Heading>
         <ul>
@@ -267,15 +270,15 @@ function Paid({ groupId, balances, members, myMemberId, canAct }: BalancesProps)
                   {m && totals && (
                     <p className="mt-1 flex flex-wrap justify-between gap-x-3 text-sm text-slate-500">
                       <span>
-                        paid <span className="tabular">{rupees(m.paidPaise)}</span>
+                        paid <span className="tabular">{money(m.paidPaise)}</span>
                         {m.paidPaise > 0 && ` (${sharePercent(m.paidPaise, totals.totalPaise)})`}
                       </span>
                       <span>
-                        share <span className="tabular">{rupees(m.sharePaise)}</span>
+                        share <span className="tabular">{money(m.sharePaise)}</span>
                       </span>
                       {!excludePersonal && m.personalPaise > 0 && (
                         <span className="w-full">
-                          including <span className="tabular">{rupees(m.personalPaise)}</span> personal
+                          including <span className="tabular">{money(m.personalPaise)}</span> personal
                         </span>
                       )}
                     </p>
@@ -294,7 +297,7 @@ function Paid({ groupId, balances, members, myMemberId, canAct }: BalancesProps)
           <p className="text-sm text-pretty text-slate-500">
             The bar is what came out of their pocket; the line across it marks their share, what they used. Payments
             between members are not in the bars, but they are in the balance.
-            {excludePersonal && totals.personalPaise > 0 && ` ${rupees(totals.personalPaise)} of personal expenses left out.`}
+            {excludePersonal && totals.personalPaise > 0 && ` ${money(totals.personalPaise)} of personal expenses left out.`}
           </p>
           <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 border-t border-slate-200 pt-3">
             <span className="min-w-0">

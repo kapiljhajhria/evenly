@@ -57,6 +57,8 @@ export const removeMember = httpsCallable<
 
 export interface CreateGroupInput {
   name: string;
+  /** ISO 4217 code. For good: every amount is counted in its smallest unit. */
+  currency: string;
   /** Slot names typed by the creator. The first one is the creator's own slot. */
   memberNames: string[];
   uid: string;
@@ -83,7 +85,7 @@ export async function createGroup(input: CreateGroupInput): Promise<string> {
 
   await setDoc(groupRef, {
     name: input.name.trim(),
-    currency: 'INR',
+    currency: input.currency,
     createdBy: input.uid,
     status: 'active',
     inviteToken: token,

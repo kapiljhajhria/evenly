@@ -2,7 +2,7 @@ import { FieldValue, type Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import type { Expense, Group, StoredTab, TabBill } from '@app/shared';
 import {
-  cleanTabBill, formatPaise, isDeleted, MAX_TAB_BILLS, normalizeTab, planTabResettle, settleOf, TabError, tabExpenseFields, tabExpenses,
+  cleanTabBill, groupCurrency, isDeleted, moneyIn, MAX_TAB_BILLS, normalizeTab, planTabResettle, settleOf, TabError, tabExpenseFields, tabExpenses,
 } from '@app/shared';
 import { expensesRef, groupRef, tabsRef, db } from './common.js';
 import { assertMayManageTab, tabExpenseSnaps } from './tabs.js';
@@ -87,13 +87,14 @@ export const updateSettledTab = onCall(async (request) => {
     }
     cleaned.sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : (a.time ?? '') < (b.time ?? '') ? -1 : 1));
 
+    const money = moneyIn(groupCurrency(group));
     let next;
     try {
-      next = tabExpenses(tab.paidPaise!, cleaned);
+      next = tabExpenses(tab.paidPaise!, cleaned, money);
     } catch (err) {
       throw new HttpsError(
         'invalid-argument',
-        `${(err as Error).message} What you paid stays ${formatPaise(tab.paidPaise!)}; to change it, undo settling instead.`,
+        `${(err as Error).message} What you paid stays ${money.full(tab.paidPaise!)}; to change it, undo settling instead.`,
       );
     }
     if (next.length > MAX_EXPENSES) throw new HttpsError('invalid-argument', 'That is too many expenses for one tab.');

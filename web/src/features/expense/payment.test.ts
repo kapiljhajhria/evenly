@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyDelta, expenseDelta, isSettledUp, settlementSplits } from '@app/shared';
+import { applyDelta, expenseDelta, isSettledUp, moneyIn, settlementSplits } from '@app/shared';
 import { paymentWarning } from './payment.js';
 
 const names: Record<string, string> = { a: 'You', b: 'Bilal', c: 'Chitra' };
@@ -11,8 +11,8 @@ const debts = [
   { from: 'b', to: 'a', amountPaise: 30001 },
   { from: 'c', to: 'a', amountPaise: 30001 },
 ];
-const direct = { balances, debts, simplify: false };
-const simplified = { balances, debts, simplify: true };
+const direct = { balances, debts, simplify: false, money: moneyIn('INR') };
+const simplified = { balances, debts, simplify: true, money: moneyIn('INR') };
 
 const pay = (state: Record<string, number>, from: string, to: string, amountPaise: number) =>
   applyDelta(state, expenseDelta({ amountPaise, paidBy: from, splits: settlementSplits(to, amountPaise) }));
@@ -62,7 +62,7 @@ describe('paymentWarning with fewest payments on', () => {
   });
 
   it('reads correctly for you as well as for a name', () => {
-    expect(paymentWarning({ balances: { a: 0, b: 0 }, debts: [], simplify: true }, 'a', 'b', 500, nameOf)).toBe(
+    expect(paymentWarning({ balances: { a: 0, b: 0 }, debts: [], simplify: true, money: moneyIn('INR') }, 'a', 'b', 500, nameOf)).toBe(
       'Heads-up: after this, You would be owed ₹5.00 overall, and Bilal would owe ₹5.00 overall.',
     );
   });

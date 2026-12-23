@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { paiseToDecimalString } from '@app/shared';
-import { Button, rupees } from '../../components/ui.js';
+import { Button } from '../../components/ui.js';
+import { useMoney } from '../../lib/money.js';
 
 /**
  * What to type into a UPI app, ready to copy.
@@ -11,6 +11,7 @@ import { Button, rupees } from '../../components/ui.js';
  * The same payment goes through when the ID is entered in the app itself.
  */
 export function PayByUpi({ upiId, name, amountPaise }: { upiId: string; name: string; amountPaise: number }) {
+  const money = useMoney();
   return (
     <div className="space-y-3 rounded-xl bg-emerald-50 p-3.5 text-emerald-900">
       <p className="text-sm text-pretty">
@@ -19,7 +20,7 @@ export function PayByUpi({ upiId, name, amountPaise }: { upiId: string; name: st
       </p>
       <dl className="space-y-2">
         <CopyRow label="UPI ID" shown={upiId} value={upiId} />
-        <CopyRow label="Amount" shown={rupees(amountPaise)} value={paiseToDecimalString(amountPaise)} />
+        <CopyRow label="Amount" shown={money(amountPaise)} value={money.plain(amountPaise)} />
       </dl>
       <p className="text-sm text-pretty">Once it has gone through, come back and tap Record as paid.</p>
     </div>

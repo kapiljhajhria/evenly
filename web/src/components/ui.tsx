@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
-import { formatPaise } from '@app/shared';
+import { useMoney } from '../lib/money.js';
 import { usePersonStyle } from './people.js';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -203,15 +203,11 @@ export function Avatar({
   );
 }
 
-/** An amount without a bare ".00": ₹36,850 reads faster than ₹36,850.00. */
-export function rupees(paise: number): string {
-  return formatPaise(paise).replace(/\.00$/, '');
-}
-
 /** Positive = they are owed. Colour and sign always agree with that. */
 export function Money({ paise, colored = false, className = '' }: { paise: number; colored?: boolean; className?: string }) {
+  const money = useMoney();
   const tone = !colored ? '' : paise > 0 ? 'text-emerald-600' : paise < 0 ? 'text-red-600' : 'text-slate-400';
-  return <span className={`tabular ${tone} ${className}`}>{rupees(paise)}</span>;
+  return <span className={`tabular ${tone} ${className}`}>{money(paise)}</span>;
 }
 
 export function ErrorNote({ children }: { children: ReactNode }) {

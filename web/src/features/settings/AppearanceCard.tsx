@@ -3,6 +3,8 @@ import { Card, Heading, Segmented } from '../../components/ui.js';
 import type { Appearance, DarkStyle, MaterialColor, ThemeChoice, ThemeFamily } from '../../lib/theme.js';
 import { APPEARANCES, DARK_STYLES, MATERIAL_COLORS, THEME_CHOICES, currentPlatform, resolveFamily } from '../../lib/theme.js';
 import { revealTheme } from '../../lib/transitions.js';
+import { currencyDigits, moneyIn } from '@app/shared';
+import { guessCurrency } from '../../lib/currencies.js';
 import { usePreferences, type SaveAnimation, type TextSize } from '../../stores/preferences.js';
 import { celebrate } from '../moments/moments.js';
 
@@ -201,7 +203,7 @@ export function AppearanceCard() {
         options={SAVE_LABELS}
         onChange={(value) => {
           setSaveAnimation(value);
-          celebrate({ scene: 'food', title: 'Lunch', amountPaise: 120000, note: 'This is how it plays' });
+          celebrate({ scene: 'food', title: 'Lunch', amount: exampleAmount(), note: 'This is how it plays' });
         }}
       />
     </Card>
@@ -261,4 +263,10 @@ function Preview({ family }: { family: ThemeFamily }) {
       </span>
     </span>
   );
+}
+
+/** 1,200 of the local currency. */
+function exampleAmount(): string {
+  const currency = guessCurrency();
+  return moneyIn(currency)(1200 * 10 ** currencyDigits(currency));
 }

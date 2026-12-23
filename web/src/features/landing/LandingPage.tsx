@@ -61,7 +61,8 @@ const FEATURES: { heading: string; items: [string, string][] }[] = [
       ['“Everyone’s expenses in?”', 'Each person ticks it once their bills are added, so nobody pays too early.'],
       ['Record payments', 'Any payment between any two people, including part-payments.'],
       ['Transfer breakdowns', 'Paid in 11 UPI transfers? Record them as one payment with every part listed.'],
-      ['Exact to the paisa', 'Integer paise everywhere; leftover paise are shared out by a fixed rule.'],
+      ['Any currency', 'Each group has its own, written the way you write it: ₹1,234.50, $1,234.50 or 1.234,50 €.'],
+      ['Exact to the last cent', 'Whole paise or cents everywhere; leftover ones are shared out by a fixed rule.'],
     ],
   },
   {
@@ -160,7 +161,7 @@ export function LandingPage() {
             <EvenBars />
             <p className="max-w-lg text-lg leading-relaxed text-pretty">
               Evenly tracks who paid for what on trips, in flats and at dinners, splits it the way your group actually
-              splits things, and tells everyone exactly who owes whom, down to the paisa. Then you settle over UPI.
+              splits things, and tells everyone exactly who owes whom, down to the last paisa or cent. Then you settle however you like.
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <Link to={cta.to}>
@@ -173,7 +174,7 @@ export function LandingPage() {
                 See every feature
               </SectionLink>
             </div>
-            <p className="text-base">Free. No app store. Made for ₹.</p>
+            <p className="text-base">Free. No app store. Any currency.</p>
           </div>
           {/* The app itself, cut off by the fold like something you can scroll. */}
           <div className="relative mx-auto h-[26rem] w-full max-w-[20rem] overflow-hidden lg:h-auto lg:max-h-[44rem] lg:self-end">
@@ -214,7 +215,7 @@ export function LandingPage() {
           flip
           
           title="Who pays whom, worked out. Pay however you like."
-          body="Evenly nets everything out and suggests a short list of transfers that clears the group. Pay over UPI or however you normally would, then record it — even if it went out in a dozen pieces."
+          body="Evenly nets everything out and suggests a short list of transfers that clears the group. Pay over UPI, by bank transfer or however you normally would, then record it — even if it went out in a dozen pieces."
           points={['Suggested transfers — or the fewest payments', 'UPI ID and exact amount ready to copy', 'Part-payments and multi-transfer breakdowns']}
           screen={{ clip: 'settle', label: 'Recording a suggested payment: coins fly across and the balance moves' }}
         />
@@ -313,7 +314,7 @@ export function LandingPage() {
       <footer className="border-t border-slate-200">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-slate-500 sm:px-6 lg:px-8">
           <Logo className="text-slate-900" />
-          <p>Made for splitting bills in India · ₹ only</p>
+          <p>Made in India, for splitting bills in any currency</p>
         </div>
         <BuildStamp className="mx-auto max-w-6xl px-4 pt-0 sm:px-6 lg:px-8" />
       </footer>

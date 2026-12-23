@@ -8,8 +8,10 @@ import { useExpenseTabs } from '../tab/api.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { celebrate } from '../moments/moments.js';
 import { AppShell } from '../../components/Layout.js';
-import { Avatar, EmptyState, ErrorNote, FullPageSpinner, rupees } from '../../components/ui.js';
+import { Avatar, EmptyState, ErrorNote, FullPageSpinner,
+} from '../../components/ui.js';
 import { expensePermissions, restoreExpense } from './api.js';
+import { useMoney } from '../../lib/money.js';
 
 /**
  * Everything deleted in the group, newest deletion first, with who deleted
@@ -17,6 +19,7 @@ import { expensePermissions, restoreExpense } from './api.js';
  * member removes ever silently disappears from everyone else's view.
  */
 export function DeletedPage() {
+  const money = useMoney();
   const { id: groupId } = useParams<{ id: string }>();
   const { user } = useAuth();
   const { group, loading } = useGroup(groupId);
@@ -86,7 +89,7 @@ export function DeletedPage() {
                             celebrate({
                               scene: 'restored',
                               title: expense.description,
-                              amountPaise: expense.amountPaise,
+                              amount: money(expense.amountPaise),
                               note: 'Back in the list and the balances',
                               entryId: expense.id,
                             });
@@ -110,7 +113,7 @@ export function DeletedPage() {
                   </div>
                 </div>
                 <span className="tabular shrink-0 text-lg font-semibold text-slate-500 line-through">
-                  {rupees(expense.amountPaise)}
+                  {money(expense.amountPaise)}
                 </span>
               </li>
             );

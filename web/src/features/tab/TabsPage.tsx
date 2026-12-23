@@ -6,12 +6,15 @@ import { useAuth } from '../../hooks/useAuth.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { ChevronIcon } from '../../components/Layout.js';
 import { DateField } from '../../components/DateField.js';
-import { Button, EmptyState, ErrorNote, Field, Heading, Input, Loading, rupees } from '../../components/ui.js';
+import { Button, EmptyState, ErrorNote, Field, Heading, Input, Loading,
+} from '../../components/ui.js';
 import { useGroupContext } from '../group/GroupShell.js';
 import { createTab, useTabs } from './api.js';
 import { tabDates } from './tabDates.js';
+import { useMoney } from '../../lib/money.js';
 
 export function TabsPage() {
+  const money = useMoney();
   const { groupId, group } = useGroupContext();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -71,7 +74,7 @@ export function TabsPage() {
                   <span className="min-w-0 flex-1">
                     <span className="block text-lg leading-snug font-bold break-words">{tab.name}</span>
                     <span className="tabular block text-4xl leading-tight font-extrabold">
-                      {rupees(pricedTotal(tabItems(tab.bills).map((e) => e.item)))}
+                      {money(pricedTotal(tabItems(tab.bills).map((e) => e.item)))}
                     </span>
                     <span className="block text-sm">
                       {tabDates(tab, dateFormat)} · {tab.bills.length} {tab.bills.length === 1 ? 'bill' : 'bills'}, before tax
@@ -101,7 +104,7 @@ export function TabsPage() {
                       {tabDates(tab, dateFormat)} · {tab.bills.length} {tab.bills.length === 1 ? 'bill' : 'bills'}
                     </span>
                   </span>
-                  <span className="tabular text-lg font-bold">{rupees(tab.paidPaise ?? 0)}</span>
+                  <span className="tabular text-lg font-bold">{money(tab.paidPaise ?? 0)}</span>
                   <ChevronIcon />
                 </Link>
               </li>

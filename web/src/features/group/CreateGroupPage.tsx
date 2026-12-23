@@ -1,18 +1,34 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
+import { CURRENCIES, groupCurrency, moneyIn } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
+import { useMyGroups } from '../../hooks/useMyGroups.js';
+import { currencyName, useLocalCurrency } from '../../lib/currencies.js';
 import { celebrate } from '../moments/moments.js';
 import { createGroup } from './api.js';
 import { AppShell } from '../../components/Layout.js';
-import { Avatar, Button, ErrorNote, Field, Heading, Input } from '../../components/ui.js';
+import { Avatar, Button, CONTROL, ErrorNote, Field, Heading, Input } from '../../components/ui.js';
 
 const BLANK_SLOTS = ['', ''];
+const BY_NAME = [...CURRENCIES].sort((a, b) => currencyName(a).localeCompare(currencyName(b), 'en'));
+
+/** Name first, so typing "sw" on a keyboard finds the Swiss franc. */
+const CurrencyOption = ({ code }: { code: string }) => <option value={code}>{`${currencyName(code)} (${code})`}</option>;
 
 export function CreateGroupPage() {
   const { user, displayName } = useAuth();
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [slots, setSlots] = useState<string[]>(BLANK_SLOTS);
+  // Follows where you are until you pick one yourself.
+  const local = useLocalCurrency();
+  const [picked, setPicked] = useState<string | null>(null);
+  const currency = picked ?? local;
+  const { groups } = useMyGroups(user?.uid);
+  const suggested = useMemo(
+    () => [...new Set([local, ...groups.map(({ group }) => groupCurrency(group))])],
+    [local, groups],
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,6 +42,7 @@ export function CreateGroupPage() {
     try {
       const groupId = await createGroup({
         name,
+        currency,
         // Slot 0 is the creator's own, claimed inline.
         memberNames: [myName, ...slots],
         uid: user.uid,
@@ -53,6 +70,20 @@ export function CreateGroupPage() {
       <form onSubmit={submit} className="space-y-6">
         <Field label="Group name" hint="Goa trip, Flat 402, Sunday football…">
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required autoFocus />
+        </Field>
+
+        <Field
+          label="Currency"
+          hint={`Amounts will look like ${moneyIn(currency).full(123450)}. It can’t be changed once the group exists.`}
+        >
+          <select value={currency} onChange={(e) => setPicked(e.target.value)} className={`min-h-12 ${CONTROL}`}>
+            <optgroup label="Suggested">
+              {suggested.map((code) => <CurrencyOption key={code} code={code} />)}
+            </optgroup>
+            <optgroup label="All currencies">
+              {BY_NAME.filter((code) => !suggested.includes(code)).map((code) => <CurrencyOption key={code} code={code} />)}
+            </optgroup>
+          </select>
         </Field>
 
         <div className="space-y-2">

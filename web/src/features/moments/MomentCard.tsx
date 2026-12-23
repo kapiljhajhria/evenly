@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { PeopleProvider, usePersonStyle } from '../../components/people.js';
-import { rupees } from '../../components/ui.js';
 import { usePreferences } from '../../stores/preferences.js';
 import { AFTER_PAGE_MS, useMoments, type Moment } from './moments.js';
 import { Scene, SCENE_COLORS } from './scenes.js';
@@ -75,8 +74,8 @@ function Card({ moment, leaving, onClose }: { moment: Moment; leaving: boolean; 
       <span className="block px-4 pt-3 pb-4">
         <span className="flex items-baseline justify-between gap-3">
           <span className="line-clamp-2 min-w-0 text-xl leading-tight font-bold break-words">{moment.title}</span>
-          {moment.amountPaise !== undefined && (
-            <span className="tabular shrink-0 text-2xl leading-none font-extrabold">{rupees(moment.amountPaise)}</span>
+          {moment.amount !== undefined && (
+            <span className="tabular shrink-0 text-2xl leading-none font-extrabold">{moment.amount}</span>
           )}
         </span>
         {moment.note && <span className="mt-0.5 block text-sm font-medium text-pretty">{moment.note}</span>}

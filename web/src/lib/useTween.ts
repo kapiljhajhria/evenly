@@ -31,7 +31,7 @@ export function useTween(key: string, target: number | null): number {
       start ??= now;
       const t = Math.min(1, Math.max(0, now - start - WAIT_MS) / DURATION_MS);
       const eased = 1 - (1 - t) ** 3;
-      // Whole rupees on the way: flickering paise are only noise.
+      // In steps of 100 on the way (whole rupees or euros): flickering paise are only noise.
       show(t === 1 ? target : Math.round((from + (target - from) * eased) / 100) * 100);
       if (t < 1) frame = requestAnimationFrame(step);
     };

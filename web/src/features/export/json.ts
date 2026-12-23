@@ -1,4 +1,4 @@
-import { isPersonal, netFor, paiseToDecimalString, pairwiseDebts, paymentPlan } from '@app/shared';
+import { isPersonal, moneyIn, netFor, pairwiseDebts, paymentPlan } from '@app/shared';
 import type { ExportInput, ExportModel } from './model.js';
 
 /**
@@ -6,14 +6,16 @@ import type { ExportInput, ExportModel } from './model.js';
  * assistants, which read JSON far more cheaply and exactly than a PDF.
  * Goes into the ZIP next to the PDF. Pure, so it is tested like the model.
  *
- * Every `*Paise` field is an integer in paise (100 paise = ₹1), exactly as
- * stored; the matching `*Rupees` field is the same amount as a decimal string
- * for reading. Names are included next to ids so nothing needs a lookup.
+ * Every `*Paise` field is an integer in the smallest unit of `currency` (paise,
+ * cents, whole yen), exactly as stored; the matching `*Rupees` field is the same
+ * amount as a decimal string for reading. The names date from when every group
+ * was in rupees, and stay so that existing scripts keep working. Names are included next to ids so nothing needs a lookup.
  */
 export interface ExportJson {
   format: 'evenly-export/1';
   exportedAt: string;
-  currency: 'INR';
+  /** ISO 4217 code. */
+  currency: string;
   notes: string[];
   /** Set when this is one member's view: only their entries, balance and payments. */
   view: { memberId: string; name: string } | null;
@@ -77,7 +79,9 @@ interface ExpenseJson {
 }
 
 export function buildExportJson(input: ExportInput, model: ExportModel, receiptNames: string[]): ExportJson {
-  const rupees = (paise: number) => paiseToDecimalString(paise);
+  const { currency } = input;
+  const money = moneyIn(currency);
+  const rupees = money.plain;
   const names = new Map(input.members.map((m) => [m.id, m.name]));
   const nameOf = (id: string) => names.get(id) ?? 'Removed member';
   const nameOfUid = (uid: string | null | undefined) => input.members.find((m) => m.uid && m.uid === uid)?.name ?? 'Someone';
@@ -107,9 +111,9 @@ export function buildExportJson(input: ExportInput, model: ExportModel, receiptN
   return {
     format: 'evenly-export/1',
     exportedAt: input.generatedAt.toISOString(),
-    currency: 'INR',
+    currency,
     notes: [
-      'Every *Paise field is an integer in paise (100 paise = 1 rupee); the matching *Rupees field is the same amount as a decimal string.',
+      `Amounts are in ${currency}. Every *Paise field is a whole number of its smallest unit, whatever that is called (${10 ** money.digits} = 1 ${currency}); the matching *Rupees field is the same amount in ${currency} as a decimal string.`,
       'balances: positive means the group owes that member; negative means they owe the group. directDebts is who owes whom, from the expenses. suggestedPayments is what the app asks people to pay.',
       'Deleted entries are listed with `deleted` set and count for nothing in balances, debts or totals.',
     ],

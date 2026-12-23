@@ -17,9 +17,11 @@ import { buildActivity } from '../activity/activity.js';
 import { useActivitySince, useLastSeen } from '../activity/useActivity.js';
 import { WhatsNew } from '../activity/WhatsNew.js';
 import { OpenTabsStrip } from '../tab/OpenTabsStrip.js';
+import { useMoney } from '../../lib/money.js';
 
 /** A group's own three parts: expenses, balances and export. The frame is GroupShell. */
 export function GroupPage() {
+  const money = useMoney();
   const { groupId, group, section, members, byId, myMemberId, debts, debtsLoading, feed } = useGroupContext();
   const { user } = useAuth();
   
@@ -73,6 +75,7 @@ export function GroupPage() {
           seenMs: since.ms,
           uid: user.uid,
           myMemberId,
+          money,
           nameOfUid: (uid) => members.find((m) => m.uid === uid)?.name ?? 'Someone',
           nameOfMember: (id) => byId[id]?.name ?? 'someone',
         })

@@ -112,6 +112,14 @@ describe('groups: create', () => {
     );
   });
 
+  it('takes any currency code, and nothing else', async () => {
+    const create = (id: string, currency: unknown) =>
+      setDoc(doc(as(CAROL), 'groups', id), groupDocData({ createdBy: CAROL, uids: [CAROL], currency }));
+    await assertSucceeds(create('eur', 'EUR'));
+    await assertSucceeds(create('jpy', 'JPY'));
+    for (const bad of ['eur', 'EURO', 'xEURx', '€', '', 978, null]) await assertFails(create('bad', bad));
+  });
+
   it('rejects a short invite token', async () => {
     await assertFails(
       setDoc(doc(as(CAROL), 'groups', 'new-5'), groupDocData({ createdBy: CAROL, uids: [CAROL], inviteToken: 'short' })),
@@ -120,6 +128,10 @@ describe('groups: create', () => {
 });
 
 describe('groups: update', () => {
+  it('never lets the currency change: every amount is counted in its units', async () => {
+    await assertFails(updateDoc(doc(as(ALICE), 'groups', GROUP_ID), { currency: 'EUR' }));
+  });
+
   it('lets the creator rename the group', async () => {
     await assertSucceeds(updateDoc(doc(as(ALICE), 'groups', GROUP_ID), { name: 'Goa 2.0' }));
   });

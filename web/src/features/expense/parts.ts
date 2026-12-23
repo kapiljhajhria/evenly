@@ -1,5 +1,5 @@
-import type { SettlementPart } from '@app/shared';
-import { MAX_PART_NOTE_LENGTH, paiseToDecimalString, parseRupeesToPaise } from '@app/shared';
+import type { Money, SettlementPart } from '@app/shared';
+import { MAX_PART_NOTE_LENGTH } from '@app/shared';
 
 /** One editable line of the payment amount: what was typed, not yet parsed. */
 export interface PartRow {
@@ -21,9 +21,9 @@ export interface ParsedRows {
  * payment amount. Rows left completely blank are ignored, so an extra empty
  * line never blocks saving.
  */
-export function parseRows(rows: readonly PartRow[]): ParsedRows {
+export function parseRows(rows: readonly PartRow[], money: Money): ParsedRows {
   if (rows.length <= 1) {
-    return { amountPaise: parseRupeesToPaise(rows[0]?.amountRaw ?? '') ?? 0, parts: null, error: null };
+    return { amountPaise: money.parse(rows[0]?.amountRaw ?? '') ?? 0, parts: null, error: null };
   }
 
   const filled = rows
@@ -32,7 +32,7 @@ export function parseRows(rows: readonly PartRow[]): ParsedRows {
 
   const parts: SettlementPart[] = [];
   for (const row of filled) {
-    const amountPaise = parseRupeesToPaise(row.amountRaw);
+    const amountPaise = money.parse(row.amountRaw);
     if (amountPaise === null || amountPaise <= 0) {
       return { amountPaise: 0, parts: null, error: `Transfer ${row.index + 1} needs an amount.` };
     }
@@ -48,9 +48,13 @@ export function parseRows(rows: readonly PartRow[]): ParsedRows {
 }
 
 /** Rows to start an edit from: the breakdown if there is one, else the amount. */
-export function rowsFrom(amountPaise: number | undefined, parts: readonly SettlementPart[] | null): PartRow[] {
+export function rowsFrom(
+  amountPaise: number | undefined,
+  parts: readonly SettlementPart[] | null,
+  money: Money,
+): PartRow[] {
   if (parts && parts.length >= 2) {
-    return parts.map((part) => ({ amountRaw: paiseToDecimalString(part.amountPaise), note: part.note ?? '' }));
+    return parts.map((part) => ({ amountRaw: money.input(part.amountPaise), note: part.note ?? '' }));
   }
-  return [{ amountRaw: amountPaise !== undefined ? paiseToDecimalString(amountPaise) : '', note: '' }];
+  return [{ amountRaw: amountPaise !== undefined ? money.input(amountPaise) : '', note: '' }];
 }

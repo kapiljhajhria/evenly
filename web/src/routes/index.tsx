@@ -26,10 +26,12 @@ import { allExpensesSource, expenseSource, expensesSource, historySource } from 
 import { myGroupsSource } from '../hooks/useMyGroups.js';
 import { warm, type Source } from '../hooks/live.js';
 import { useAuthStore } from '../stores/auth.js';
+import { GroupCurrency } from '../features/group/GroupCurrency.js';
 import { navKind, setNav } from '../lib/transitions.js';
 import { FullPageSpinner } from '../components/ui.js';
 
 const protect = (element: React.ReactNode) => <RequireAuth>{element}</RequireAuth>;
+const inGroup = (element: React.ReactNode) => protect(<GroupCurrency>{element}</GroupCurrency>);
 
 /** Signed in: your groups. Signed out: the front page, rather than a bare sign-in form. */
 function Root() {
@@ -81,7 +83,7 @@ export const router = createBrowserRouter([
       { path: '/settings/:part?', element: protect(<SettingsPage />) },
       {
         path: '/group/:id',
-        element: protect(<GroupShell />),
+        element: inGroup(<GroupShell />),
         loader: preload(group, members, recent),
         children: [
           { index: true, element: <GroupPage /> },
@@ -89,15 +91,15 @@ export const router = createBrowserRouter([
           { path: 'insights', element: <InsightsPage />, loader: preload(all) },
         ],
       },
-      { path: '/group/:id/members', element: protect(<MembersPage />), loader: preload(group, members) },
-      { path: '/group/:id/settings', element: protect(<GroupSettingsPage />), loader: preload(group, members) },
-      { path: '/group/:id/add', element: protect(<AddExpensePage />), loader: preload(group, members, recent) },
-      { path: '/group/:id/settle', element: protect(<SettleUpPage />), loader: preload(group, members) },
-      { path: '/group/:id/deleted', element: protect(<DeletedPage />), loader: preload(group, members) },
-      { path: '/group/:id/tabs/:tabId', element: protect(<TabPage />), loader: preload(group, members, tabs) },
+      { path: '/group/:id/members', element: inGroup(<MembersPage />), loader: preload(group, members) },
+      { path: '/group/:id/settings', element: inGroup(<GroupSettingsPage />), loader: preload(group, members) },
+      { path: '/group/:id/add', element: inGroup(<AddExpensePage />), loader: preload(group, members, recent) },
+      { path: '/group/:id/settle', element: inGroup(<SettleUpPage />), loader: preload(group, members) },
+      { path: '/group/:id/deleted', element: inGroup(<DeletedPage />), loader: preload(group, members) },
+      { path: '/group/:id/tabs/:tabId', element: inGroup(<TabPage />), loader: preload(group, members, tabs) },
       {
         path: '/group/:id/expense/:expenseId',
-        element: protect(<EditExpensePage />),
+        element: inGroup(<EditExpensePage />),
         loader: preload(group, members, expense, history),
       },
       { path: '*', element: <Navigate to="/" replace /> },

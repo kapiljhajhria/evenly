@@ -2,7 +2,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { logger } from 'firebase-functions';
 import type { Group, Member, NotificationPrefs, OutgoingNotification } from '@app/shared';
-import { afterQuiet, verdictFor, type GroupFacts } from '@app/shared';
+import { afterQuiet, groupCurrency, verdictFor, type GroupFacts } from '@app/shared';
 import { db, groupRef, membersRef } from './common.js';
 
 /**
@@ -39,7 +39,7 @@ export async function groupFacts(groupId: string): Promise<GroupFacts | null> {
     uidOf[doc.id] = member.uid ?? null;
     nameOf[doc.id] = member.name;
   }
-  return { groupId, groupName: group.name, uidOf, nameOf };
+  return { groupId, groupName: group.name, currency: groupCurrency(group), uidOf, nameOf };
 }
 
 async function devicesOf(uid: string): Promise<{ id: string; token: string }[]> {

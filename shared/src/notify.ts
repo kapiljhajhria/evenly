@@ -1,5 +1,6 @@
 import type { SplitEntry } from './types.js';
-import { formatPaise } from './money.js';
+import { groupCurrency } from './currency.js';
+import { moneyIn } from './money.js';
 import { UNUSED_CLOSE_DAYS } from './lifecycle.js';
 
 /**
@@ -42,6 +43,8 @@ interface ExpenseFacts {
 export interface GroupFacts {
   groupId: string;
   groupName: string;
+  /** The group's; rupees when absent. */
+  currency?: string;
   /** memberId → claimed uid (null = nobody has claimed that slot). */
   uidOf: Record<string, string | null>;
   /** memberId → slot name. */
@@ -73,6 +76,7 @@ const expenseUrl = (group: GroupFacts, expenseId: string) => `/group/${group.gro
 
 /** Someone added an expense or recorded a payment. */
 export function notificationsForCreate(group: GroupFacts, expense: ExpenseFacts, actorUid: string): OutgoingNotification[] {
+  const money = moneyIn(groupCurrency(group));
   const actor = nameOfUid(group, actorUid);
   const actorMember = memberOfUid(group, actorUid);
   const url = expenseUrl(group, expense.id);
@@ -87,7 +91,7 @@ export function notificationsForCreate(group: GroupFacts, expense: ExpenseFacts,
       const receiver = expense.splits[0]?.memberId ?? '';
       const payer = memberName(group, expense.paidBy);
       const recordedBy = actorMember === expense.paidBy ? '' : ` (recorded by ${actor})`;
-      const amount = formatPaise(expense.amountPaise);
+      const amount = money.full(expense.amountPaise);
       const body =
         receiver === me
           ? expense.unconfirmed
@@ -107,7 +111,7 @@ export function notificationsForCreate(group: GroupFacts, expense: ExpenseFacts,
         kind: 'confirmations',
         ...about(group),
         title: group.groupName,
-        body: `${actor} thinks you paid for ${expense.description} (${formatPaise(expense.amountPaise)}) — please check and confirm`,
+        body: `${actor} thinks you paid for ${expense.description} (${money.full(expense.amountPaise)}) — please check and confirm`,
         url,
         tag,
       });
@@ -121,8 +125,8 @@ export function notificationsForCreate(group: GroupFacts, expense: ExpenseFacts,
       ...about(group),
       title: group.groupName,
       body:
-        `${actor} added ${expense.description} · ${formatPaise(expense.amountPaise)}` +
-        (share ? ` · your share ${formatPaise(share.owedPaise)}` : '') +
+        `${actor} added ${expense.description} · ${money.full(expense.amountPaise)}` +
+        (share ? ` · your share ${money.full(share.owedPaise)}` : '') +
         (expense.unconfirmed ? ' · not confirmed yet' : ''),
       url,
       tag,
@@ -137,6 +141,7 @@ export function notificationsForPaymentEdit(
   payment: { id: string; receiverId: string; wasPaise: number; amountPaise: number },
   actorUid: string,
 ): OutgoingNotification[] {
+  const money = moneyIn(groupCurrency(group));
   const uid = group.uidOf[payment.receiverId];
   if (!uid || uid === actorUid) return [];
   return [
@@ -145,7 +150,7 @@ export function notificationsForPaymentEdit(
       kind: 'payments',
       ...about(group),
       title: group.groupName,
-      body: `${nameOfUid(group, actorUid)} changed a payment to you from ${formatPaise(payment.wasPaise)} to ${formatPaise(payment.amountPaise)} — tap Got it once it has all arrived`,
+      body: `${nameOfUid(group, actorUid)} changed a payment to you from ${money.full(payment.wasPaise)} to ${money.full(payment.amountPaise)} — tap Got it once it has all arrived`,
       url: expenseUrl(group, payment.id),
       tag: `expense:${payment.id}`,
     },
@@ -154,6 +159,7 @@ export function notificationsForPaymentEdit(
 
 /** Someone soft-deleted an expense or payment. */
 export function notificationsForDelete(group: GroupFacts, expense: ExpenseFacts, actorUid: string): OutgoingNotification[] {
+  const money = moneyIn(groupCurrency(group));
   const actor = nameOfUid(group, actorUid);
   const what =
     expense.type === 'settlement'
@@ -166,7 +172,7 @@ export function notificationsForDelete(group: GroupFacts, expense: ExpenseFacts,
       kind: 'deletions' as const,
       ...about(group),
       title: group.groupName,
-      body: `${actor} deleted ${what} (${formatPaise(expense.amountPaise)}) — it no longer counts`,
+      body: `${actor} deleted ${what} (${money.full(expense.amountPaise)}) — it no longer counts`,
       url: `/group/${group.groupId}/deleted`,
       tag: `deleted:${expense.id}`,
     }));
@@ -247,18 +253,19 @@ export function notificationsForDigest(
   group: GroupFacts,
   week: { expenseCount: number; spentPaise: number; balances: Record<string, number> },
 ): OutgoingNotification[] {
+  const money = moneyIn(groupCurrency(group));
   if (week.expenseCount === 0) return [];
   const out: OutgoingNotification[] = [];
   for (const [memberId, uid] of Object.entries(group.uidOf)) {
     if (!uid) continue;
     const net = week.balances[memberId] ?? 0;
-    const standing = net > 0 ? `you are owed ${formatPaise(net)}` : net < 0 ? `you owe ${formatPaise(-net)}` : 'you are all square';
+    const standing = net > 0 ? `you are owed ${money.full(net)}` : net < 0 ? `you owe ${money.full(-net)}` : 'you are all square';
     out.push({
       uid,
       kind: 'digest',
       ...about(group),
       title: group.groupName,
-      body: `${week.expenseCount === 1 ? '1 expense' : `${week.expenseCount} expenses`} added this week · ${formatPaise(week.spentPaise)} · ${standing}`,
+      body: `${week.expenseCount === 1 ? '1 expense' : `${week.expenseCount} expenses`} added this week · ${money.full(week.spentPaise)} · ${standing}`,
       url: `/group/${group.groupId}`,
       tag: `digest:${group.groupId}`,
     });

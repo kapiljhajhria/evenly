@@ -13,7 +13,8 @@ export interface Moment {
   scene: SceneName;
   title: string;
   note?: string;
-  amountPaise?: number;
+  /** Already written out: the card shows over any page, whatever its currency. */
+  amount?: string;
   /** The entry it made: its row lights up in the list. */
   entryId?: string;
   /** A custom category's own icon. */

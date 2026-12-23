@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router';
-import { formatDateTimeOf } from '@app/shared';
+import { DEFAULT_CURRENCY, formatDateTimeOf, moneyIn } from '@app/shared';
 import { Heading, Panel } from '../../components/ui.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
 import type { ActivityItem, ActivityKind } from './activity.js';
@@ -98,7 +98,7 @@ export function NewActivityPill({
   const items =
     seenMs === null
       ? []
-      : buildActivity({ ...since, seenMs, uid, myMemberId, nameOfUid: () => '', nameOfMember: () => '' });
+      : buildActivity({ ...since, seenMs, uid, myMemberId, money: moneyIn(DEFAULT_CURRENCY), nameOfUid: () => '', nameOfMember: () => '' });
   const forMe = items.filter((item) => item.involvesMe).length;
 
   useEffect(() => onCount(groupId, items.length), [groupId, items.length, onCount]);

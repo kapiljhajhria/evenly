@@ -96,6 +96,13 @@ describe('push notifications', () => {
     expect(await pushesFor(DEV, 0, 0)).toEqual([]); // in it, but no device registered
   });
 
+  it('writes amounts in the group’s own currency', async () => {
+    await groupRef().update({ currency: 'JPY' });
+    await addExpense();
+    const [bilal] = await pushesFor(BILAL);
+    expect(bilal).toMatchObject({ body: 'Asha added Lunch · ¥60,000 · your share ¥20,000' });
+  });
+
   it('asks a guessed payer to confirm', async () => {
     await addExpense({ paidBy: 'm-b', unconfirmed: true });
     const [bilal] = await pushesFor(BILAL);

@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
 import type { Timestamp } from 'firebase/firestore';
-import type { DateFormat, Expense, ExpenseLocation, Member, WithId } from '@app/shared';
-import { categoryInfo, formatDate, formatDateTimeOf, formatPaise, formatTime, locationName } from '@app/shared';
+import type { DateFormat, Expense, ExpenseLocation, Member, Money, WithId } from '@app/shared';
+import { categoryInfo, formatDate, formatDateTimeOf, formatTime, locationName } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useExpenseHistory } from '../../hooks/useExpenses.js';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { Card, Heading } from '../../components/ui.js';
 import { historyChanges, splitChanges, type FieldChange } from './history.js';
+import { useMoney } from '../../lib/money.js';
 
 const FIELD_LABELS: Record<string, string> = {
   description: 'Description',
@@ -152,6 +153,7 @@ function ChangeRow({
   memberName: (memberId: string) => string;
   dateFormat: DateFormat;
 }) {
+  const money = useMoney();
   const label = FIELD_LABELS[change.field] ?? change.field;
 
   if (change.field === 'unconfirmed') {
@@ -177,8 +179,8 @@ function ChangeRow({
               <li key={m.memberId} className="flex items-baseline justify-between gap-3">
                 <span className="truncate text-slate-600">{memberName(m.memberId)}</span>
                 <OldNew
-                  before={m.before === null ? 'not in it' : formatPaise(m.before)}
-                  after={m.after === null ? 'left out' : formatPaise(m.after)}
+                  before={m.before === null ? 'not in it' : money.full(m.before)}
+                  after={m.after === null ? 'left out' : money.full(m.after)}
                 />
               </li>
             ))}
@@ -188,7 +190,7 @@ function ChangeRow({
     );
   }
 
-  const show = (value: unknown) => describe(change.field, value, memberName, dateFormat);
+  const show = (value: unknown) => describe(change.field, value, memberName, dateFormat, money);
   return (
     <div className="text-sm">
       <dt className="text-xs text-slate-500">{label}</dt>
@@ -216,6 +218,7 @@ function describe(
   value: unknown,
   memberName: (memberId: string) => string,
   dateFormat: DateFormat,
+  money: Money,
 ): string {
   if (field === 'parts') {
     const count = Array.isArray(value) ? value.length : 0;
@@ -235,7 +238,7 @@ function describe(
     const info = categoryInfo(value);
     return `${info.emoji} ${info.label}`;
   }
-  if (field === 'amountPaise') return formatPaise(value as number);
+  if (field === 'amountPaise') return money.full(value as number);
   if (field === 'paidBy') return memberName(value as string);
   if (field === 'time') return formatTime(value as string) ?? String(value);
   if (field === 'date') return formatDate(String(value), dateFormat);

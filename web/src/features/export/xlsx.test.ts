@@ -33,6 +33,16 @@ describe('buildXlsx', () => {
     expect(files['xl/workbook.xml']).toContain('name="Expenses 2"');
   });
 
+  it.each([
+    [0, '1250', 'numFmtId="3" '],
+    [2, '12.5', 'numFmtId="4" '],
+    [3, '1.25', 'formatCode="#,##0.000"'],
+  ])('writes money with %i decimals', (digits, value, format) => {
+    const files = unzip(buildXlsx([{ name: 'A', columns: [{ header: 'x' }], rows: [[{ paise: 1250 }]] }], digits));
+    expect(files['xl/worksheets/sheet1.xml']).toContain(`<c r="A2" s="2"><v>${value}</v></c>`);
+    expect(files['xl/styles.xml']).toContain(format);
+  });
+
   it('names columns past Z and cleans sheet names', () => {
     expect([0, 25, 26, 27, 701, 702].map(columnName)).toEqual(['A', 'Z', 'AA', 'AB', 'ZZ', 'AAA']);
     expect(safeSheetName('Goa: day [1]/2')).toBe('Goa  day  1  2');
@@ -47,6 +57,7 @@ describe('buildSheets', () => {
     parts: null, receipts: [], deleted: null, ...overrides,
   });
   const json = {
+    currency: 'INR',
     members: [{ id: 'a', name: 'Kapil', joined: true }, { id: 'b', name: 'Asha', joined: true }],
     balances: [{ memberId: 'a', name: 'Kapil', netPaise: 34991, netRupees: '349.91', position: 'is owed' }],
     expenses: [
@@ -70,6 +81,12 @@ describe('buildSheets', () => {
     expect(deleted!.name).toBe('Deleted');
     expect(deleted!.rows[0]!.at(-2)).toBe('Kapil');
   });
+
+  it('names any other currency by its code', () => {
+    const headers = buildSheets({ ...json, currency: 'EUR' }, null)[0]!.columns.map((c) => c.header);
+    expect(headers).toContain('Amount (EUR)');
+    expect(headers).toContain("Asha's share (EUR)");
+  });
 });
 
 describe('buildTabsJson', () => {
@@ -86,7 +103,7 @@ describe('buildTabsJson', () => {
         ],
       }],
     };
-    const [out] = buildTabsJson([tab], new Date('2026-12-21T00:00:00.000Z')).tabs;
+    const [out] = buildTabsJson([tab], new Date('2026-12-21T00:00:00.000Z'), 'INR').tabs;
     expect(out!.printedPaise + out!.differencePaise!).toBe(out!.paidPaise);
     expect(out!.differenceRupees).toBe('45.33');
     expect(out!.bills[0]!.paidSharePaise).toBe(95700);

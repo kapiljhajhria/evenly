@@ -13,8 +13,10 @@ import { startingSplit } from './startingSplit.js';
 import { pendingFor, queuePicked } from '../receipt/queue.js';
 import { AppShell } from '../../components/Layout.js';
 import { FullPageSpinner } from '../../components/ui.js';
+import { useMoney } from '../../lib/money.js';
 
 export function AddExpensePage() {
+  const money = useMoney();
   const { id: groupId } = useParams<{ id: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -76,7 +78,7 @@ export function AddExpensePage() {
             scene: sceneFor(values.category),
             emoji: category.value && !category.preset ? category.emoji : undefined,
             title: values.description.trim(),
-            amountPaise: values.amountPaise,
+            amount: money(values.amountPaise),
             note: shares.length > 1 ? `Added, and split ${shares.length} ways` : 'Added',
             entryId: expenseId,
             shares,

@@ -1,4 +1,4 @@
-import { categoryInfo, itemQty, paiseToDecimalString, pricedTotal, tabBreakdown, tabItems, type Tab, type WithId } from '@app/shared';
+import { categoryInfo, itemQty, moneyIn, pricedTotal, tabBreakdown, tabItems, type Tab, type WithId } from '@app/shared';
 
 type DateLike = { toDate(): Date };
 export type ExportTab = WithId<Tab<DateLike | null>>;
@@ -15,7 +15,8 @@ export type ExportTab = WithId<Tab<DateLike | null>>;
 export interface TabsJson {
   format: 'evenly-tabs/1';
   exportedAt: string;
-  currency: 'INR';
+  /** ISO 4217 code. */
+  currency: string;
   notes: string[];
   tabs: TabJson[];
 }
@@ -61,15 +62,15 @@ interface TabJson {
   }[];
 }
 
-const rupees = (paise: number | null) => (paise === null ? null : paiseToDecimalString(paise));
-
-export function buildTabsJson(tabs: readonly ExportTab[], exportedAt: Date): TabsJson {
+export function buildTabsJson(tabs: readonly ExportTab[], exportedAt: Date, currency: string): TabsJson {
+  const money = moneyIn(currency);
+  const rupees = (paise: number | null) => (paise === null ? null : money.plain(paise));
   return {
     format: 'evenly-tabs/1',
     exportedAt: exportedAt.toISOString(),
-    currency: 'INR',
+    currency,
     notes: [
-      'Every *Paise field is an integer in paise (100 paise = 1 rupee); the matching *Rupees field is the same amount as a decimal string.',
+      `Amounts are in ${currency}. Every *Paise field is a whole number of its smallest unit, whatever that is called (${10 ** money.digits} = 1 ${currency}); the matching *Rupees field is the same amount in ${currency} as a decimal string.`,
       'Bills print prices before tax. When a tab is settled, what was paid is spread over its items in proportion to their prices (items with no price share what is left), so printedPaise + differencePaise = paidPaise, and each item\'s paidSharePaise is what it actually cost.',
       'Settling writes one expense per day and category; expenseIds lists them, and their notes name the items.',
     ],
@@ -88,7 +89,7 @@ export function buildTabsJson(tabs: readonly ExportTab[], exportedAt: Date): Tab
         endDate: tab.endDate,
         settledAt: tab.settledAt ? tab.settledAt.toDate().toISOString() : null,
         printedPaise: printed,
-        printedRupees: paiseToDecimalString(printed),
+        printedRupees: money.plain(printed),
         paidPaise: breakdown?.paidPaise ?? null,
         paidRupees: rupees(breakdown?.paidPaise ?? null),
         differencePaise: breakdown?.differencePaise ?? null,
@@ -101,7 +102,7 @@ export function buildTabsJson(tabs: readonly ExportTab[], exportedAt: Date): Tab
             time: bill.time,
             label: bill.label,
             printedPaise: billPrinted,
-            printedRupees: paiseToDecimalString(billPrinted),
+            printedRupees: money.plain(billPrinted),
             paidSharePaise: shares.size ? bill.items.reduce((sum, item) => sum + (shares.get(item) ?? 0), 0) : null,
             items: bill.items.map((item) => {
               const share = shares.get(item) ?? null;
@@ -113,7 +114,7 @@ export function buildTabsJson(tabs: readonly ExportTab[], exportedAt: Date): Tab
                 qty,
                 amountPaise: item.pricePaise,
                 amountRupees: rupees(item.pricePaise),
-                eachRupees: item.pricePaise === null ? null : paiseToDecimalString(Math.round(item.pricePaise / qty)),
+                eachRupees: item.pricePaise === null ? null : money.plain(Math.round(item.pricePaise / qty)),
                 paidSharePaise: share,
                 paidShareRupees: rupees(share),
               };
