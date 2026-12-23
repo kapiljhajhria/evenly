@@ -67,7 +67,7 @@ function SettingsList({ current }: { current?: Part }) {
     notifications: useNotificationSummary(),
     adding: `Location ${autoLocation ? 'on' : 'off'}, last split ${startWithLastSplit ? 'on' : 'off'}`,
     dates: formatDate(SAMPLE, displayDateFormat),
-    app: 'Install, version, everything it does',
+    app: 'Install, updates and what is counted',
   };
   return (
     <nav aria-label="Settings" className="space-y-5">
@@ -89,6 +89,9 @@ function SettingsList({ current }: { current?: Part }) {
             />
           </li>
         ))}
+        <li>
+          <Row to="/about" title="About Evenly" now="Everything it does" icon={ICONS.about} color={7} />
+        </li>
       </ul>
       <p className="text-sm text-pretty text-slate-500">
         A group’s own settings, like its usual split, how it pays you or muting it, are in that group: the gear beside its tabs.
@@ -139,13 +142,14 @@ function Row({
   );
 }
 
-const ICONS: Record<Part | 'you', ReactNode> = {
+const ICONS: Record<Part | 'you' | 'about', ReactNode> = {
   you: <path d="M20 21a8 8 0 0 0-16 0M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Z" />,
   appearance: <path d="M12 3a9 9 0 1 0 0 18V3ZM12 3a9 9 0 0 1 0 18" />,
   notifications: <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9M10 20h4" />,
   adding: <path d="M12 5v14M5 12h14" />,
   dates: <path d="M4 6.5h16V20H4zM4 11h16M8 3.5v4M16 3.5v4" />,
   app: <path d="M7 3h10v18H7zM11 17.5h2" />,
+  about: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 11v5M12 7.5v.01" />,
 };
 
 const PUSH_SUMMARY: Record<PushState, string> = {
@@ -233,13 +237,6 @@ function AppSettings() {
   return (
     <>
       <InstallSettings />
-      <Link to="/about" className="flex min-h-14 items-center justify-between border-y border-slate-200 text-base font-semibold">
-        <span>
-          About Evenly
-          <span className="block text-sm font-normal text-slate-500">Everything it does</span>
-        </span>
-        <ChevronIcon />
-      </Link>
       <p className="text-sm text-pretty text-slate-500">
         To see how many people use it, Evenly counts the days you open the app and the country of your time zone.
         That count has no name or email on it.

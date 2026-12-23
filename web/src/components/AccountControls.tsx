@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation } from 'react-router';
-import { useAuth } from '../hooks/useAuth.js';
+import { useAuth, useAuthActions } from '../hooks/useAuth.js';
 import { revealTheme } from '../lib/transitions.js';
 import { usePreferences } from '../stores/preferences.js';
 import { PeopleProvider } from './people.js';
@@ -9,7 +9,7 @@ import { Avatar } from './ui.js';
 
 /**
  * The right end of every page's top bar: one tap for light / dark, and your
- * avatar for Profile and Settings. Same place on every screen, so neither
+ * avatar for everything of yours, signing out included. Same place on every screen, so neither
  * ever needs a trip back to Home.
  */
 export function AccountControls() {
@@ -62,11 +62,12 @@ function ThemeToggle() {
 
 function AccountMenu() {
   const { user, displayName, photoURL } = useAuth();
+  const { signOutUser } = useAuthActions();
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
 
-  // Leaving the page closes it; so do a tap elsewhere and Escape.
+  // Leaving the page closes it; so do a tap elsewhere, Escape, and Back on Android.
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
     if (!open) return;
@@ -78,7 +79,11 @@ function AccountMenu() {
     };
     document.addEventListener('pointerdown', onPointer);
     document.addEventListener('keydown', onKey);
+    const Watcher = (window as { CloseWatcher?: new () => { onclose: (() => void) | null; destroy(): void } }).CloseWatcher;
+    const watcher = Watcher && new Watcher();
+    if (watcher) watcher.onclose = () => setOpen(false);
     return () => {
+      watcher?.destroy();
       document.removeEventListener('pointerdown', onPointer);
       document.removeEventListener('keydown', onKey);
     };
@@ -123,22 +128,36 @@ function AccountMenu() {
               </>
             }
           />
+          <MenuLink to="/about" label="About Evenly" icon={<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 11v5M12 7.5v.01" strokeLinecap="round" />} />
+          <div className="mt-1.5 border-t border-slate-200 pt-1.5">
+            <button type="button" role="menuitem" onClick={() => void signOutUser()} className={`w-full ${MENU_ITEM}`}>
+              <MenuIcon>
+                <path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" strokeLinecap="round" strokeLinejoin="round" />
+              </MenuIcon>
+              Sign out
+            </button>
+          </div>
         </div>
       )}
     </div>
   );
 }
 
+const MENU_ITEM =
+  'flex min-h-12 items-center gap-3 rounded-lg px-3 text-base font-medium text-slate-800 hover:bg-slate-100 focus-visible:bg-slate-100';
+
+function MenuIcon({ children }: { children: ReactNode }) {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5 text-slate-500" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      {children}
+    </svg>
+  );
+}
+
 function MenuLink({ to, label, icon }: { to: string; label: string; icon: ReactNode }) {
   return (
-    <Link
-      to={to}
-      role="menuitem"
-      className="flex min-h-12 items-center gap-3 rounded-lg px-3 text-base font-medium text-slate-800 hover:bg-slate-100 focus-visible:bg-slate-100"
-    >
-      <svg viewBox="0 0 24 24" className="size-5 text-slate-500" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-        {icon}
-      </svg>
+    <Link to={to} role="menuitem" className={MENU_ITEM}>
+      <MenuIcon>{icon}</MenuIcon>
       {label}
     </Link>
   );

@@ -127,6 +127,10 @@ workspace-only version spec is unresolvable from the public registry.
   was made, settled or closed. `tripDays` leaves out anything more than a week
   apart from the rest (an early booking) and guesses which groups are trips; the
   person's own answer, in `users/{uid}/settings/trips`, wins.
+- **Back in the installed app goes up, not round.** On a phone, `router.navigate`
+  goes back to a screen that is already underneath instead of stacking it again
+  (`web/src/lib/appBack.ts`), so Back at home leaves the app. It reads the stack
+  from the Navigation API; browser tabs and computers keep ordinary history.
 - **No `upi://pay` links.** UPI apps refuse payments to a personal UPI ID that
   another app or site opened, with a misleading "bank limit" error (NPCI
   OC-76A). Settle up shows the ID and amount to copy instead.

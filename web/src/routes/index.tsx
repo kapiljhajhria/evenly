@@ -28,6 +28,7 @@ import { myGroupsSource } from '../hooks/useMyGroups.js';
 import { warm, type Source } from '../hooks/live.js';
 import { useAuthStore } from '../stores/auth.js';
 import { GroupCurrency } from '../features/group/GroupCurrency.js';
+import { appMove } from '../lib/appBack.js';
 import { navKind, setNav } from '../lib/transitions.js';
 import { FullPageSpinner } from '../components/ui.js';
 
@@ -112,14 +113,26 @@ export const router = createBrowserRouter([
 // Every move between pages is animated, so ask for it once here rather than on
 // each link. Browsers without view transitions simply switch.
 const navigate = router.navigate.bind(router) as (to: unknown, options?: object) => Promise<void>;
-router.navigate = ((to: unknown, options?: object) =>
-  typeof to === 'number' ? navigate(to) : navigate(to, { ...options, viewTransition: true })) as typeof router.navigate;
+/** Set while going back is under way, so a double tap does not go back twice. */
+let goingBack: ReturnType<typeof setTimeout> | undefined;
+router.navigate = ((to: unknown, options?: object) => {
+  if (typeof to === 'number') return navigate(to);
+  if (goingBack !== undefined) return Promise.resolve();
+  const move = typeof to === 'string' ? appMove(to) : null;
+  if (move !== null && move !== 'replace') {
+    goingBack = setTimeout(() => (goingBack = undefined), 500);
+    return navigate(-move.back);
+  }
+  return navigate(to, { ...options, ...(move && { replace: true }), viewTransition: true });
+}) as typeof router.navigate;
 
 // An edge swipe on iPhone already slides the page; do not slide it twice.
 let swiped = false;
 window.addEventListener(
   'popstate',
   (event) => {
+    clearTimeout(goingBack);
+    goingBack = undefined;
     swiped = (event as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true;
   },
   { capture: true },
