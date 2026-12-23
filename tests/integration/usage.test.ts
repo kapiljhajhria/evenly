@@ -31,10 +31,10 @@ async function signUp(email: string): Promise<EmulatorUser> {
   return { uid: body.localId, idToken: body.idToken };
 }
 
-async function callFunction(name: string, user: EmulatorUser, data: unknown) {
+async function callFunction(name: string, user: EmulatorUser | null, data: unknown) {
   const response = await fetch(`http://${FUNCTIONS_HOST}/${PROJECT_ID}/${REGION}/${name}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${user.idToken}` },
+    headers: { 'Content-Type': 'application/json', ...(user && { Authorization: `Bearer ${user.idToken}` }) },
     body: JSON.stringify({ data }),
   });
   const body = (await response.json()) as {
@@ -71,16 +71,24 @@ describe('usageStats', () => {
   it('refuses everyone but an admin, even with a flag on their own profile', async () => {
     await db.collection('users').doc(other.uid).set({ displayName: 'Other', photoURL: null, isAdmin: true, createdAt: Timestamp.now() });
     expect(await callFunction('usageStats', other, {})).toMatchObject({ ok: false, status: 'PERMISSION_DENIED' });
-    expect(await callFunction('usageStats', { uid: '', idToken: 'nonsense' }, {})).toMatchObject({ ok: false, status: 'UNAUTHENTICATED' });
+    expect(await callFunction('usageStats', null, {})).toMatchObject({ ok: false, status: 'UNAUTHENTICATED' });
   });
 
   it('counts people, groups, expenses and payments', async () => {
     const before = await stats();
     const group = db.collection('groups').doc();
-    await group.set({ name: 'Secret trip', status: 'active', createdAt: Timestamp.now(), uids: [], balances: {} });
+    await group.set({
+      name: 'Secret trip', currency: 'INR', status: 'active', createdBy: other.uid, createdAt: Timestamp.now(),
+      uids: [other.uid], balances: {}, balancesZero: true, defaultSplit: null,
+    });
+    for (const id of ['m', 'n']) await group.collection('members').doc(id).set({ name: 'Secret', uid: id === 'm' ? other.uid : null, photoURL: null });
     const old = Timestamp.fromMillis(Date.now() - 40 * 24 * 60 * 60 * 1000);
     const entry = (type: string, createdAt: Timestamp) =>
-      group.collection('expenses').add({ type, createdAt, description: 'Secret', amountPaise: 100, paidBy: 'm', splits: [{ memberId: 'm', input: 1, owedPaise: 100 }] });
+      group.collection('expenses').add({
+        type, createdAt, updatedAt: createdAt, createdBy: other.uid, description: 'Secret', date: '2026-08-01', amountPaise: 100,
+        paidBy: 'm', splitType: 'equal', splits: [{ memberId: type === 'expense' ? 'm' : 'n', input: 1, owedPaise: 100 }],
+        receiptStatus: 'none', receiptPath: null,
+      });
     await entry('expense', Timestamp.now());
     await entry('expense', old);
     await entry('settlement', Timestamp.now());
@@ -119,6 +127,6 @@ describe('recordVisit', () => {
   });
 
   it('needs a signed-in user', async () => {
-    expect(await callFunction('recordVisit', { uid: '', idToken: 'nonsense' }, { country: 'PT' })).toMatchObject({ ok: false });
+    expect(await callFunction('recordVisit', null, { country: 'PT' })).toMatchObject({ ok: false, status: 'UNAUTHENTICATED' });
   });
 });
