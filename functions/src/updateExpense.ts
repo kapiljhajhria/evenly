@@ -14,12 +14,14 @@ import {
   mayConfirmExpense,
   normalizeCategory,
   normalizeParts,
+  notificationsForPaymentEdit,
   PartsError,
   partsTotal,
   settlementSplits,
   SplitError,
 } from '@app/shared';
 import { db, expensesRef, groupRef, membersRef } from './common.js';
+import { deliver, groupFacts } from './push.js';
 
 const MAX_DESCRIPTION = 140;
 
@@ -305,8 +307,14 @@ export const updateExpense = onCall(async (request) => {
     // Compared as booleans: an old expense has no field at all, and that is
     // the same as false — writing false must not count as an edit.
     const wasUnconfirmed = before.unconfirmed === true;
-    if (changes.unconfirmed !== undefined && changes.unconfirmed !== wasUnconfirmed) {
-      next['unconfirmed'] = changes.unconfirmed;
+    // "Got it" was for the payment as it stood. If anyone but the receiver then
+    // changes the money, it has to be confirmed again — otherwise ₹500 could be
+    // confirmed and quietly become ₹5,000.
+    const moneyChanged = changedFields.some((field) => ['amountPaise', 'paidBy', 'splits'].includes(field));
+    const asksReceiver = moneyChanged && receiverUid !== null && receiverUid !== uid;
+    const unconfirmed = asksReceiver ? true : changes.unconfirmed;
+    if (unconfirmed !== undefined && unconfirmed !== wasUnconfirmed) {
+      next['unconfirmed'] = unconfirmed;
       changedFields.push('unconfirmed');
     }
     if (changedFields.length === 0) return { changed: [] as string[] };
@@ -324,9 +332,19 @@ export const updateExpense = onCall(async (request) => {
     });
     tx.update(eRef, { ...next, updatedAt: FieldValue.serverTimestamp() });
 
-    return { changed: changedFields };
+    return {
+      changed: changedFields,
+      // The receiver knew the old amount, confirmed or not: tell them the new one.
+      payment: asksReceiver && amountPaise !== before.amountPaise
+        ? { id: expenseId, receiverId: receiverId!, wasPaise: before.amountPaise, amountPaise }
+        : null,
+    };
   });
 
   logger.info('expense edited', { groupId, expenseId, by: uid, changed: result.changed });
-  return result;
+  if ('payment' in result && result.payment) {
+    const facts = await groupFacts(groupId);
+    if (facts) await deliver(notificationsForPaymentEdit(facts, result.payment, uid));
+  }
+  return { changed: result.changed };
 });

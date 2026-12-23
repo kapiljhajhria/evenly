@@ -107,7 +107,8 @@ workspace-only version spec is unresolvable from the public registry.
   the payer) for the group to check; balances include it as recorded.
   Confirming goes through `updateExpense` so it lands in history, and is the
   one change the recorder may make without owning the expense. On a payment
-  only the receiver may confirm (`mayConfirmExpense`), not even the group creator.
+  only the receiver may confirm (`mayConfirmExpense`), not even the group
+  creator; if anyone else then changes the amount, it needs confirming again.
 - **No `upi://pay` links.** UPI apps refuse payments to a personal UPI ID that
   another app or site opened, with a misleading "bank limit" error (NPCI
   OC-76A). Settle up shows the ID and amount to copy instead.

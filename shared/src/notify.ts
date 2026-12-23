@@ -131,6 +131,27 @@ export function notificationsForCreate(group: GroupFacts, expense: ExpenseFacts,
   return out;
 }
 
+/** Someone other than the receiver changed a payment's amount, so the receiver has to confirm it again. */
+export function notificationsForPaymentEdit(
+  group: GroupFacts,
+  payment: { id: string; receiverId: string; wasPaise: number; amountPaise: number },
+  actorUid: string,
+): OutgoingNotification[] {
+  const uid = group.uidOf[payment.receiverId];
+  if (!uid || uid === actorUid) return [];
+  return [
+    {
+      uid,
+      kind: 'payments',
+      ...about(group),
+      title: group.groupName,
+      body: `${nameOfUid(group, actorUid)} changed a payment to you from ${formatPaise(payment.wasPaise)} to ${formatPaise(payment.amountPaise)} — tap Got it once it has all arrived`,
+      url: expenseUrl(group, payment.id),
+      tag: `expense:${payment.id}`,
+    },
+  ];
+}
+
 /** Someone soft-deleted an expense or payment. */
 export function notificationsForDelete(group: GroupFacts, expense: ExpenseFacts, actorUid: string): OutgoingNotification[] {
   const actor = nameOfUid(group, actorUid);

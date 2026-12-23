@@ -6,6 +6,7 @@ import {
   notificationsForDelete,
   notificationsForDigest,
   notificationsForGroup,
+  notificationsForPaymentEdit,
   type GroupFacts,
 } from './notify.js';
 
@@ -88,6 +89,21 @@ describe('notificationsForCreate', () => {
     expect(notificationsForCreate(group, payment, 'u-bilal').map((n) => n.body)).toEqual([
       'Bilal says they paid you ₹100.00 — tap Got it once it has arrived',
     ]);
+  });
+});
+
+describe('notificationsForPaymentEdit', () => {
+  const edit = { id: 'p1', receiverId: 'm-a', wasPaise: 50000, amountPaise: 500000 };
+
+  it('tells the receiver both amounts and asks them to confirm again', () => {
+    expect(notificationsForPaymentEdit(group, edit, 'u-bilal').map((n) => [n.uid, n.kind, n.url, n.body])).toEqual([
+      ['u-asha', 'payments', '/group/g/expense/p1', 'Bilal changed a payment to you from ₹500.00 to ₹5,000.00 — tap Got it once it has all arrived'],
+    ]);
+  });
+
+  it('says nothing to a receiver who made the change, or an unclaimed one', () => {
+    expect(notificationsForPaymentEdit(group, edit, 'u-asha')).toEqual([]);
+    expect(notificationsForPaymentEdit(group, { ...edit, receiverId: 'm-d' }, 'u-bilal')).toEqual([]);
   });
 });
 

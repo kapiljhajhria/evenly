@@ -520,6 +520,48 @@ describe('updateExpense', () => {
       expect((await readExpense(ref.id))['unconfirmed']).toBe(false);
     });
 
+    describe('a confirmed payment that is then changed', () => {
+      const seedConfirmed = async (receiver = OTHER) =>
+        (await expensesRef().add({
+          type: 'settlement', description: 'Settled up', date: '2026-08-02', amountPaise: 50000,
+          paidBy: PAYER, createdBy: payer.uid, splitType: 'amount', splits: settlementSplits(receiver, 50000),
+          unconfirmed: false, receiptStatus: 'none', receiptPath: null,
+          createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+        })).id;
+      const change = (user: EmulatorUser, id: string, changes: Record<string, unknown>) =>
+        callFunction('updateExpense', user, { groupId, expenseId: id, changes });
+
+      it('needs confirming again when the payer or the group creator changes the amount', async () => {
+        for (const user of [payer, creator]) {
+          const id = await seedConfirmed();
+          const call = await change(user, id, { amountPaise: 500000 });
+          expect(call.ok, call.message).toBe(true);
+          expect(call.result).toEqual({ changed: ['amountPaise', 'splits', 'unconfirmed'] });
+          expect((await readExpense(id))['unconfirmed']).toBe(true);
+          expect((await readHistory(id))[0]?.['before']).toMatchObject({ amountPaise: 50000, unconfirmed: false });
+        }
+      });
+
+      it('also when the amount moves through its transfers, or the payer is swapped', async () => {
+        const byParts = await seedConfirmed();
+        await change(payer, byParts, { parts: [{ amountPaise: 400000, note: null }, { amountPaise: 100000, note: null }] });
+        expect(await readExpense(byParts)).toMatchObject({ amountPaise: 500000, unconfirmed: true });
+        const byPayer = await seedConfirmed();
+        await change(payer, byPayer, { paidBy: GHOST });
+        expect((await readExpense(byPayer))['unconfirmed']).toBe(true);
+      });
+
+      it('stays confirmed when only the note changes, or the receiver corrects the amount', async () => {
+        const noted = await seedConfirmed();
+        await change(payer, noted, { description: 'For the hotel' });
+        expect((await readExpense(noted))['unconfirmed']).toBe(false);
+        // The creator may edit anything, and here is also the receiver.
+        const own = await seedConfirmed(OWNER);
+        await change(creator, own, { amountPaise: 45000 });
+        expect(await readExpense(own)).toMatchObject({ amountPaise: 45000, unconfirmed: false });
+      });
+    });
+
     it('treats "confirmed" on an expense that never had the flag as no change', async () => {
       const id = await seedLegacyExpense();
       const call = await callFunction('updateExpense', payer, { groupId, expenseId: id, changes: { unconfirmed: false } });

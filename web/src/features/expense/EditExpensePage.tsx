@@ -161,6 +161,10 @@ export function EditExpensePage() {
     );
   }
 
+  // Mirrors updateExpense: a new amount from anyone but the receiver undoes their "Got it".
+  const receiverUid = receiverId ? (byId[receiverId]?.uid ?? null) : null;
+  const asksReceiver = receiverUid !== null && receiverUid !== user.uid;
+
   // The creator may fix anyone's entry; say so, so it is a deliberate act.
   const payerUid = byId[expense.paidBy]?.uid ?? null;
   const someoneElses = payerUid !== user.uid && !(payerUid === null && expense.createdBy === user.uid);
@@ -182,6 +186,11 @@ export function EditExpensePage() {
         <p className="rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-pretty text-amber-900">
           You're editing {byId[expense.paidBy]?.name ?? 'someone else'}'s {isSettlement ? 'payment' : 'expense'} as
           the group creator. Your changes show in its history under your name.
+        </p>
+      )}
+      {asksReceiver && (
+        <p className="text-sm text-pretty text-slate-500">
+          If you change the amount, {byId[receiverId ?? '']?.name ?? 'the receiver'} will be asked to confirm it again.
         </p>
       )}
       <ExpenseForm
@@ -235,7 +244,10 @@ export function EditExpensePage() {
             scene: 'edited',
             title: values.description.trim() || 'Payment',
             amountPaise: values.amountPaise,
-            note: 'Changes saved',
+            note:
+              asksReceiver && values.amountPaise !== expense.amountPaise
+                ? `Awaiting ${byId[receiverId ?? '']?.name ?? 'the receiver'} again`
+                : 'Changes saved',
             entryId: expenseId,
           });
           navigate(back, { replace: true });
