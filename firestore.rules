@@ -119,6 +119,13 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Who may see the usage totals: a document named after their uid, made by
+    // hand in the Firebase console. Nobody can write one from the app. Reading
+    // your own only shows the link; the usageStats function checks it again.
+    match /admins/{userId} {
+      allow get: if isSignedIn() && uid() == userId;
+    }
+
     // ------------------------------------------- cross-group memberships
 
     // The home page finds every group you belong to with ONE collectionGroup

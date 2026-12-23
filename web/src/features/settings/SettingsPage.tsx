@@ -11,6 +11,7 @@ import { usePreferences } from '../../stores/preferences.js';
 import { NotificationsCard } from '../notifications/NotificationsCard.js';
 import { useNotificationPrefs } from '../notifications/prefs.js';
 import { PUSH_CHANGED, pushState, type PushState } from '../notifications/push.js';
+import { useIsAdmin } from '../admin/useIsAdmin.js';
 import { InstallSettings } from '../install/InstallCard.js';
 import { AppearanceCard, useLookSummary } from './AppearanceCard.js';
 
@@ -230,6 +231,8 @@ function DateSettings() {
 }
 
 function AppSettings() {
+  const { user } = useAuth();
+  const admin = useIsAdmin(user?.uid);
   return (
     <>
       <InstallSettings />
@@ -240,6 +243,19 @@ function AppSettings() {
         </span>
         <ChevronIcon />
       </Link>
+      {admin && (
+        <Link to="/admin" className="flex min-h-14 items-center justify-between border-b border-slate-200 text-base font-semibold">
+          <span>
+            How Evenly is used
+            <span className="block text-sm font-normal text-slate-500">Totals only, and only you see this</span>
+          </span>
+          <ChevronIcon />
+        </Link>
+      )}
+      <p className="text-sm text-pretty text-slate-500">
+        To see how many people use it, Evenly counts the days you open the app and the country of your time zone.
+        That count has no name or email on it.
+      </p>
     </>
   );
 }

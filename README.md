@@ -210,6 +210,21 @@ workspace-only version spec is unresolvable from the public registry.
   come from `cities.txt` (GeoNames, CC BY 4.0; rebuilt with
   `web/scripts/generate-cities.py`), never from a lookup service.
 
+## Usage totals (admin)
+
+`/admin` shows how many people, groups and expenses there are, how regularly
+people come back and from which countries. It holds counts only: no names, no
+amounts. The numbers come from the `usageStats` function, which answers only
+someone listed in `admins`; the page in the bundle is just the layout.
+
+To make someone an admin: Firebase console → Authentication → copy their User
+UID, then Firestore → collection `admins` → add a document with that UID as its
+ID (no fields needed). Rules let no client write there. The link then appears
+under Settings → App.
+
+`recordVisit` runs once a day per device and stores the day and the country of
+the time zone under a hash of the uid in `visits`, which no client can read.
+
 ## Build order
 
 Done: repo scaffold, emulator wiring, auth, group creation, invite + claim flow,

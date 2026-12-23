@@ -79,7 +79,7 @@ export function CategoryBreakdown({
 }
 
 /** The bar under a row; the row's text carries the exact value. */
-function Bar({ fraction, color }: { fraction: number; color: string }) {
+export function Bar({ fraction, color }: { fraction: number; color: string }) {
   return (
     <span aria-hidden className="mt-1.5 block h-3.5 rounded-[5px] bg-track">
       <span

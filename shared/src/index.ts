@@ -17,3 +17,4 @@ export * from './personal.js';
 export * from './mapLinks.js';
 export * from './upi.js';
 export * from './tab.js';
+export * from './usage.js';

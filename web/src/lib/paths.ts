@@ -17,6 +17,7 @@ export const userDoc = (uid: string) => doc(db, 'users', uid);
 export const deviceDoc = (uid: string, deviceId: string) => doc(db, 'users', uid, 'devices', deviceId);
 export const notificationPrefsDoc = (uid: string) => doc(db, 'users', uid, 'settings', 'notifications');
 /** When this user last looked at a group. Private to them. */
+export const adminDoc = (uid: string) => doc(db, 'admins', uid);
 export const seenDoc = (uid: string, groupId: string) => doc(db, 'users', uid, 'seen', groupId);
 /** Flat per group, keyed by expenseId — see the comments rule in firestore.rules. */
 export const commentsCol = (groupId: string) => collection(db, 'groups', groupId, 'comments');

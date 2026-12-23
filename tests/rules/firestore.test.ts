@@ -70,6 +70,28 @@ describe('users: your own profile', () => {
   });
 });
 
+describe('admins and visits', () => {
+  it('lets nobody make themselves, or anyone, an admin', async () => {
+    await assertFails(setDoc(doc(as(ALICE), 'admins', ALICE), {}));
+    await assertFails(setDoc(doc(as(ALICE), 'admins', BOB), { admin: true }));
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'admins', ALICE), {}));
+    await assertFails(updateDoc(doc(as(ALICE), 'admins', ALICE), { more: true }));
+    await assertFails(deleteDoc(doc(as(ALICE), 'admins', ALICE)));
+  });
+
+  it('shows you only whether you are one', async () => {
+    await assertSucceeds(getDoc(doc(as(ALICE), 'admins', ALICE)));
+    await assertFails(getDoc(doc(as(ALICE), 'admins', BOB)));
+    await assertFails(getDocs(collection(as(ALICE), 'admins')));
+  });
+
+  it('keeps visit records from everyone, admins included', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'admins', ALICE), {}));
+    await assertFails(getDocs(collection(as(ALICE), 'visits')));
+    await assertFails(setDoc(doc(as(ALICE), 'visits', ALICE), { country: 'IN', days: [] }));
+  });
+});
+
 describe('groups: read', () => {
   it('lets a member read the group', async () => {
     await assertSucceeds(getDoc(doc(as(BOB), 'groups', GROUP_ID)));

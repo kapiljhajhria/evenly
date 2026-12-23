@@ -8,6 +8,7 @@ import { UpdateTicker } from './components/UpdateTicker.js';
 import { OfflineBar } from './components/OfflineBar.js';
 import { ReceiptUploads } from './features/receipt/ReceiptSection.js';
 import { Moments } from './features/moments/MomentCard.js';
+import { countVisits } from './features/admin/visits.js';
 import { PushRefresher } from './features/notifications/NotificationsCard.js';
 import './index.css';
 import { recoverFromStaleApp } from './lib/update.js';
@@ -36,6 +37,7 @@ usePreferences.subscribe((state, prev) => {
   }
 });
 onSystemAppearanceChange(paintTheme);
+countVisits();
 
 // A lazily loaded chunk that no longer exists on the server means this window
 // is on a build that has been replaced. Move it onto the new one rather than
