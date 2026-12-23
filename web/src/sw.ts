@@ -39,6 +39,16 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
+/** Asks the running app to go there itself. False if it has not answered in time: stuck, or an older build. */
+function openInApp(client: WindowClient, url: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => resolve(true);
+    setTimeout(() => resolve(false), 1500);
+    client.postMessage({ type: 'OPEN', url }, [port2]);
+  });
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const url = (event.notification.data as { url?: string } | null)?.url ?? '/';
@@ -48,9 +58,10 @@ self.addEventListener('notificationclick', (event) => {
       // Reuse an open Evenly window rather than stacking new ones.
       const existing = windows.find((client) => new URL(client.url).origin === self.location.origin);
       if (existing) {
-        await existing.focus();
-        if ('navigate' in existing) await existing.navigate(url).catch(() => undefined);
-        return;
+        const focused = await existing.focus().catch(() => existing);
+        if (await openInApp(focused, url)) return;
+        const moved = await focused.navigate(url).catch(() => null);
+        if (moved) return;
       }
       await self.clients.openWindow(url);
     })(),

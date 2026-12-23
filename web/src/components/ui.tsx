@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import { useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { useMoney } from '../lib/money.js';
 import { usePersonStyle } from './people.js';
 
@@ -157,10 +157,28 @@ export function Loading() {
   );
 }
 
+/** After this long something is wrong, and an installed app has no reload button of its own. */
+const SLOW_MS = 8000;
+
 export function FullPageSpinner() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(timer);
+  }, []);
   return (
-    <div className="flex min-h-dvh items-center justify-center text-slate-400">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-5 px-6 text-center text-slate-400">
       <Spinner className="size-8" />
+      {slow && (
+        <div role="status" className="space-y-3 text-slate-900">
+          <p className="text-base text-pretty">This is taking longer than it should. Your connection may be slow.</p>
+          <Button onClick={() => window.location.reload()}>Try again</Button>
+          {/* A plain link: a fresh start, whatever this page was stuck on. */}
+          <a href="/" className="flex min-h-11 items-center justify-center text-base font-semibold underline underline-offset-4">
+            Go to your groups
+          </a>
+        </div>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
   onAuthStateChanged,
+  browserPopupRedirectResolver,
   signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
@@ -11,10 +12,10 @@ import {
 } from 'firebase/auth';
 import { getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { create } from 'zustand';
-import { auth } from '../lib/firebase.js';
+import { auth, SIGNED_IN_KEY } from '../lib/firebase.js';
 import { userDoc } from '../lib/paths.js';
 import { isInAppWebview } from '../lib/webview.js';
-import { readLocal, writeLocal } from '../lib/storage.js';
+import { readLocal, removeLocal, writeLocal } from '../lib/storage.js';
 
 /** Mirrors the length cap in firestore.rules — keep the two in step. */
 export const MAX_DISPLAY_NAME = 40;
@@ -107,10 +108,10 @@ export const useAuthStore = create<AuthState>((set) => ({
       provider.setCustomParameters({ prompt: 'select_account' });
       // Popups are unreliable on mobile Safari; redirect is the safer path there.
       if (isInAppWebview()) {
-        await signInWithRedirect(auth, provider);
+        await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
         return;
       }
-      await signInWithPopup(auth, provider);
+      await signInWithPopup(auth, provider, browserPopupRedirectResolver);
     } catch (error) {
       set({ error: readableError(error) });
     }
@@ -165,6 +166,9 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   signOutUser: async () => {
     await signOut(auth);
+    removeLocal(SIGNED_IN_KEY);
+    // A fresh start, ready for the next sign-in (see `auth` in firebase.ts).
+    window.location.assign('/');
   },
 
   clearError: () => set({ error: null }),
@@ -173,6 +177,8 @@ export const useAuthStore = create<AuthState>((set) => ({
 // One listener for the whole app, started at module load. Every sign-in path
 // — popup, redirect, email — lands here, so the user doc is mirrored here too.
 onAuthStateChanged(auth, (user) => {
+  if (user) writeLocal(SIGNED_IN_KEY, '1');
+  else removeLocal(SIGNED_IN_KEY);
   useAuthStore.setState({
     user,
     displayName: user?.displayName ?? null,

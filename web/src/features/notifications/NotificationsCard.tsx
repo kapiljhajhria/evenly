@@ -6,7 +6,7 @@ import { Button, Card, ErrorNote, Heading } from '../../components/ui.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { setKind, useNotificationPrefs } from './prefs.js';
 import { QuietSettings } from './QuietSettings.js';
-import { currentEnv, disablePush, enablePush, pushState, sendTestNotification, type PushState } from './push.js';
+import { currentEnv, disablePush, enablePush, pushState, refreshPush, sendTestNotification, type PushState } from './push.js';
 import {
   beforeTapHint,
   blockedHelp,
@@ -173,7 +173,7 @@ export function PushRefresher() {
   const uid = user?.uid;
   useEffect(() => {
     if (!uid) return;
-    void import('./push.js').then(({ refreshPush }) => refreshPush(uid)).catch(() => undefined);
+    void refreshPush(uid).catch(() => undefined);
   }, [uid]);
   return null;
 }

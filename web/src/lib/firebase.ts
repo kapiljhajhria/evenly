@@ -1,8 +1,11 @@
 import { initializeApp, type FirebaseOptions } from 'firebase/app';
-import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import {
+  browserLocalPersistence, browserSessionPersistence, connectAuthEmulator, getAuth, indexedDBLocalPersistence, initializeAuth,
+} from 'firebase/auth';
 import { connectFirestoreEmulator, initializeFirestore } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
 import { connectStorageEmulator, getStorage } from 'firebase/storage';
+import { readLocal } from './storage.js';
 
 const config: FirebaseOptions = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -17,7 +20,18 @@ const config: FirebaseOptions = {
 export const FUNCTIONS_REGION = 'asia-south1';
 
 export const app = initializeApp(config);
-export const auth = getAuth(app);
+/** Set in localStorage while someone is signed in on this device (stores/auth.ts). */
+export const SIGNED_IN_KEY = 'evenly.signedIn';
+/**
+ * On phones getAuth() downloads Google's sign-in helper before it says who is
+ * signed in, with no time limit: one stalled request and the app is a spinner
+ * for good, at every launch. Only signing in needs the helper, so with someone
+ * already signed in it is left out, and fetched if they ever sign in again.
+ */
+export const auth =
+  readLocal(SIGNED_IN_KEY) === null
+    ? getAuth(app)
+    : initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] });
 export const db = initializeFirestore(app, {
   // Long-polling auto-detect keeps onSnapshot alive behind restrictive proxies
   // and inside in-app webviews.

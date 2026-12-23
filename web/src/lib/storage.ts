@@ -11,6 +11,14 @@ export function readLocal(key: string): string | null {
   }
 }
 
+export function removeLocal(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Nothing kept, nothing to remove.
+  }
+}
+
 export function writeLocal(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);

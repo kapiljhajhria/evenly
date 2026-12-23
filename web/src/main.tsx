@@ -10,6 +10,7 @@ import { ReceiptUploads } from './features/receipt/ReceiptSection.js';
 import { Moments } from './features/moments/MomentCard.js';
 import { countVisits } from './features/admin/visits.js';
 import { PushRefresher } from './features/notifications/NotificationsCard.js';
+import { listenForNotifications } from './features/notifications/taps.js';
 import './index.css';
 import { recoverFromStaleApp } from './lib/update.js';
 import { applyTheme, onSystemAppearanceChange } from './lib/theme.js';
@@ -38,6 +39,7 @@ usePreferences.subscribe((state, prev) => {
 });
 onSystemAppearanceChange(paintTheme);
 countVisits();
+listenForNotifications();
 
 // A lazily loaded chunk that no longer exists on the server means this window
 // is on a build that has been replaced. Move it onto the new one rather than
