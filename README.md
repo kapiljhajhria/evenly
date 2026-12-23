@@ -196,6 +196,12 @@ workspace-only version spec is unresolvable from the public registry.
   `get()` the group doc, and rules read *committed* state, so a batch holding
   both would evaluate the member writes against a group that does not exist yet.
 
+- **Your stats (`/stats`) are worked out on the device.** `shared/src/personal.ts`
+  rewrites your expenses from every group to one member id, so `computeInsights`
+  and `computePlaces` are reused as they are. "Spent" is your share. Town names
+  come from `cities.txt` (GeoNames, CC BY 4.0; rebuilt with
+  `web/scripts/generate-cities.py`), never from a lookup service.
+
 ## Build order
 
 Done: repo scaffold, emulator wiring, auth, group creation, invite + claim flow,

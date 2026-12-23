@@ -111,6 +111,7 @@ function AccountMenu() {
             Signed in as <span className="font-medium text-slate-800">{displayName ?? user.email}</span>
           </p>
           <MenuLink to="/profile" label="Your profile" icon={<path d="M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z" strokeLinecap="round" />} />
+          <MenuLink to="/stats" label="Your stats" icon={<path d="M5 20v-7M12 20V4M19 20v-11" strokeLinecap="round" />} />
           <MenuLink
             to="/settings"
             label="Settings"

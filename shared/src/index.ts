@@ -11,6 +11,8 @@ export * from './category.js';
 export * from './insights.js';
 export * from './insightsRange.js';
 export * from './places.js';
+export * from './cities.js';
+export * from './personal.js';
 export * from './mapLinks.js';
 export * from './upi.js';
 export * from './tab.js';

@@ -168,14 +168,14 @@ export function PlacesSection({
  * Leaflet arrives on demand, and the tiles need a connection. Either missing
  * leaves the list, which still says where the money went.
  */
-function MapSlot(props: PlacesMapProps) {
+export function MapSlot(props: PlacesMapProps) {
   const online = useOnline();
   const { value: MapView, failed } = useLazy(() => import('./PlacesMap.js').then((m) => m.PlacesMap));
 
   if (!online || failed) {
     return (
       <MapPlaceholder>
-        {online ? 'The map couldn’t load. The list below has every place.' : 'The map needs a connection. The list below has every place.'}
+        {online ? 'The map couldn’t load. The list below still shows where.' : 'The map needs a connection. The list below still shows where.'}
       </MapPlaceholder>
     );
   }

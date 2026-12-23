@@ -4,7 +4,7 @@ import { netFor } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useOnline } from '../../hooks/useOnline.js';
 import { useMyGroups } from '../../hooks/useMyGroups.js';
-import { AppShell, DOCK_BUTTON, PlusIcon } from '../../components/Layout.js';
+import { AppShell, ChevronIcon, DOCK_BUTTON, PlusIcon } from '../../components/Layout.js';
 import { Button, EmptyState, ErrorNote, Heading, Money, rupees, Spinner } from '../../components/ui.js';
 import { NewActivityPill } from '../activity/WhatsNew.js';
 import { setAppBadge } from '../activity/badge.js';
@@ -121,6 +121,13 @@ export function HomePage() {
               );
             })}
           </ul>
+          <Link to="/stats" className="group mt-4 flex min-h-16 items-center gap-3.5 rounded-xl bg-track px-4 py-3 lg:max-w-md">
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg leading-snug font-semibold group-hover:underline group-hover:underline-offset-4">Your stats</span>
+              <span className="block text-sm text-slate-600">What you spent, month by month, and where you’ve been</span>
+            </span>
+            <ChevronIcon />
+          </Link>
         </section>
       )}
 

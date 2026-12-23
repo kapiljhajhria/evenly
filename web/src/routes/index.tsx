@@ -15,6 +15,7 @@ import { SettleUpPage } from '../features/expense/SettleUpPage.js';
 import { DeletedPage } from '../features/expense/DeletedPage.js';
 import { InsightsPage } from '../features/insights/InsightsPage.js';
 import { SettingsPage } from '../features/settings/SettingsPage.js';
+import { StatsPage } from '../features/stats/StatsPage.js';
 import { TabsPage } from '../features/tab/TabsPage.js';
 import { TabPage } from '../features/tab/TabPage.js';
 import { tabsSource } from '../features/tab/api.js';
@@ -76,6 +77,7 @@ export const router = createBrowserRouter([
       { path: '/', element: <Root />, loader: preload((_, uid) => myGroupsSource(uid)) },
       { path: '/new', element: protect(<CreateGroupPage />) },
       { path: '/profile', element: protect(<ProfilePage />) },
+      { path: '/stats', element: protect(<StatsPage />), loader: preload((_, uid) => myGroupsSource(uid)) },
       { path: '/settings/:part?', element: protect(<SettingsPage />) },
       {
         path: '/group/:id',
