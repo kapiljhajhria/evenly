@@ -1182,3 +1182,49 @@ describe('tabs', () => {
     await assertFails(updateDoc(tabRef(ALICE), { days: [day] }));
   });
 });
+
+describe('users: how you are paid', () => {
+  const payments = (uid: string, owner = uid) => doc(as(uid), 'users', owner, 'settings', 'payments');
+  const method = { id: 'u', kind: 'upi', name: 'UPI', details: 'alice@oksbi' };
+
+  it('is yours alone to read and write, even among group-mates', async () => {
+    await assertSucceeds(setDoc(payments(ALICE), { methods: [method], defaultId: 'u' }));
+    await assertSucceeds(setDoc(payments(ALICE), { methods: [method], defaultId: 'u', groups: { [GROUP_ID]: 'none' } }, { merge: true }));
+    await assertSucceeds(setDoc(payments(ALICE), { methods: [method], defaultId: 'u', groups: { [GROUP_ID]: deleteField() } }, { merge: true }));
+    await assertSucceeds(getDoc(payments(ALICE)));
+    await assertFails(getDoc(payments(BOB, ALICE)));
+    await assertFails(setDoc(payments(BOB, ALICE), { methods: [], defaultId: null }));
+  });
+
+  it('keeps to its outline', async () => {
+    await assertFails(setDoc(payments(ALICE), { methods: 'x', defaultId: null }));
+    await assertFails(setDoc(payments(ALICE), { methods: Array(11).fill(method), defaultId: 'u' }));
+    await assertFails(setDoc(payments(ALICE), { methods: [], defaultId: 4 }));
+    await assertFails(setDoc(payments(ALICE), { methods: [], defaultId: null, groups: [] }));
+    await assertFails(setDoc(payments(ALICE), { methods: [], defaultId: null, extra: true }));
+  });
+
+  it('lets no client write where a member is paid: not the creator, not the member', async () => {
+    const payTo = { kind: 'upi', name: 'UPI', details: 'thief@upi' };
+    const slot = (uid: string, id: string) => doc(as(uid), 'groups', GROUP_ID, 'members', id);
+    await assertFails(updateDoc(slot(ALICE, SLOT_BOB), { payTo }));
+    await assertFails(updateDoc(slot(ALICE, SLOT_ALICE), { payTo }));
+    await assertFails(updateDoc(slot(BOB, SLOT_BOB), { payTo }));
+    const fresh = { name: 'Dev', uid: null, photoURL: null, claimedAt: null, createdAt: serverTimestamp() };
+    await assertFails(setDoc(slot(ALICE, 'm-new'), { ...fresh, payTo }));
+    await assertSucceeds(setDoc(slot(ALICE, 'm-new'), fresh));
+  });
+});
+
+describe('users: which groups were trips', () => {
+  const trips = (uid: string, owner = uid) => doc(as(uid), 'users', owner, 'settings', 'trips');
+
+  it('is yours alone, and only that', async () => {
+    await assertSucceeds(setDoc(trips(ALICE), { groups: { [GROUP_ID]: false } }, { merge: true }));
+    await assertSucceeds(getDoc(trips(ALICE)));
+    await assertFails(getDoc(trips(BOB, ALICE)));
+    await assertFails(setDoc(trips(BOB, ALICE), { groups: {} }));
+    await assertFails(setDoc(trips(ALICE), { groups: {}, extra: 1 }));
+    await assertFails(setDoc(trips(ALICE), { groups: 'x' }));
+  });
+});

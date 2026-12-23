@@ -20,6 +20,7 @@ import { ClosedCard, SettledCard } from './CloseGroupCard.js';
 import { DeleteGroupCard } from './DeleteGroupCard.js';
 import { EditableGroupName } from './EditableGroupName.js';
 import { InviteSheet } from './InviteSheet.js';
+import { GroupPayTo } from '../payments/GroupPayTo.js';
 
 type Members = WithId<Member<Timestamp>>[];
 
@@ -78,6 +79,8 @@ export function GroupSettingsPage() {
           </p>
         </Card>
       )}
+
+      {isActive && myMemberId && <GroupPayTo uid={user.uid} groupId={groupId} currency={money.currency} />}
 
       <MuteSetting groupId={groupId} uid={user.uid} />
 

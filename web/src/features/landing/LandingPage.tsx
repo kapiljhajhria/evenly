@@ -57,7 +57,7 @@ const FEATURES: { heading: string; items: [string, string][] }[] = [
       ['Suggested settlements', 'A short list of transfers that clears the whole group.'],
       ['Who owes whom, directly', 'Each person’s debts traced back to who paid for what.'],
       ['Fewest payments, if you want', 'The group creator can let Settle up route debts through fewer transfers.'],
-      ['UPI IDs to hand', 'Add your UPI ID, and people who owe you can copy it and the exact amount.'],
+      ['Paid your way', 'Add UPI, a bank account, PayPal or anything else, and choose which one each group sees.'],
       ['“Everyone’s expenses in?”', 'Each person ticks it once their bills are added, so nobody pays too early.'],
       ['Record payments', 'Any payment between any two people, including part-payments.'],
       ['Transfer breakdowns', 'Paid in 11 UPI transfers? Record them as one payment with every part listed.'],
@@ -216,7 +216,7 @@ export function LandingPage() {
           
           title="Who pays whom, worked out. Pay however you like."
           body="Evenly nets everything out and suggests a short list of transfers that clears the group. Pay over UPI, by bank transfer or however you normally would, then record it — even if it went out in a dozen pieces."
-          points={['Suggested transfers — or the fewest payments', 'UPI ID and exact amount ready to copy', 'Part-payments and multi-transfer breakdowns']}
+          points={['Suggested transfers — or the fewest payments', 'Payment details and exact amount ready to copy', 'Part-payments and multi-transfer breakdowns']}
           screen={{ clip: 'settle', label: 'Recording a suggested payment: coins fly across and the balance moves' }}
         />
         <Spotlight

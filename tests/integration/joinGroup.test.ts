@@ -155,6 +155,26 @@ describe('joinGroup', () => {
   });
 });
 
+describe('joinGroup: how the new member is paid', () => {
+  const slot = async (id: string) => (await groupRef().collection('members').doc(id).get()).data();
+
+  it('brings along the method they chose', async () => {
+    const paid = await signUp(`paid-${Date.now()}@example.com`);
+    await db.doc(`users/${paid.uid}/settings/payments`).set({
+      methods: [{ id: 'p', kind: 'other', name: 'PayPal', details: 'k@example.com' }], defaultId: 'p',
+    });
+    const call = await callFunction('joinGroup', paid, { groupId, token: TOKEN, memberId: 'm-friend' });
+    expect(call.ok, call.message).toBe(true);
+    expect((await slot('m-friend'))?.['payTo']).toEqual({ kind: 'other', name: 'PayPal', details: 'k@example.com' });
+  });
+
+  it('throws away details someone else had put on the slot', async () => {
+    await groupRef().collection('members').doc('m-friend').update({ payTo: { kind: 'upi', name: 'UPI', details: 'thief@upi' } });
+    await callFunction('joinGroup', friend, { groupId, token: TOKEN, memberId: 'm-friend' });
+    expect(await slot('m-friend')).not.toHaveProperty('payTo');
+  });
+});
+
 describe('getJoinInfo', () => {
   it('shows unclaimed slots to a signed-in holder of the link', async () => {
     const call = await callFunction('getJoinInfo', friend, { groupId, token: TOKEN });

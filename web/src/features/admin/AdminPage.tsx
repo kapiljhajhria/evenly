@@ -31,7 +31,7 @@ export function AdminPage() {
   useEffect(() => void load(), [load]);
 
   return (
-    <AppShell title="Usage" back="/settings" width="wide">
+    <AppShell title="Usage" back="/" width="wide">
       <ErrorNote>{error}</ErrorNote>
       {stats ? <Usage stats={stats} /> : busy && <Loading />}
       {(stats || error) && (

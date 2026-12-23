@@ -13,12 +13,14 @@ import { AmountBar, Figure, TwoBars } from './GroupHero.js';
 import { InstallCard } from '../install/InstallCard.js';
 import { NotificationsNudge } from '../notifications/NotificationsNudge.js';
 import { CurrencyProvider, useMoney } from '../../lib/money.js';
+import { useIsAdmin } from '../admin/useIsAdmin.js';
 import { totalsByCurrency, type CurrencyTotals } from './currencyTotals.js';
 
 export function HomePage() {
   const { user } = useAuth();
   const { groups, loading, error } = useMyGroups(user?.uid);
   const online = useOnline();
+  const admin = useIsAdmin(user?.uid);
 
   // Each group's pill reports its count; the total goes on the app icon
   // (installed app, where the platform supports badges — iOS 16.4+ included).
@@ -54,7 +56,15 @@ export function HomePage() {
         )
       }
       action={
-        <Link
+        <div className="flex">
+          {admin && (
+            <Link to="/admin" aria-label="How Evenly is used" className="grid size-11 place-items-center rounded-xl transition hover:bg-current/10">
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+                <path d="M5 20v-7M12 20V4M19 20v-11" />
+              </svg>
+            </Link>
+          )}
+          <Link
             to="/settings"
             aria-label="Settings"
             className="grid size-11 place-items-center rounded-xl transition hover:bg-current/10"
@@ -64,6 +74,7 @@ export function HomePage() {
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
             </svg>
           </Link>
+        </div>
       }
     >
       <ErrorNote>{error?.message}</ErrorNote>

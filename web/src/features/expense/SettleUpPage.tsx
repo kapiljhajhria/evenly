@@ -5,7 +5,6 @@ import { useAuth } from '../../hooks/useAuth.js';
 import { OFFLINE_HINT, useOnline } from '../../hooks/useOnline.js';
 import { useGroup, useMembers } from '../../hooks/useGroup.js';
 import { useDirectDebts } from '../../hooks/useDebts.js';
-import { useUpiIds } from '../../hooks/useUpiIds.js';
 import { allInSummary } from '../group/AllInCard.js';
 import { celebrate } from '../moments/moments.js';
 import { addSettlement } from './api.js';
@@ -15,7 +14,8 @@ import {
 } from '../../components/ui.js';
 import { usePersonStyle } from '../../components/people.js';
 import { paymentWarning } from './payment.js';
-import { PayByUpi } from './PayByUpi.js';
+import { PayDetails } from '../payments/PayDetails.js';
+import { useMyPayments, usePayTo } from '../payments/prefs.js';
 import { PaymentAmountField } from './PaymentAmountField.js';
 import { emptyRow, parseRows, type PartRow } from './parts.js';
 import { ReceiptField } from '../receipt/ReceiptPicker.js';
@@ -26,7 +26,7 @@ import { useMoney } from '../../lib/money.js';
 const SELECT_CLASS = `min-h-12 ${CONTROL}`;
 
 /**
- * Settlements are trust-based: you pay over UPI outside the app, then record
+ * Settlements are trust-based: you pay outside the app, then record
  * it here. Nobody approves it — but recording is deliberately two taps, with
  * a plain question in between, because a payment recorded by mistake (a new
  * joiner exploring the app, say) moves the balances for everyone.
@@ -44,13 +44,13 @@ export function SettleUpPage() {
   const { group, loading } = useGroup(groupId);
   const { members } = useMembers(groupId);
   const { debts } = useDirectDebts(groupId, group);
-  // UPI moves rupees only.
   const upi = money.currency === 'INR';
-  const upiIds = useUpiIds(upi ? members.map((m) => m.uid).filter((uid): uid is string => uid !== null) : []);
+  const payToOf = usePayTo(members, groupId ?? '', money.currency);
+  const myPayments = useMyPayments();
   const [busy, setBusy] = useState<string | null>(null);
   /** Which suggestion (or 'custom') is showing its "has this been paid?" question. */
   const [confirming, setConfirming] = useState<string | null>(null);
-  /** The suggestion whose UPI details are open. */
+  /** The suggestion whose payment details are open. */
   const [paying, setPaying] = useState<string | null>(null);
   const online = useOnline();
   const [error, setError] = useState<string | null>(null);
@@ -169,8 +169,8 @@ export function SettleUpPage() {
     const key = `${transfer.from}-${transfer.to}`;
     const asking = confirming === key;
     const receiver = members.find((m) => m.id === transfer.to);
-    const receiverUpi = receiver?.uid ? (upiIds[receiver.uid] ?? null) : null;
-    const payTo = transfer.from === myMemberId ? receiverUpi : null;
+    // Undefined until it is known, so "ask them" never flashes up first.
+    const payTo = transfer.from === myMemberId ? payToOf[transfer.to] : undefined;
     return (
       <li key={key} className="space-y-3 border-t border-slate-200 py-4 first:border-t-0 first:pt-0">
           <DebtBar
@@ -182,7 +182,15 @@ export function SettleUpPage() {
             amount={money(transfer.amountPaise)}
           />
           {payTo && paying === key && (
-            <PayByUpi upiId={payTo} name={receiver?.name ?? 'them'} amountPaise={transfer.amountPaise} />
+            <PayDetails payTo={payTo} name={receiver?.name ?? 'them'} amountPaise={transfer.amountPaise} />
+          )}
+          {payTo === null && receiver && (
+            <p className="text-sm text-pretty text-slate-600">
+              {receiver.uid === null
+                ? `${receiver.name} hasn’t joined yet, so there are no payment details here.`
+                : `${receiver.name} hasn’t added a way to be paid in this group.`}{' '}
+              Ask them for a payment method and the details, pay them, then tap Record as paid.
+            </p>
           )}
           {!asking && (
             <div className="flex flex-wrap gap-2">
@@ -190,9 +198,9 @@ export function SettleUpPage() {
                 <button
                   type="button"
                   onClick={() => setPaying(key)}
-                  className="inline-flex min-h-12 flex-1 items-center justify-center rounded-btn bg-emerald-600 px-4 text-base font-bold text-on-tone hover:bg-emerald-700"
+                  className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center rounded-btn bg-emerald-600 px-4 text-base font-bold break-words text-on-tone hover:bg-emerald-700"
                 >
-                  Pay via UPI
+                  Pay via {payTo.name}
                 </button>
               )}
               <Button
@@ -273,13 +281,15 @@ export function SettleUpPage() {
                   )}
                 </p>
               )}
-              {upi && mine.some((t) => t.to === myMemberId) && (upiIds[user.uid] ?? null) === null && (
+              {!myPayments.loading && mine.some((t) => t.to === myMemberId) && payToOf[myMemberId ?? ''] === null && (
                 <p className="px-1 text-sm text-pretty text-slate-500">
-                  Add your UPI ID on{' '}
-                  <Link to="/profile" className="text-brand-600 underline underline-offset-2">
-                    your profile
-                  </Link>{' '}
-                  and people who owe you can copy it, and the amount, when they pay.
+                  People who owe you see no way to pay you here.{' '}
+                  <Link
+                    to={myPayments.methods.length > 0 ? `/group/${groupId}/settings` : '/profile'}
+                    className="text-brand-600 underline underline-offset-2"
+                  >
+                    {myPayments.methods.length > 0 ? 'Choose what this group sees' : 'Add how you’d like to be paid'}
+                  </Link>
                 </p>
               )}
               <div className="space-y-3">
@@ -363,7 +373,7 @@ export function SettleUpPage() {
                 }}
               />
               <Field label="Note" hint="Optional. Shown instead of “Settled up”.">
-                <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={140} placeholder="UPI, cash…" />
+                <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={140} placeholder={upi ? 'UPI, cash…' : 'Bank transfer, cash…'} />
               </Field>
               <ReceiptField value={receipts} onChange={setReceipts} />
               {warning && <p className="rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-800">{warning}</p>}

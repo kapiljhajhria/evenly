@@ -1,8 +1,9 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
-import type { Group, Member } from '@app/shared';
+import { groupCurrency, payToIn, readPaymentPrefs, type Group, type Member } from '@app/shared';
 import { db, groupRef, membersRef } from './common.js';
+import { paymentsRef } from './payTo.js';
 
 interface JoinInfoRequest {
   groupId?: unknown;
@@ -83,9 +84,10 @@ export const joinGroup = onCall(async (request) => {
     const gRef = groupRef(groupId);
     const mRef = membersRef(groupId).doc(memberId);
     // getAll keeps this to one round trip; the tuple is positional.
-    const snaps = await tx.getAll(gRef, mRef);
+    const snaps = await tx.getAll(gRef, mRef, paymentsRef(uid));
     const gSnap = snaps[0]!;
     const mSnap = snaps[1]!;
+    const payments = snaps[2]!;
 
     const group = gSnap.data() as Group<Timestamp> | undefined;
     assertUsableInvite(group, token);
@@ -108,6 +110,8 @@ export const joinGroup = onCall(async (request) => {
       uid,
       photoURL,
       claimedAt: FieldValue.serverTimestamp(),
+      // Always set or cleared: nobody else gets to say where their money goes.
+      payTo: payments.exists ? payToIn(readPaymentPrefs(payments.data()), groupId, groupCurrency(group)) : FieldValue.delete(),
     });
     tx.update(gRef, { uids: FieldValue.arrayUnion(uid) });
     tx.set(

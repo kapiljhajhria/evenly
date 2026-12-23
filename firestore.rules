@@ -48,7 +48,7 @@ service cloud.firestore {
           && request.resource.data.displayName.size() > 0
           && request.resource.data.displayName.size() <= 40
           && (request.resource.data.photoURL == null || request.resource.data.photoURL is string)
-          // UPI id for the "Pay via UPI" button: optional, `name@bank`-ish, short.
+          // UPI id from before settings/payments: optional, `name@bank`-ish, short.
           && (!('upiId' in request.resource.data)
               || request.resource.data.upiId == null
               || (request.resource.data.upiId is string
@@ -108,6 +108,32 @@ service cloud.firestore {
         && request.resource.data.get('comments', true) is bool
         && request.resource.data.get('groups', true) is bool
         && request.resource.data.get('digest', true) is bool;
+      allow delete: if false;
+    }
+
+    // How you are paid, and where you want something other than the default.
+    // Yours alone: group-mates see only the method that applies to their group,
+    // copied onto your member slot by onPaymentsWrite, which also checks each
+    // method (rules cannot go through a list).
+    match /users/{userId}/settings/payments {
+      allow read: if isSignedIn() && uid() == userId;
+      allow create, update: if isSignedIn() && uid() == userId
+        && request.resource.data.keys().hasOnly(['methods', 'defaultId', 'groups'])
+        && request.resource.data.methods is list
+        && request.resource.data.methods.size() <= 10
+        && (request.resource.data.defaultId == null || request.resource.data.defaultId is string)
+        && request.resource.data.get('groups', {}) is map
+        && request.resource.data.get('groups', {}).size() <= 1000;
+      allow delete: if false;
+    }
+
+    // Which groups you say were trips, or were not, for your own stats.
+    match /users/{userId}/settings/trips {
+      allow read: if isSignedIn() && uid() == userId;
+      allow create, update: if isSignedIn() && uid() == userId
+        && request.resource.data.keys().hasOnly(['groups'])
+        && request.resource.data.groups is map
+        && request.resource.data.groups.size() <= 1000;
       allow delete: if false;
     }
 
@@ -201,6 +227,8 @@ service cloud.firestore {
         && isActive(groupId)
         && request.resource.data.uid == null
         && request.resource.data.claimedAt == null
+        // Where a member's money goes is not the creator's to fill in.
+        && !('payTo' in request.resource.data)
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 40;

@@ -16,6 +16,9 @@ export const historyCol = (groupId: string, expenseId: string) =>
 export const userDoc = (uid: string) => doc(db, 'users', uid);
 export const deviceDoc = (uid: string, deviceId: string) => doc(db, 'users', uid, 'devices', deviceId);
 export const notificationPrefsDoc = (uid: string) => doc(db, 'users', uid, 'settings', 'notifications');
+/** How they are paid. Private to them; groups see `payTo` on the member doc. */
+export const paymentPrefsDoc = (uid: string) => doc(db, 'users', uid, 'settings', 'payments');
+export const tripChoicesDoc = (uid: string) => doc(db, 'users', uid, 'settings', 'trips');
 /** When this user last looked at a group. Private to them. */
 export const adminDoc = (uid: string) => doc(db, 'admins', uid);
 export const seenDoc = (uid: string, groupId: string) => doc(db, 'users', uid, 'seen', groupId);

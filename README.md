@@ -41,9 +41,9 @@ To hit real Firebase instead, put your web app config in `web/.env.local`
 ## Tests
 
 ```bash
-npm test                 # pure logic in shared/ and web/ (269 tests, no emulator)
-npm run test:rules       # Firestore + Storage rules vs the emulators (180 tests)
-npm run test:integration # functions + real client modules (97 tests)
+npm test                 # pure logic in shared/ and web/ (652 tests, no emulator)
+npm run test:rules       # Firestore + Storage rules vs the emulators (232 tests)
+npm run test:integration # functions + real client modules (124 tests)
 npm run test:all         # all of the above
 npm run typecheck        # all three workspaces
 ```
@@ -117,6 +117,16 @@ workspace-only version spec is unresolvable from the public registry.
   one change the recorder may make without owning the expense. On a payment
   only the receiver may confirm (`mayConfirmExpense`), not even the group
   creator; if anyone else then changes the amount, it needs confirming again.
+- **Clients never write a member's `payTo`.** People keep their payment methods
+  in `users/{uid}/settings/payments`, which only they can read: a list, a
+  default, and a different choice for any group. `onPaymentsWrite` and
+  `joinGroup` copy the one that applies onto their member slot, so a group sees
+  one method and nobody can put their own details on someone else. The old
+  `upiId` on the profile is only read for people who haven't saved a method since.
+- **A trip lasts from its first expense to its last.** Never from when the group
+  was made, settled or closed. `tripDays` leaves out anything more than a week
+  apart from the rest (an early booking) and guesses which groups are trips; the
+  person's own answer, in `users/{uid}/settings/trips`, wins.
 - **No `upi://pay` links.** UPI apps refuse payments to a personal UPI ID that
   another app or site opened, with a misleading "bank limit" error (NPCI
   OC-76A). Settle up shows the ID and amount to copy instead.
@@ -219,8 +229,8 @@ someone listed in `admins`; the page in the bundle is just the layout.
 
 To make someone an admin: Firebase console → Authentication → copy their User
 UID, then Firestore → collection `admins` → add a document with that UID as its
-ID (no fields needed). Rules let no client write there. The link then appears
-under Settings → App.
+ID (no fields needed). Rules let no client write there. A chart icon then
+appears beside the gear on their home page.
 
 `recordVisit` runs once a day per device and stores the day and the country of
 the time zone under a hash of the uid in `visits`, which no client can read.

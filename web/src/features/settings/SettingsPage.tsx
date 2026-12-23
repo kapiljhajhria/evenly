@@ -11,7 +11,6 @@ import { usePreferences } from '../../stores/preferences.js';
 import { NotificationsCard } from '../notifications/NotificationsCard.js';
 import { useNotificationPrefs } from '../notifications/prefs.js';
 import { PUSH_CHANGED, pushState, type PushState } from '../notifications/push.js';
-import { useIsAdmin } from '../admin/useIsAdmin.js';
 import { InstallSettings } from '../install/InstallCard.js';
 import { AppearanceCard, useLookSummary } from './AppearanceCard.js';
 
@@ -74,7 +73,7 @@ function SettingsList({ current }: { current?: Part }) {
     <nav aria-label="Settings" className="space-y-5">
       <ul className="divide-y divide-slate-200 border-b border-slate-200 lg:divide-y-0 lg:border-b-0">
         <li>
-          <Row to="/profile" title="You and UPI" now={displayName ?? user?.email ?? ''} icon={ICONS.you} color={0} />
+          <Row to="/profile" title="You and how you’re paid" now={displayName ?? user?.email ?? ''} icon={ICONS.you} color={0} />
         </li>
         {(Object.keys(PARTS) as Part[]).map((key, i) => (
           <li key={key}>
@@ -92,7 +91,7 @@ function SettingsList({ current }: { current?: Part }) {
         ))}
       </ul>
       <p className="text-sm text-pretty text-slate-500">
-        A group’s own settings, like its usual split or muting it, are in that group: the gear beside its tabs.
+        A group’s own settings, like its usual split, how it pays you or muting it, are in that group: the gear beside its tabs.
       </p>
     </nav>
   );
@@ -231,8 +230,6 @@ function DateSettings() {
 }
 
 function AppSettings() {
-  const { user } = useAuth();
-  const admin = useIsAdmin(user?.uid);
   return (
     <>
       <InstallSettings />
@@ -243,15 +240,6 @@ function AppSettings() {
         </span>
         <ChevronIcon />
       </Link>
-      {admin && (
-        <Link to="/admin" className="flex min-h-14 items-center justify-between border-b border-slate-200 text-base font-semibold">
-          <span>
-            How Evenly is used
-            <span className="block text-sm font-normal text-slate-500">Totals only, and only you see this</span>
-          </span>
-          <ChevronIcon />
-        </Link>
-      )}
       <p className="text-sm text-pretty text-slate-500">
         To see how many people use it, Evenly counts the days you open the app and the country of your time zone.
         That count has no name or email on it.

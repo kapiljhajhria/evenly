@@ -1,11 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import type { CategorySpend, CityVisit, DateFormat, JourneyStop, MonthSpend, MyExpense, Place, TripStats } from '@app/shared';
+import type { CategorySpend, CityVisit, DateFormat, JourneyStop, MonthSpend, MyExpense, Place, TripDays, TripStats } from '@app/shared';
 import {
   categoryInfo,
   citiesVisited,
   computeInsights,
   computePlaces,
+  daysWithin,
   DEFAULT_CURRENCY,
   formatDate,
   groupCurrency,
@@ -14,6 +15,8 @@ import {
   monthlySpending,
   myShare,
   sharePercent,
+  timeAway,
+  tripDays,
   tripStats,
   UNCATEGORIZED,
 } from '@app/shared';
@@ -31,6 +34,8 @@ import { SceneTile } from '../moments/SceneTile.js';
 import { sceneFor } from '../moments/scenes.js';
 import { useCities } from './cities.js';
 import { ShareCard } from './ShareCard.js';
+import { TimeAway } from './TimeAway.js';
+import { useTripChoices } from './tripChoices.js';
 import { currencyLabel } from '../../lib/currencies.js';
 import { CurrencyProvider, useMoney } from '../../lib/money.js';
 
@@ -66,6 +71,9 @@ export function StatsPage() {
     }
     return [...found].filter(([, list]) => list.some((e) => myShare(e) > 0)).sort((a, b) => b[1].length - a[1].length);
   }, [groups, expenses]);
+  // Days need no currency, and a trip is as long whichever month or category is picked: from everything.
+  const choices = useTripChoices();
+  const lengths = useMemo(() => tripDays(expenses, choices), [expenses, choices]);
   const [chosen, setChosen] = useState<string | null>(null);
   const [currency, inCurrency] = currencies.find(([c]) => c === chosen) ?? currencies[0] ?? [DEFAULT_CURRENCY, []];
   let body: ReactNode;
@@ -76,7 +84,7 @@ export function StatsPage() {
         {currencies.length > 1 && (
           <Chips label="Currency" value={currency} options={currencies.map(([c]) => [c, currencyLabel(c)])} onChange={setChosen} />
         )}
-        <Stats key={currency} expenses={inCurrency} names={Object.fromEntries(groups.map(({ group }) => [group.id, group.name]))} />
+        <Stats key={currency} expenses={inCurrency} lengths={lengths} names={Object.fromEntries(groups.map(({ group }) => [group.id, group.name]))} />
       </CurrencyProvider>
     );
   else if (!online) body = <Offline />;
@@ -135,7 +143,7 @@ function Offline() {
   return <EmptyState title="You're offline" body="Your stats will appear as soon as you’re connected again." />;
 }
 
-function Stats({ expenses, names }: { expenses: MyExpense[]; names: Record<string, string> }) {
+function Stats({ expenses, lengths, names }: { expenses: MyExpense[]; lengths: TripDays[]; names: Record<string, string> }) {
   const money = useMoney();
   const dateFormat = useDisplayDateFormat();
   const today = localToday();
@@ -171,6 +179,9 @@ function Stats({ expenses, names }: { expenses: MyExpense[]; names: Record<strin
   const visits = useMemo(() => (cities ? citiesVisited(places.places, cities) : null), [cities, places]);
 
   const period = month ? monthName(month) : (year ?? 'All time');
+  const away = useMemo(() => timeAway(lengths, month ?? year), [lengths, month, year]);
+  // Days of each trip in the period. Groups that aren't trips have none.
+  const onTrip = useMemo(() => new Map(away.trips.map((t) => [t.groupId, daysWithin(t, month ?? year).length])), [away, month, year]);
   const picked = everything.categories.find((c) => c.key === category) ?? null;
 
   return (
@@ -223,7 +234,9 @@ function Stats({ expenses, names }: { expenses: MyExpense[]; names: Record<strin
         </Card>
       )}
 
-      {trips.length > 0 && <Trips trips={trips} categories={everything.categories} names={names} total={insights.totalPaise} dateFormat={dateFormat} />}
+      <TimeAway away={away} all={lengths} period={month ?? year} periodName={period} names={names} dateFormat={dateFormat} />
+
+      {trips.length > 0 && <Trips trips={trips} onTrip={onTrip} categories={everything.categories} names={names} total={insights.totalPaise} dateFormat={dateFormat} />}
 
       <section className="space-y-5 border-t border-slate-200 pt-5">
         {category === null && everything.categories.length > 2 && (
@@ -258,6 +271,7 @@ function Stats({ expenses, names }: { expenses: MyExpense[]; names: Record<strin
           categories={insights.categories}
           facts={[
             plural(trips.length, 'group'),
+            ...(away.days > 0 ? [`${plural(away.days, 'day')} on trips`] : []),
             ...(places.places.length > 0 ? [plural(places.places.length, 'place')] : []),
             ...(visits?.length ? [plural(visits.length, 'town or city', 'towns and cities')] : []),
           ]}
@@ -344,12 +358,14 @@ function MonthChart({ months, selected, onSelect }: { months: MonthSpend[]; sele
 
 const TOP_TRIPS = 6;
 
-function Trips({ trips, categories, names, total, dateFormat }: { trips: TripStats[]; categories: CategorySpend[]; names: Record<string, string>; total: number; dateFormat: DateFormat }) {
+function Trips({ trips, onTrip, categories, names, total, dateFormat }: { trips: TripStats[]; onTrip: Map<string, number>; categories: CategorySpend[]; names: Record<string, string>; total: number; dateFormat: DateFormat }) {
   const money = useMoney();
   const [all, setAll] = useState(false);
   // The colours of the category list below, so the two read as one.
   const colours = new Map(categories.map((c, i) => [c.key, c.key === UNCATEGORIZED ? 'var(--color-slate-400)' : `var(--person-${i % 9})`]));
   const average = total / trips.length;
+  const perDay = (trip: TripStats, days: number | undefined) =>
+    days === undefined ? [] : [plural(days, 'day'), days > 1 ? `${money.about(trip.paise / days)} a day` : null];
   return (
     <Card className="space-y-4">
       <SectionTitle
@@ -390,8 +406,7 @@ function Trips({ trips, categories, names, total, dateFormat }: { trips: TripSta
               </span>
               <span className="mt-2 block text-sm text-slate-500">
                 {[
-                  plural(trip.spanDays, 'day'),
-                  trip.spanDays > 1 ? `${money.about(trip.paise / trip.spanDays)} a day` : null,
+                  ...perDay(trip, onTrip.get(trip.groupId)),
                   plural(trip.count, 'expense'),
                   trip.places > 0 ? plural(trip.places, 'place') : null,
                   trip.metres >= 1000 ? `${kilometres(trip.metres)} between stops` : null,
