@@ -4,6 +4,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import type { UsageStats, Visits } from '@app/shared';
 import { addVisit, summarizeVisits, USAGE_WEEKS, VISIT_DAYS } from '@app/shared';
 import { db } from './common.js';
+import { guardCall } from './abuse.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -16,6 +17,7 @@ const visitsRef = (uid: string) => db.collection('visits').doc(createHash('sha25
 /** The app says it was opened, once a day per device: the day and the country, nothing else. */
 export const recordVisit = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  await guardCall(request.auth.uid);
   const { country } = (request.data ?? {}) as { country?: unknown };
   const place = typeof country === 'string' && /^[A-Z]{2}$/.test(country) ? country : null;
   const ref = visitsRef(request.auth.uid);
@@ -35,6 +37,7 @@ const count = async (query: Query): Promise<number> => (await query.count().get(
  */
 export const usageStats = onCall(async (request): Promise<UsageStats> => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  await guardCall(request.auth.uid);
   if (!(await db.collection('admins').doc(request.auth.uid).get()).exists) {
     throw new HttpsError('permission-denied', 'Only Evenly’s admin can see this.');
   }

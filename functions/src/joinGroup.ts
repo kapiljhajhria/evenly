@@ -4,6 +4,7 @@ import { logger } from 'firebase-functions';
 import { groupCurrency, payToIn, readPaymentPrefs, type Group, type Member } from '@app/shared';
 import { db, groupRef, membersRef } from './common.js';
 import { paymentsRef } from './payTo.js';
+import { guardCall } from './abuse.js';
 
 interface JoinInfoRequest {
   groupId?: unknown;
@@ -37,6 +38,7 @@ function assertUsableInvite(group: Group<Timestamp> | undefined, token: string):
  */
 export const getJoinInfo = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  await guardCall(request.auth.uid);
   const { groupId, token } = readArgs(request.data as JoinInfoRequest);
 
   const snap = await groupRef(groupId).get();
@@ -70,6 +72,7 @@ export const getJoinInfo = onCall(async (request) => {
  */
 export const joinGroup = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  await guardCall(request.auth.uid);
   const { groupId, token } = readArgs(request.data as JoinRequest);
   const { memberId } = request.data as JoinRequest;
   if (typeof memberId !== 'string' || memberId === '') {

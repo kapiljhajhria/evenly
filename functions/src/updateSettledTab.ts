@@ -6,6 +6,7 @@ import {
 } from '@app/shared';
 import { expensesRef, groupRef, tabsRef, db } from './common.js';
 import { assertMayManageTab, tabExpenseSnaps } from './tabs.js';
+import { guardCall } from './abuse.js';
 
 /** Writes per expense at most two (it and its history entry); a transaction allows 500. */
 const MAX_EXPENSES = 240;
@@ -47,6 +48,7 @@ function isBillShape(value: unknown): value is TabBill {
  */
 export const updateSettledTab = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  await guardCall(request.auth.uid);
   const { groupId, tabId, bills } = (request.data ?? {}) as { groupId?: unknown; tabId?: unknown; bills?: unknown };
   if (typeof groupId !== 'string' || groupId === '' || typeof tabId !== 'string' || tabId === '') {
     throw new HttpsError('invalid-argument', 'groupId and tabId are required.');

@@ -1228,3 +1228,109 @@ describe('users: which groups were trips', () => {
     await assertFails(setDoc(trips(ALICE), { groups: 'x' }));
   });
 });
+
+describe('misuse', () => {
+  const block = (uid: string, untilMs: number) =>
+    env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'blocked', uid), { until: Timestamp.fromMillis(untilMs) });
+    });
+  const junk = 'x'.repeat(10_000);
+  const slot = (overrides: Record<string, unknown> = {}) => ({
+    name: 'Dev', uid: null, photoURL: null, claimedAt: null, createdAt: Timestamp.now(), ...overrides,
+  });
+  const writes = (uid: string) => {
+    const group = doc(as(uid), 'groups', GROUP_ID);
+    return {
+      group: () => addDoc(collection(as(uid), 'groups'), groupDocData({ createdBy: uid, uids: [uid] })),
+      rename: () => updateDoc(group, { name: 'Renamed' }),
+      slot: () => addDoc(collection(group, 'members'), slot()),
+      expense: () => addDoc(collection(group, 'expenses'), expenseData({ createdBy: uid })),
+      receipt: () => updateDoc(doc(group, 'expenses', 'dinner'), { receiptStatus: 'pending' }),
+      comment: () => addDoc(collection(group, 'comments'), { expenseId: 'dinner', uid, text: 'Hi', createdAt: serverTimestamp() }),
+      tab: () => addDoc(collection(group, 'tabs'), { name: 'Bar', createdBy: uid, status: 'open', bills: [], paidPaise: null }),
+    };
+  };
+
+  beforeEach(() => seedExpense(env, 'dinner'));
+
+  it.each(['group', 'rename', 'slot', 'expense', 'receipt', 'comment', 'tab'] as const)(
+    'refuses a blocked person: %s, and lets them back in after',
+    async (kind) => {
+      await block(ALICE, Date.now() + 3_600_000);
+      await assertFails(writes(ALICE)[kind]());
+      await block(ALICE, Date.now() - 1000);
+      await assertSucceeds(writes(ALICE)[kind]());
+    },
+  );
+
+  it('blocks only that person, who can still read', async () => {
+    await block(ALICE, Date.now() + 3_600_000);
+    await assertSucceeds(getDoc(doc(as(ALICE), 'groups', GROUP_ID)));
+    await assertSucceeds(writes(BOB).expense());
+  });
+
+  it('lets nobody unblock themselves or touch the counts', async () => {
+    await block(ALICE, Date.now() + 3_600_000);
+    await assertFails(deleteDoc(doc(as(ALICE), 'blocked', ALICE)));
+    await assertFails(setDoc(doc(as(ALICE), 'blocked', BOB), { until: futureTimestamp() }));
+    await assertFails(setDoc(doc(as(ALICE), '_writes', `${ALICE}_2026-01-01`), { count: 0 }));
+  });
+
+  it('refuses unlisted fields, which could hold anything', async () => {
+    const db = as(ALICE);
+    await assertFails(setDoc(doc(db, 'users', ALICE), { displayName: 'A', photoURL: null, createdAt: Timestamp.now(), junk }));
+    await assertFails(addDoc(collection(db, 'groups'), groupDocData({ junk, uids: [ALICE] })));
+    await assertFails(addDoc(collection(db, 'groups', GROUP_ID, 'members'), slot({ junk })));
+    await assertFails(addDoc(collection(db, 'groups', GROUP_ID, 'expenses'), expenseData({ junk })));
+  });
+
+  it('refuses oversized values in listed fields', async () => {
+    const db = as(ALICE);
+    const receipts = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`r000${i}`, { path: null, status: 'pending', addedAt: i }]));
+    await assertFails(setDoc(doc(db, 'users', ALICE), { displayName: 'A', photoURL: junk, createdAt: Timestamp.now() }));
+    await assertFails(updateDoc(doc(db, 'groups', GROUP_ID), { inviteToken: junk }));
+    await assertFails(updateDoc(doc(db, 'groups', GROUP_ID), { defaultSplit: junk }));
+    await assertFails(updateDoc(doc(db, 'groups', GROUP_ID, 'members', SLOT_ALICE), { photoURL: junk }));
+    for (const bad of [{ receipts }, { receiptPath: junk }, { date: junk }, { location: { lat: 1, lng: 1, name: junk } }]) {
+      await assertFails(addDoc(collection(db, 'groups', GROUP_ID, 'expenses'), expenseData(bad)));
+    }
+  });
+
+  it('still takes a default split', async () => {
+    const defaultSplit = { type: 'portions', entries: [{ memberId: SLOT_ALICE, portions: 2 }] };
+    await assertSucceeds(updateDoc(doc(as(ALICE), 'groups', GROUP_ID), { defaultSplit }));
+    await assertSucceeds(updateDoc(doc(as(ALICE), 'groups', GROUP_ID), { defaultSplit: null }));
+  });
+
+  it('shows one profile by uid, never the list of everyone', async () => {
+    await assertSucceeds(getDoc(doc(as(ALICE), 'users', BOB)));
+    await assertFails(getDocs(collection(as(ALICE), 'users')));
+  });
+
+  it('takes last-seen markers only for groups you are in', async () => {
+    await assertFails(setDoc(doc(as(STRANGER), 'users', STRANGER, 'seen', GROUP_ID), { at: serverTimestamp() }));
+  });
+
+  it('fits the expression budget with every field, 20 splits, ten receipts and a lapsed block', async () => {
+    await block(BOB, Date.now() - 1000);
+    const receipts = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`r0000${i}`, { path: null, status: 'pending', addedAt: i }]));
+    await assertSucceeds(
+      addDoc(collection(as(BOB), 'groups', GROUP_ID, 'expenses'), expenseData({
+        createdBy: BOB, paidBy: SLOT_BOB, amountPaise: 10_000,
+        splits: Array.from({ length: 20 }, (_, i) => ({ memberId: `m${i}`, input: 1, owedPaise: 500 })),
+        note: 'All the things', time: '19:05', category: '🎢 Rides', unconfirmed: true, tabId: 't1', receipts,
+        location: { lat: 19.076, lng: 72.8777, accuracy: 12.5, name: 'Marine Drive' },
+      })),
+    );
+  });
+
+  it('settles a long tab in one batch', async () => {
+    const db = as(ALICE);
+    const tab = doc(db, 'groups', GROUP_ID, 'tabs', 'long');
+    await assertSucceeds(setDoc(tab, { name: 'Bar', createdBy: ALICE, status: 'open', bills: [], paidPaise: null }));
+    const batch = writeBatch(db);
+    for (let i = 0; i < 240; i += 1) batch.set(doc(collection(db, 'groups', GROUP_ID, 'expenses')), expenseData({ tabId: 'long' }));
+    batch.update(tab, { status: 'settled', paidPaise: 100 });
+    await assertSucceeds(batch.commit());
+  });
+});

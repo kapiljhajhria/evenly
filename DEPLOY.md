@@ -235,9 +235,7 @@ principal → add **Eventarc Service Agent**.
 
 ```bash
 npx firebase firestore:indexes          # confirm the members(uid) override landed
-npx firebase functions:list             # all TEN must be listed:
-#   getJoinInfo joinGroup updateExpense removeMember deleteGroup setGroupClosed
-#   sendTestNotification autoClose onExpenseWrite onCommentCreated
+npx firebase functions:list             # everything exported by functions/src/index.ts
 npx firebase functions:log --only onExpenseWrite
 ```
 
@@ -271,6 +269,26 @@ Rules that *remove* a client capability are the exception to rules-first: the
 expense update rule now allows only receipt patches, so deploying it before the
 functions would break editing for anyone mid-session. In practice deploy all
 three back to back.
+
+## Limits against misuse
+
+| What | Limit | Where |
+|---|---|---|
+| Things created, per person per day | 2,000 (a group counts as 20), then blocked for 24 hours | `functions/src/abuse.ts` |
+| Function calls, per person per minute, per function instance | 60 (map links 20, test notification 5) | `guardCall` |
+| Function instances | 10 per function | `functions/src/common.ts` |
+| Receipts per expense | 10, each listed on the expense before it can upload; 1 MB a photo, 5 MB a PDF | `firestore.rules`, `storage.rules` |
+| Document fields | only the listed ones | `firestore.rules` |
+
+**Block someone by hand:** Firestore console → collection `blocked` → document
+named after their uid → a **timestamp** field `until`. Delete it to let them
+back in. A block stops adding and changing things in Firestore, and every
+function; they can still read their own groups. To stop that too, disable the
+account under Authentication.
+
+The daily count runs just after each write, so a script can overshoot before it
+is stopped. These limits are per account and do not limit reads. Automated
+clients and mass sign-ups need App Check, which is not set up yet.
 
 ## Redeploying
 

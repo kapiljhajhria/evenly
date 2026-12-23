@@ -42,8 +42,11 @@ export async function groupFacts(groupId: string): Promise<GroupFacts | null> {
   return { groupId, groupName: group.name, currency: groupCurrency(group), uidOf, nameOf };
 }
 
+/** The most recently used ones; nobody carries more, and FCM takes 500 at a time. */
+const MAX_DEVICES = 20;
+
 async function devicesOf(uid: string): Promise<{ id: string; token: string }[]> {
-  const snap = await db.collection('users').doc(uid).collection('devices').get();
+  const snap = await db.collection('users').doc(uid).collection('devices').orderBy('updatedAt', 'desc').limit(MAX_DEVICES).get();
   return snap.docs
     .map((doc) => ({ id: doc.id, token: doc.data()['token'] as unknown }))
     .filter((d): d is { id: string; token: string } => typeof d.token === 'string' && d.token !== '');

@@ -78,13 +78,15 @@ describe('receiptFilePaths and receiptSlotsLeft', () => {
 });
 
 describe('storedReceiptPaths', () => {
-  it("collects this expense's files from both shapes", () => {
+  const names = (id: string) => ['webp', 'jpg', 'pdf'].map((ext) => `receipts/g1/e1_${id}.${ext}`);
+
+  it("collects this expense's files from both shapes, saved path or not", () => {
     expect(
       storedReceiptPaths('g1', 'e1', {
         receiptPath: 'receipts/g1/e1.webp',
         receipts: { aaaaaa: file(1, 'receipts/g1/e1_aaaaaa.pdf'), bbbbbb: file(2) },
       }),
-    ).toEqual(['receipts/g1/e1.webp', 'receipts/g1/e1_aaaaaa.pdf']);
+    ).toEqual(['receipts/g1/e1.webp', ...names('aaaaaa'), ...names('bbbbbb')]);
   });
 
   it("ignores paths pointing at another expense's or group's files", () => {
@@ -97,7 +99,7 @@ describe('storedReceiptPaths', () => {
           cccccc: { path: 42 as never, status: 'uploaded', addedAt: 3 },
         },
       }),
-    ).toEqual([]);
+    ).toEqual([...names('aaaaaa'), ...names('bbbbbb'), ...names('cccccc')]);
   });
 
   it('handles a missing doc', () => {

@@ -39,6 +39,20 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/groups/$(groupId)/members/$(memberId)).data.uid;
     }
 
+    // Someone who created far too much today (functions/src/abuse.ts), or was
+    // blocked by hand in the console. Rules cannot count, so a trigger does.
+    function notBlocked() {
+      return !exists(/databases/$(database)/documents/blocked/$(uid()))
+        || get(/databases/$(database)/documents/blocked/$(uid())).data.until < request.time;
+    }
+
+    function validPhoto(url) {
+      return url == null || (url is string && url.size() <= 2048);
+    }
+
+    // Every create lists its allowed fields: an unlisted one could hold
+    // anything, up to Firestore's 1MB a document.
+
     // ---------------------------------------------------------------- users
 
     match /users/{userId} {
@@ -47,7 +61,7 @@ service cloud.firestore {
         return request.resource.data.displayName is string
           && request.resource.data.displayName.size() > 0
           && request.resource.data.displayName.size() <= 40
-          && (request.resource.data.photoURL == null || request.resource.data.photoURL is string)
+          && validPhoto(request.resource.data.photoURL)
           // UPI id from before settings/payments: optional, `name@bank`-ish, short.
           && (!('upiId' in request.resource.data)
               || request.resource.data.upiId == null
@@ -57,9 +71,11 @@ service cloud.firestore {
                   && request.resource.data.upiId.matches('^[a-zA-Z0-9][a-zA-Z0-9._-]+@[a-zA-Z][a-zA-Z0-9]+$')));
       }
 
-      // Display name + avatar of people you share groups with.
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && uid() == userId && validProfile();
+      // Display name + avatar of people you share groups with. One at a time,
+      // by uid: a list would hand anyone who signs up every user there is.
+      allow get: if isSignedIn();
+      allow create: if isSignedIn() && uid() == userId && validProfile()
+        && request.resource.data.keys().hasOnly(['displayName', 'photoURL', 'upiId', 'createdAt']);
       // createdAt is set once, at create.
       allow update: if isSignedIn() && uid() == userId && validProfile()
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -140,6 +156,7 @@ service cloud.firestore {
     match /users/{userId}/seen/{groupId} {
       allow read: if isSignedIn() && uid() == userId;
       allow create, update: if isSignedIn() && uid() == userId
+        && isMember(groupId)
         && request.resource.data.keys().hasOnly(['at'])
         && request.resource.data.at == request.time;
       allow delete: if false;
@@ -166,10 +183,23 @@ service cloud.firestore {
     // --------------------------------------------------------------- groups
 
     match /groups/{groupId} {
+      // Its entries are read defensively by the app; only the shape is held here.
+      function validDefaultSplit() {
+        return request.resource.data.get('defaultSplit', null) == null
+          || (request.resource.data.defaultSplit.keys().hasOnly(['type', 'entries'])
+              && request.resource.data.defaultSplit.type == 'portions'
+              && request.resource.data.defaultSplit.entries is list
+              && request.resource.data.defaultSplit.entries.size() <= 100);
+      }
+
       // Cheap array check against the mirror maintained by joinGroup.
       allow read: if isSignedIn() && uid() in resource.data.uids;
 
       allow create: if isSignedIn()
+        && notBlocked()
+        && request.resource.data.keys().hasOnly(['name', 'currency', 'createdBy', 'status', 'inviteToken',
+             'inviteTokenExpiresAt', 'uids', 'balances', 'pairs', 'balancesZero', 'defaultSplit', 'createdAt'])
+        && validDefaultSplit()
         && request.resource.data.createdBy == uid()
         && request.resource.data.uids == [uid()]
         && request.resource.data.status == 'active'
@@ -184,10 +214,8 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 60
         && request.resource.data.inviteToken is string
         && request.resource.data.inviteToken.size() >= 20
-        && request.resource.data.inviteTokenExpiresAt is timestamp
-        // Function-owned lifecycle fields must not exist yet.
-        && !('lastExpenseAt' in request.resource.data)
-        && !('closedAt' in request.resource.data);
+        && request.resource.data.inviteToken.size() <= 128
+        && request.resource.data.inviteTokenExpiresAt is timestamp;
 
       // Creator-only, and only the whitelisted fields. Notably NOT
       // balances / pairs / status / uids / balancesZero / zeroSince / lastExpenseAt.
@@ -195,6 +223,8 @@ service cloud.firestore {
       // without checking it would let the creator store anything under it.
       allow update: if isSignedIn()
         && resource.data.createdBy == uid()
+        && notBlocked()
+        && validDefaultSplit()
         && resource.data.status == 'active'
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['name', 'defaultSplit', 'inviteToken', 'inviteTokenExpiresAt', 'simplifyDebts'])
@@ -204,6 +234,7 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 60
         && request.resource.data.inviteToken is string
         && request.resource.data.inviteToken.size() >= 20
+        && request.resource.data.inviteToken.size() <= 128
         && request.resource.data.inviteTokenExpiresAt is timestamp;
 
       // deleteGroup callable only.
@@ -227,8 +258,10 @@ service cloud.firestore {
         && isActive(groupId)
         && request.resource.data.uid == null
         && request.resource.data.claimedAt == null
-        // Where a member's money goes is not the creator's to fill in.
-        && !('payTo' in request.resource.data)
+        && notBlocked()
+        // Not `payTo`: where a member's money goes is not the creator's to fill in.
+        && request.resource.data.keys().hasOnly(['name', 'uid', 'photoURL', 'claimedAt', 'createdAt'])
+        && validPhoto(request.resource.data.get('photoURL', null))
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 40;
@@ -240,7 +273,8 @@ service cloud.firestore {
           && request.resource.data.name.size() <= 40;
       }
 
-      allow update: if isActive(groupId) && validSlotName() && (
+      allow update: if isActive(groupId) && validSlotName()
+        && validPhoto(request.resource.data.get('photoURL', null)) && (
         // Creator renames slots but can never claim or reassign one.
         (isCreator(groupId)
           && request.resource.data.uid == resource.data.uid
@@ -286,6 +320,13 @@ service cloud.firestore {
           || (request.resource.data.note is string && request.resource.data.note.size() <= 500);
       }
 
+      function validReceipts() {
+        return request.resource.data.get('receipts', {}) is map
+          && request.resource.data.get('receipts', {}).size() <= 10
+          && (request.resource.data.get('receiptPath', null) == null
+              || (request.resource.data.receiptPath is string && request.resource.data.receiptPath.size() <= 500));
+      }
+
       function validTime() {
         return !('time' in request.resource.data)
           || request.resource.data.time == null
@@ -302,7 +343,9 @@ service cloud.firestore {
               && request.resource.data.location.lng is number
               && request.resource.data.location.lng >= -180
               && request.resource.data.location.lng <= 180
-              && request.resource.data.location.keys().hasOnly(['lat', 'lng', 'accuracy', 'name']));
+              && request.resource.data.location.keys().hasOnly(['lat', 'lng', 'accuracy', 'name'])
+              && (request.resource.data.location.get('name', null) == null
+                  || (request.resource.data.location.name is string && request.resource.data.location.name.size() <= 200)));
       }
 
       // A settlement paid in several transfers (MAX_PARTS in
@@ -334,7 +377,11 @@ service cloud.firestore {
       }
 
       function wellFormed() {
-        return validNote()
+        return request.resource.data.keys().hasOnly(['type', 'description', 'note', 'date', 'time', 'location',
+               'category', 'parts', 'unconfirmed', 'deletedAt', 'deletedBy', 'tabId', 'amountPaise', 'paidBy',
+               'createdBy', 'splitType', 'splits', 'receiptStatus', 'receiptPath', 'receipts', 'createdAt', 'updatedAt'])
+          && validReceipts()
+          && validNote()
           && validParts(request.resource.data)
           && validCategory(request.resource.data)
           // "Not sure who paid — please check". Optional like every
@@ -358,6 +405,7 @@ service cloud.firestore {
           && request.resource.data.description is string
           && request.resource.data.description.size() <= 140
           && request.resource.data.date is string
+          && request.resource.data.date.size() <= 10
           && request.resource.data.splits is list
           && request.resource.data.splits.size() > 0
           && request.resource.data.splits.size() <= 20
@@ -375,6 +423,7 @@ service cloud.firestore {
 
       allow create: if isMember(groupId)
         && isActive(groupId)
+        && notBlocked()
         && request.resource.data.createdBy == uid()
         && wellFormed();
 
@@ -395,12 +444,12 @@ service cloud.firestore {
       // original single receipt on expenses that had one.
       allow update: if isMember(groupId)
         && isActive(groupId)
+        && notBlocked()
         && (ownsExpense() || resource.data.createdBy == uid())
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['receiptStatus', 'receiptPath', 'receipts', 'updatedAt'])
         && request.resource.data.receiptStatus in ['none', 'pending', 'uploaded', 'failed']
-        && request.resource.data.get('receipts', {}) is map
-        && request.resource.data.get('receipts', {}).size() <= 10;
+        && validReceipts();
 
       // No hard deletes from clients, ever. Deleting is a soft delete through
       // updateExpense (payer, or the group creator), so a deleted expense
@@ -458,6 +507,7 @@ service cloud.firestore {
 
       allow create: if isMember(groupId)
         && isActive(groupId)
+        && notBlocked()
         && request.resource.data.createdBy == uid()
         && request.resource.data.status == 'open'
         && request.resource.data.get('days', []).size() == 0
@@ -470,6 +520,7 @@ service cloud.firestore {
       // is updateSettledTab, which re-spreads into those expenses.
       allow update: if isMember(groupId)
         && isActive(groupId)
+        && notBlocked()
         && resource.data.status == 'open'
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['name', 'days', 'bills', 'startDate', 'endDate', 'status', 'paidPaise', 'expenseIds', 'settle', 'settledAt', 'updatedAt'])
@@ -497,6 +548,7 @@ service cloud.firestore {
 
       allow create: if isMember(groupId)
         && isActive(groupId)
+        && notBlocked()
         && request.resource.data.keys().hasAll(['expenseId', 'uid', 'text', 'createdAt'])
         && request.resource.data.keys().hasOnly(['expenseId', 'uid', 'text', 'createdAt'])
         && request.resource.data.uid == uid()

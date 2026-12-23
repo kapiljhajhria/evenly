@@ -1,6 +1,7 @@
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { followMapRedirects, MapLinkError } from '@app/shared';
+import { guardCall } from './abuse.js';
 
 const HOP_TIMEOUT_MS = 5_000;
 
@@ -12,6 +13,7 @@ const HOP_TIMEOUT_MS = 5_000;
  */
 export const resolveMapLink = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  await guardCall(request.auth.uid, 20);
   const { url } = (request.data ?? {}) as { url?: unknown };
   if (typeof url !== 'string' || url === '') throw new HttpsError('invalid-argument', 'A link is required.');
 

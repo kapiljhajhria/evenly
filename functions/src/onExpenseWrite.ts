@@ -16,6 +16,7 @@ import {
   writeDelta,
 } from '@app/shared';
 import { deliver, groupFacts } from './push.js';
+import { countCreated } from './abuse.js';
 import { bucket, db, expensesRef, groupRef, membersRef } from './common.js';
 
 /** Idempotency markers live long enough to cover a retry storm, then TTL away. */
@@ -58,6 +59,7 @@ export const onExpenseWrite = onDocumentWritten('groups/{groupId}/expenses/{expe
   }
   const rawBefore = event.data?.before.data() as StoredExpense | undefined;
   const rawAfter = event.data?.after.data() as StoredExpense | undefined;
+  if (!rawBefore && rawAfter) await countCreated(rawAfter.createdBy);
   const before = balanceRelevant(rawBefore);
   const after = balanceRelevant(rawAfter);
 

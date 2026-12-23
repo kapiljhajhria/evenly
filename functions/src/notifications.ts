@@ -7,6 +7,10 @@ import type { Expense, ExpenseComment } from '@app/shared';
 import { isDeleted, notificationsForComment } from '@app/shared';
 import { expensesRef, groupRef } from './common.js';
 import { deliver, groupFacts, releaseHeld, sendTest } from './push.js';
+import { countCreated, guardCall } from './abuse.js';
+
+/** Read on every comment, so a flooded thread must not make each one dearer than the last. */
+const THREAD_READ = 300;
 
 /**
  * A new comment notifies everyone the expense involves plus anyone already
@@ -17,11 +21,12 @@ export const onCommentCreated = onDocumentCreated('groups/{groupId}/comments/{co
   const comment = event.data?.data() as ExpenseComment<Timestamp> | undefined;
   if (!comment) return;
   const { groupId } = event.params;
+  await countCreated(comment.uid);
 
   const [facts, expenseSnap, thread] = await Promise.all([
     groupFacts(groupId),
     expensesRef(groupId).doc(comment.expenseId).get(),
-    groupRef(groupId).collection('comments').where('expenseId', '==', comment.expenseId).get(),
+    groupRef(groupId).collection('comments').where('expenseId', '==', comment.expenseId).select('uid').limit(THREAD_READ).get(),
   ]);
   const expense = expenseSnap.data() as Expense<Timestamp> | undefined;
   if (!facts || !expense || isDeleted(expense)) return;
@@ -39,6 +44,7 @@ export const releaseHeldPushes = onSchedule({ schedule: 'every 15 minutes', time
 /** "Send me a test notification" from Settings: every device of the caller. */
 export const sendTestNotification = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  await guardCall(request.auth.uid, 5);
   const devices = await sendTest(request.auth.uid);
   return { devices };
 });

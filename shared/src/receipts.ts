@@ -90,8 +90,9 @@ export const receiptSlotsLeft = (expense: WithReceipts<unknown>): number =>
   Math.max(0, MAX_RECEIPTS - receiptEntries(expense).length);
 
 /**
- * Every path the doc points at, valid or not, for cleaning up Storage when a
- * receipt is removed. Only files that belong to this expense, so a doc
+ * Every file the doc's receipts may have in Storage, for cleaning up when one
+ * is removed. Each entry's possible names count whether or not its path was
+ * saved: an upload can finish without that. Only files that belong to this expense, so a doc
  * edited to point at someone else's file can never get that file deleted.
  */
 export function storedReceiptPaths(
@@ -102,12 +103,13 @@ export function storedReceiptPaths(
   if (!expense) return [];
   const candidates: unknown[] = [expense.receiptPath];
   if (expense.receipts && typeof expense.receipts === 'object') {
-    for (const value of Object.values(expense.receipts)) {
+    for (const [id, value] of Object.entries(expense.receipts)) {
+      for (const ext of ['webp', 'jpg', 'pdf']) candidates.push(`receipts/${groupId}/${expenseId}_${id}.${ext}`);
       candidates.push((value as { path?: unknown } | null)?.path);
     }
   }
   const own = new RegExp(`^receipts/${escape(groupId)}/${escape(expenseId)}(_[a-z0-9]+)?\\.(webp|jpg|pdf)$`);
-  return candidates.filter((path): path is string => typeof path === 'string' && own.test(path));
+  return [...new Set(candidates.filter((path): path is string => typeof path === 'string' && own.test(path)))];
 }
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

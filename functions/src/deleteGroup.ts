@@ -4,6 +4,7 @@ import { logger } from 'firebase-functions';
 import type { Group } from '@app/shared';
 import { canPurgeNow, GROUP_PURGE_WAIT_DAYS, purgeAllowedAtMs } from '@app/shared';
 import { bucket, db, groupRef, receiptFolder } from './common.js';
+import { guardCall } from './abuse.js';
 
 type Mode = 'soft' | 'restore' | 'permanent';
 
@@ -25,6 +26,7 @@ type Mode = 'soft' | 'restore' | 'permanent';
  */
 export const deleteGroup = onCall({ timeoutSeconds: 300 }, async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  await guardCall(request.auth.uid);
   const { groupId, mode: rawMode, confirmName } = (request.data ?? {}) as {
     groupId?: unknown;
     mode?: unknown;

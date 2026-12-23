@@ -3,17 +3,29 @@ rules_version = '2';
 // Receipts live at receipts/{groupId}/{expenseId}_{receiptId}.{ext} — or
 // {expenseId}.{ext} for the original single receipt. Group members only,
 // images and PDFs only, and the name must point at a real expense in that
-// group.
+// group. A file with a receiptId must first be listed in the expense's
+// `receipts`, which firestore.rules caps at ten: without that, one expense
+// could hold any number of files.
 service firebase.storage {
   match /b/{bucket}/o {
 
-    function isMember(groupId) {
-      return request.auth != null
-        && request.auth.uid in firestore.get(/databases/(default)/documents/groups/$(groupId)).data.uids;
+    function group(groupId) {
+      return firestore.get(/databases/(default)/documents/groups/$(groupId)).data;
     }
 
-    function expenseExists(groupId, expenseId) {
-      return firestore.exists(/databases/(default)/documents/groups/$(groupId)/expenses/$(expenseId));
+    function isMember(groupId) {
+      return request.auth != null && request.auth.uid in group(groupId).uids;
+    }
+
+    // Waiting for its file: listed, and not already uploaded, so nobody can
+    // swap a finished receipt for something else. The app marks a receipt
+    // `pending` before every upload. No such expense: the read fails, denied.
+    function awaitsFile(groupId, stem) {
+      let ids = stem.split('_');
+      let expense = firestore.get(/databases/(default)/documents/groups/$(groupId)/expenses/$(ids[0])).data;
+      return ids.size() == 1
+        ? expense.get('receiptStatus', 'none') != 'uploaded'
+        : expense.receipts[ids[1]].status != 'uploaded';
     }
 
     // The client only ever produces {name}.webp, or .jpg where the
@@ -38,8 +50,9 @@ service firebase.storage {
 
       // create + update only: `write` would include delete.
       allow create, update: if isMember(groupId)
+        && group(groupId).status == 'active'
         && receiptFile(fileName)
-        && expenseExists(groupId, fileName.split('[._]')[0]);
+        && awaitsFile(groupId, fileName.split('[.]')[0]);
 
       // onExpenseWrite / deleteGroup handle removal.
       allow delete: if false;

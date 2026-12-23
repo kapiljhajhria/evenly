@@ -3,6 +3,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import type { Expense, Group, Member } from '@app/shared';
 import { db, expensesRef, groupRef, membersRef } from './common.js';
+import { guardCall } from './abuse.js';
 
 /**
  * Remove a member slot. Creator-only, and only when the member appears in NO
@@ -17,6 +18,7 @@ import { db, expensesRef, groupRef, membersRef } from './common.js';
  */
 export const removeMember = onCall({ timeoutSeconds: 120 }, async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  await guardCall(request.auth.uid);
   const { groupId, memberId } = (request.data ?? {}) as { groupId?: unknown; memberId?: unknown };
   if (typeof groupId !== 'string' || groupId === '' || typeof memberId !== 'string' || memberId === '') {
     throw new HttpsError('invalid-argument', 'groupId and memberId are required.');

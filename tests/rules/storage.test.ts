@@ -28,6 +28,7 @@ const WEBP = { contentType: 'image/webp' };
 const JPEG = { contentType: 'image/jpeg' };
 const PDF = { contentType: 'application/pdf' };
 const MB = 1024 * 1024;
+const entry = (status: string) => ({ path: null, status, addedAt: 1 });
 const bytes = (size = 1024) => new Uint8Array(size);
 
 beforeAll(async () => {
@@ -46,7 +47,9 @@ beforeEach(async () => {
   await env.clearFirestore();
   await env.clearStorage();
   await seedGroup(env);
-  await seedExpense(env, 'dinner');
+  await seedExpense(env, 'dinner', {
+    receipts: Object.fromEntries(['k3j9x0a1b2c3', 'k3j9x0a1b2c4', 'k3j9x0a1b2c5', 'abc123'].map((id) => [id, entry('pending')])),
+  });
 });
 
 describe('storage: receipt uploads', () => {
@@ -103,6 +106,24 @@ describe('storage: receipt uploads', () => {
     ['with an empty receipt id', 'dinner_.webp'],
   ])('blocks a multi-receipt file %s', async (_label, file) => {
     await assertFails(uploadBytes(ref(storageAs(BOB), path(file)), bytes(), WEBP));
+  });
+
+  it('blocks a file the expense does not list, so one expense cannot hold any number of them', async () => {
+    await assertFails(uploadBytes(ref(storageAs(ALICE), path('dinner_zzzzzz.webp')), bytes(), WEBP));
+    await seedExpense(env, 'bare');
+    await assertFails(uploadBytes(ref(storageAs(ALICE), path('bare_abc123.webp')), bytes(), WEBP));
+  });
+
+  it('blocks swapping a receipt that is already uploaded, and allows a retry', async () => {
+    await seedExpense(env, 'done', { receiptStatus: 'uploaded', receipts: { abc123: entry('uploaded'), abc124: entry('failed') } });
+    await assertFails(uploadBytes(ref(storageAs(BOB), path('done.webp')), bytes(), WEBP));
+    await assertFails(uploadBytes(ref(storageAs(BOB), path('done_abc123.webp')), bytes(), WEBP));
+    await assertSucceeds(uploadBytes(ref(storageAs(BOB), path('done_abc124.webp')), bytes(), WEBP));
+  });
+
+  it('blocks uploads once the group is closed', async () => {
+    await seedGroup(env, { status: 'closed' });
+    await assertFails(uploadBytes(ref(storageAs(ALICE), path('dinner.webp')), bytes(), WEBP));
   });
 
   it('keeps the photo size cap for multi-receipt files', async () => {

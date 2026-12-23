@@ -22,6 +22,7 @@ import {
 } from '@app/shared';
 import { db, expensesRef, groupRef, membersRef } from './common.js';
 import { deliver, groupFacts } from './push.js';
+import { guardCall } from './abuse.js';
 
 const MAX_DESCRIPTION = 140;
 
@@ -107,6 +108,7 @@ function validate(changes: Changes): void {
  */
 export const updateExpense = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  await guardCall(request.auth.uid);
   const { groupId, expenseId, changes } = (request.data ?? {}) as {
     groupId?: unknown;
     expenseId?: unknown;

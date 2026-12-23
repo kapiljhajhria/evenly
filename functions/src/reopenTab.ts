@@ -4,6 +4,7 @@ import type { Expense, Group, Tab } from '@app/shared';
 import { isDeleted, settleOf } from '@app/shared';
 import { groupRef, tabsRef, db } from './common.js';
 import { assertMayManageTab, tabExpenseSnaps } from './tabs.js';
+import { guardCall } from './abuse.js';
 
 /** Two writes per expense (it and its history entry) must stay under a transaction's 500. */
 const MAX_EXPENSES = 240;
@@ -20,6 +21,7 @@ const MAX_EXPENSES = 240;
  */
 export const reopenTab = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  await guardCall(request.auth.uid);
   const { groupId, tabId } = (request.data ?? {}) as { groupId?: unknown; tabId?: unknown };
   if (typeof groupId !== 'string' || groupId === '' || typeof tabId !== 'string' || tabId === '') {
     throw new HttpsError('invalid-argument', 'groupId and tabId are required.');

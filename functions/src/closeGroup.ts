@@ -5,6 +5,7 @@ import type { Group } from '@app/shared';
 import { isSettledUp, notificationsForGroup } from '@app/shared';
 import { db, groupRef } from './common.js';
 import { deliver, groupFacts } from './push.js';
+import { guardCall } from './abuse.js';
 
 /**
  * Creator-only: close a settled-up group by hand, or reopen a closed one.
@@ -16,6 +17,7 @@ import { deliver, groupFacts } from './push.js';
  */
 export const setGroupClosed = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  await guardCall(request.auth.uid);
   const { groupId, closed } = (request.data ?? {}) as { groupId?: unknown; closed?: unknown };
   if (typeof groupId !== 'string' || groupId === '' || typeof closed !== 'boolean') {
     throw new HttpsError('invalid-argument', 'groupId and closed are required.');
