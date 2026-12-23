@@ -124,6 +124,18 @@ export function SignInPage() {
         >
           {mode === 'signin' ? 'New here? Create an account' : 'Already have an account? Sign in'}
         </button>
+        {/* Google asks for this wherever its badge is hidden, which App Check does. */}
+        <p className="text-sm text-pretty text-slate-500">
+          Protected by reCAPTCHA. Google’s{' '}
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer" className="underline underline-offset-2">
+            Privacy Policy
+          </a>{' '}
+          and{' '}
+          <a href="https://policies.google.com/terms" target="_blank" rel="noreferrer" className="underline underline-offset-2">
+            Terms
+          </a>{' '}
+          apply.
+        </p>
         <BuildStamp className="pt-2 pb-0" />
       </div>
     </div>

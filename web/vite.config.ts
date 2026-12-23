@@ -46,6 +46,14 @@ function assertProductionEnv(mode: string, envDir: string): void {
 
   const demoProject = env['VITE_FIREBASE_PROJECT_ID']?.startsWith('demo-') ?? false;
   const emulatorBuild = env['VITE_USE_EMULATORS'] === 'true';
+  // Once App Check is enforced, a build without the key is refused every read.
+  if (!emulatorBuild && !env['VITE_RECAPTCHA_SITE_KEY']) {
+    throw new Error(
+      `\n\nMissing VITE_RECAPTCHA_SITE_KEY in web/.env.production.local.\n` +
+        `It is the reCAPTCHA Enterprise site key registered under\n` +
+        `Firebase console -> App Check. See DEPLOY.md, "App Check".\n`,
+    );
+  }
   // A build wired to the emulators must be a demo project — never let a real
   // deploy point every user at localhost.
   if (emulatorBuild && !demoProject) {

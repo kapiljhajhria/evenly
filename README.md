@@ -41,7 +41,7 @@ To hit real Firebase instead, put your web app config in `web/.env.local`
 ## Tests
 
 ```bash
-npm test                 # pure logic in shared/ and web/ (676 tests, no emulator)
+npm test                 # pure logic in shared/ and web/ (679 tests, no emulator)
 npm run test:rules       # Firestore + Storage rules vs the emulators (251 tests)
 npm run test:integration # functions + real client modules (132 tests)
 npm run test:all         # all of the above

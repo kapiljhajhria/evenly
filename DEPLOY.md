@@ -65,6 +65,8 @@ VITE_FIREBASE_PROJECT_ID=YOUR_PROJECT_ID
 VITE_FIREBASE_STORAGE_BUCKET=YOUR_PROJECT_ID.firebasestorage.app
 VITE_FIREBASE_MESSAGING_SENDER_ID=000000000000
 VITE_FIREBASE_APP_ID=1:000000000000:web:abc123
+# App Check — see "App Check" below.
+VITE_RECAPTCHA_SITE_KEY=6L...
 # Push notifications — see "Push notifications (one-time)" below.
 VITE_FIREBASE_VAPID_KEY=BExample...
 ENV
@@ -288,7 +290,23 @@ account under Authentication.
 
 The daily count runs just after each write, so a script can overshoot before it
 is stopped. These limits are per account and do not limit reads. Automated
-clients and mass sign-ups need App Check, which is not set up yet.
+clients and mass sign-ups are App Check's job.
+
+### App Check
+
+Each request carries proof that it comes from the real app
+(`web/src/lib/appCheck.ts`), using the reCAPTCHA Enterprise site key registered
+in Firebase console → **App Check**. The key is a score-based website key, and
+its domains must include every address the app is served from.
+
+**Sending proof changes nothing until it is enforced, and enforcing it too early
+locks people out.** An installed app keeps running its old build until it
+updates. So: deploy, watch App Check → APIs until nearly all requests are
+verified, and only then enforce Firestore, Storage and Authentication there.
+Functions are enforced in code (`enforceAppCheck`), not in the console.
+Un-enforcing in the console undoes it within minutes.
+
+If the proof does not arrive in 5 seconds the request goes out without it.
 
 ## Redeploying
 

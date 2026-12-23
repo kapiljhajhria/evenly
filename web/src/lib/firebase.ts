@@ -5,6 +5,7 @@ import {
 import { connectFirestoreEmulator, initializeFirestore } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
 import { connectStorageEmulator, getStorage } from 'firebase/storage';
+import { startAppCheck } from './appCheck.js';
 import { readLocal } from './storage.js';
 
 const config: FirebaseOptions = {
@@ -20,6 +21,17 @@ const config: FirebaseOptions = {
 export const FUNCTIONS_REGION = 'asia-south1';
 
 export const app = initializeApp(config);
+
+export const usingEmulators =
+  // `VITE_USE_EMULATORS=true` also lets a production BUILD talk to the
+  // emulators — only ever with a demo- project (see vite.config.ts), for
+  // testing the installed/offline app locally.
+  import.meta.env.VITE_USE_EMULATORS === 'true' ||
+  (import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS !== 'false');
+
+const RECAPTCHA_SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY as string | undefined;
+if (RECAPTCHA_SITE_KEY && !usingEmulators) startAppCheck(app, RECAPTCHA_SITE_KEY);
+
 /** Set in localStorage while someone is signed in on this device (stores/auth.ts). */
 export const SIGNED_IN_KEY = 'evenly.signedIn';
 /**
@@ -49,13 +61,6 @@ export const storage = getStorage(app);
 // uploads have their own backoff and fall back to `failed` + Retry, so give
 // up on each attempt sooner and let that loop decide.
 storage.maxUploadRetryTime = 30_000;
-
-export const usingEmulators =
-  // `VITE_USE_EMULATORS=true` also lets a production BUILD talk to the
-  // emulators — only ever with a demo- project (see vite.config.ts), for
-  // testing the installed/offline app locally.
-  import.meta.env.VITE_USE_EMULATORS === 'true' ||
-  (import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS !== 'false');
 
 if (usingEmulators) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
