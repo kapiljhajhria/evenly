@@ -10,6 +10,7 @@ import {
   isValidTime,
   localDateString,
   localTimeString,
+  mayConfirmExpense,
   mapsUrl,
   appleMapsUrl,
   geoUri,
@@ -317,5 +318,23 @@ describe('group purge wait', () => {
   it('never allows it for a group that was not soft-deleted', () => {
     expect(canPurgeNow(null, Date.now())).toBe(false);
     expect(canPurgeNow(undefined, Date.now())).toBe(false);
+  });
+});
+
+describe('mayConfirmExpense', () => {
+  const who = (entry: Omit<Parameters<typeof mayConfirmExpense>[0], 'uid'>) =>
+    ['payer', 'receiver', 'recorder', 'creator'].filter((uid) => mayConfirmExpense({ ...entry, uid }));
+
+  it('leaves a payment to the receiver alone', () => {
+    expect(who({ type: 'settlement', createdBy: 'payer', payerUid: 'payer', receiverUid: 'receiver' })).toEqual(['receiver']);
+    expect(who({ type: 'settlement', createdBy: 'recorder', payerUid: 'payer', receiverUid: 'receiver' })).toEqual(['receiver']);
+  });
+
+  it('falls back to payer and recorder when nobody has claimed the receiver', () => {
+    expect(who({ type: 'settlement', createdBy: 'recorder', payerUid: 'payer', receiverUid: null })).toEqual(['payer', 'recorder']);
+  });
+
+  it('lets the payer and the recorder confirm an expense', () => {
+    expect(who({ type: 'expense', createdBy: 'recorder', payerUid: 'payer', receiverUid: null })).toEqual(['payer', 'recorder']);
   });
 });

@@ -332,3 +332,23 @@ export const purgeAllowedAtMs = (deletedAtMs: number): number => deletedAtMs + G
 
 export const canPurgeNow = (deletedAtMs: number | null | undefined, nowMs: number): boolean =>
   typeof deletedAtMs === 'number' && nowMs >= purgeAllowedAtMs(deletedAtMs);
+
+/**
+ * Who may say an entry is right. A payment is the receiver's alone to confirm:
+ * only they know whether the money arrived, so neither the payer, whoever
+ * recorded it, nor the group creator can do it for them. If nobody has claimed
+ * the receiver's slot there is no one to ask, and it falls back to the rule for
+ * an expense: the payer (the recorder, while the payer's slot is unclaimed) or
+ * the recorder. Used by both updateExpense and the app.
+ */
+export function mayConfirmExpense(args: {
+  type: 'expense' | 'settlement';
+  createdBy: string;
+  payerUid: string | null | undefined;
+  /** Who a payment went to; null for an expense or an unclaimed slot. */
+  receiverUid: string | null | undefined;
+  uid: string;
+}): boolean {
+  if (args.type === 'settlement' && args.receiverUid) return args.receiverUid === args.uid;
+  return args.payerUid === args.uid || args.createdBy === args.uid;
+}

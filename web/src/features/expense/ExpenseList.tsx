@@ -140,7 +140,13 @@ export function ExpenseList({
                           )}
                         </p>
                         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 empty:hidden">
-                          {unsure && <Tag>Not confirmed</Tag>}
+                          {unsure && (
+                            <Tag>
+                              {isSettlement
+                                ? `Awaiting ${receiverId === myMemberId ? 'you' : nameOf(receiverId ?? '')}`
+                                : 'Not confirmed'}
+                            </Tag>
+                          )}
                           {(involvement.kind === 'own' || involvement.kind === 'theirs') && (
                             <span className="rounded-md bg-track px-1.5 py-0.5 font-semibold text-slate-700">Personal</span>
                           )}

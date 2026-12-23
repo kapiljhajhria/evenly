@@ -499,6 +499,27 @@ describe('updateExpense', () => {
       expect(call.status).toBe('PERMISSION_DENIED');
     });
 
+    it('lets only the receiver confirm a payment, not its payer, recorder or the group creator', async () => {
+      // OWNER's slot is the group creator's, so pay OTHER to tell the two apart.
+      const ref = await expensesRef().add({
+        type: 'settlement', description: 'Settled up', date: '2026-08-02', amountPaise: 45000,
+        paidBy: PAYER, createdBy: payer.uid, splitType: 'amount', splits: settlementSplits(OTHER, 45000),
+        unconfirmed: true, receiptStatus: 'none', receiptPath: null,
+        createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+      });
+      const confirm = (user: EmulatorUser) =>
+        callFunction('updateExpense', user, { groupId, expenseId: ref.id, changes: { unconfirmed: false } });
+      for (const user of [payer, creator]) {
+        const call = await confirm(user);
+        expect(call.ok).toBe(false);
+        expect(call.status).toBe('PERMISSION_DENIED');
+      }
+      expect((await readExpense(ref.id))['unconfirmed']).toBe(true);
+      const got = await confirm(other);
+      expect(got.ok, got.message).toBe(true);
+      expect((await readExpense(ref.id))['unconfirmed']).toBe(false);
+    });
+
     it('treats "confirmed" on an expense that never had the flag as no change', async () => {
       const id = await seedLegacyExpense();
       const call = await callFunction('updateExpense', payer, { groupId, expenseId: id, changes: { unconfirmed: false } });

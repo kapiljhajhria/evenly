@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidUpiId, normalizeUpiId, upiPayUrl } from './upi.js';
+import { isValidUpiId, normalizeUpiId } from './upi.js';
 
 describe('UPI ids', () => {
   it('accepts the usual shapes', () => {
@@ -15,17 +15,5 @@ describe('UPI ids', () => {
   it('normalizes case and blanks', () => {
     expect(normalizeUpiId('  Kapil@OkSBI ')).toBe('kapil@oksbi');
     expect(normalizeUpiId('   ')).toBeNull();
-  });
-});
-
-describe('upiPayUrl', () => {
-  it('fills payee, amount and note, keeping the @ literal', () => {
-    expect(upiPayUrl({ upiId: 'kapil@upi', payeeName: 'kapil jhajhria', amountPaise: 238434, note: 'Goa trip' })).toBe(
-      'upi://pay?pa=kapil@upi&pn=kapil%20jhajhria&am=2384.34&cu=INR&tn=Goa%20trip',
-    );
-  });
-
-  it('leaves the note out when there is none', () => {
-    expect(upiPayUrl({ upiId: 'a@b', payeeName: 'A', amountPaise: 100 })).toBe('upi://pay?pa=a@b&pn=A&am=1.00&cu=INR');
   });
 });

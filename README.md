@@ -106,7 +106,11 @@ workspace-only version spec is unresolvable from the public registry.
 - **"Not confirmed" still counts.** `unconfirmed: true` marks a guess (often
   the payer) for the group to check; balances include it as recorded.
   Confirming goes through `updateExpense` so it lands in history, and is the
-  one change the recorder may make without owning the expense.
+  one change the recorder may make without owning the expense. On a payment
+  only the receiver may confirm (`mayConfirmExpense`), not even the group creator.
+- **No `upi://pay` links.** UPI apps refuse payments to a personal UPI ID that
+  another app or site opened, with a misleading "bank limit" error (NPCI
+  OC-76A). Settle up shows the ID and amount to copy instead.
 - **Comments are flat per group** (`groups/{g}/comments`, keyed by
   `expenseId`), so the list gets every thread from one listener and the
   expense doc never carries a counter. No edits; delete and re-post.

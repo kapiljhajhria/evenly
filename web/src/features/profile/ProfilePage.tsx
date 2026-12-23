@@ -99,8 +99,8 @@ export function ProfilePage() {
         <div>
           <Heading>UPI ID</Heading>
           <p className="text-sm text-pretty text-slate-500">
-            People who owe you get a one-tap <span className="font-medium text-slate-700">Pay via UPI</span> button
-            with the amount filled in. Only members of your groups can see it.
+            People who owe you can copy it, and the amount, when they tap{' '}
+            <span className="font-medium text-slate-700">Pay via UPI</span>. Only members of your groups can see it.
           </p>
         </div>
         <form

@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { localDateString, localTimeString, paiseToDecimalString, paymentPlan, upiPayUrl } from '@app/shared';
+import { localDateString, localTimeString, paiseToDecimalString, paymentPlan } from '@app/shared';
 import { useAuth } from '../../hooks/useAuth.js';
 import { OFFLINE_HINT, useOnline } from '../../hooks/useOnline.js';
 import { useGroup, useMembers } from '../../hooks/useGroup.js';
@@ -15,6 +15,7 @@ import {
 } from '../../components/ui.js';
 import { usePersonStyle } from '../../components/people.js';
 import { paymentWarning } from './payment.js';
+import { PayByUpi } from './PayByUpi.js';
 import { PaymentAmountField } from './PaymentAmountField.js';
 import { emptyRow, parseRows, type PartRow } from './parts.js';
 import { ReceiptField } from '../receipt/ReceiptPicker.js';
@@ -45,6 +46,8 @@ export function SettleUpPage() {
   const [busy, setBusy] = useState<string | null>(null);
   /** Which suggestion (or 'custom') is showing its "has this been paid?" question. */
   const [confirming, setConfirming] = useState<string | null>(null);
+  /** The suggestion whose UPI details are open. */
+  const [paying, setPaying] = useState<string | null>(null);
   const online = useOnline();
   const [error, setError] = useState<string | null>(null);
 
@@ -163,10 +166,7 @@ export function SettleUpPage() {
     const asking = confirming === key;
     const receiver = members.find((m) => m.id === transfer.to);
     const receiverUpi = receiver?.uid ? (upiIds[receiver.uid] ?? null) : null;
-    const payLink =
-      transfer.from === myMemberId && receiverUpi
-        ? upiPayUrl({ upiId: receiverUpi, payeeName: receiver?.name ?? '', amountPaise: transfer.amountPaise, note: group.name })
-        : null;
+    const payTo = transfer.from === myMemberId ? receiverUpi : null;
     return (
       <li key={key} className="space-y-3 border-t border-slate-200 py-4 first:border-t-0 first:pt-0">
           <DebtBar
@@ -177,15 +177,19 @@ export function SettleUpPage() {
             }`}
             amount={rupees(transfer.amountPaise)}
           />
+          {payTo && paying === key && (
+            <PayByUpi upiId={payTo} name={receiver?.name ?? 'them'} amountPaise={transfer.amountPaise} />
+          )}
           {!asking && (
             <div className="flex flex-wrap gap-2">
-              {payLink && (
-                <a
-                  href={payLink}
+              {payTo && paying !== key && (
+                <button
+                  type="button"
+                  onClick={() => setPaying(key)}
                   className="inline-flex min-h-12 flex-1 items-center justify-center rounded-btn bg-emerald-600 px-4 text-base font-bold text-on-tone hover:bg-emerald-700"
                 >
                   Pay via UPI
-                </a>
+                </button>
               )}
               <Button
                 variant="secondary"
@@ -199,7 +203,7 @@ export function SettleUpPage() {
                 type="button"
                 onClick={() => prefill(transfer.from, transfer.to, transfer.amountPaise)}
                 aria-label="Record a different amount, or add a screenshot"
-                className={`min-h-12 text-base font-semibold text-brand-600 underline underline-offset-4 ${payLink ? 'w-full' : 'flex-1'}`}
+                className={`min-h-12 text-base font-semibold text-brand-600 underline underline-offset-4 ${payTo ? 'w-full' : 'flex-1'}`}
               >
                 Edit, add screenshot
               </button>
@@ -271,7 +275,7 @@ export function SettleUpPage() {
                   <Link to="/profile" className="text-brand-600 underline underline-offset-2">
                     your profile
                   </Link>{' '}
-                  and people who owe you get a one-tap Pay via UPI button with the amount filled in.
+                  and people who owe you can copy it, and the amount, when they pay.
                 </p>
               )}
               <div className="space-y-3">

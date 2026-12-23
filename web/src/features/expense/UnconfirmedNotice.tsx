@@ -8,7 +8,7 @@ import { confirmExpense } from './api.js';
  * recorder also get a one-tap confirm.
  *
  * For a payment it means the receiver has not yet said the money arrived:
- * they get a "Got it" button, everyone else sees who it is waiting on.
+ * they alone get a "Got it" button, everyone else sees who it is waiting on.
  */
 export const commentBoxId = (expenseId: string) => `comment-${expenseId}`;
 
@@ -80,7 +80,7 @@ export function UnconfirmedNotice({
         {commentButton}
         {canConfirm && (
           <button type="button" disabled={busy} onClick={() => void confirm()} className={confirmClass}>
-            {busy ? 'Saving…' : payment.amIReceiver ? 'Got it — it arrived' : 'Mark as received anyway'}
+            {busy ? 'Saving…' : payment.amIReceiver ? 'Got it — it arrived' : 'Mark as received'}
           </button>
         )}
         {error && <p className="text-sm font-semibold">{error}</p>}

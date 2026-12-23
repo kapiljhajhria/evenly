@@ -255,7 +255,7 @@ export interface UserDoc<TS = TimestampLike> {
   displayName: string | null;
   photoURL: string | null;
   createdAt: TS;
-  /** For the "Pay via UPI" button others see. Optional; see upi.ts. */
+  /** Shown to people who owe them, to copy into a UPI app. Optional; see upi.ts. */
   upiId?: string | null;
 }
 

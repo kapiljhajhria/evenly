@@ -54,9 +54,11 @@ export function EditExpensePage() {
 
   const myMemberId = members.find((m) => m.uid === user.uid)?.id ?? null;
   const fromTab = tabOf(expense);
+  const receiverId = expense.type === 'settlement' ? (expense.splits[0]?.memberId ?? null) : null;
   const { canEdit, canCategorize, canManageReceipt, canConfirm, canRestore } = expensePermissions({
     expense,
     payerUid: byId[expense.paidBy]?.uid,
+    receiverUid: receiverId ? (byId[receiverId]?.uid ?? null) : null,
     uid: user.uid,
     groupCreatedBy: group.createdBy,
     groupActive: group.status === 'active',
@@ -140,6 +142,16 @@ export function EditExpensePage() {
             canConfirm={canConfirm}
             recorderName={members.find((m) => m.uid === expense.createdBy)?.name ?? 'whoever added it'}
             recordedByMe={expense.createdBy === user.uid}
+            payment={
+              receiverId
+                ? {
+                    payerName: byId[expense.paidBy]?.name ?? 'Someone',
+                    receiverName: byId[receiverId]?.name ?? 'Someone',
+                    amIPayer: expense.paidBy === myMemberId,
+                    amIReceiver: receiverId === myMemberId,
+                  }
+                : null
+            }
           />
         )}
         <ReceiptSection groupId={groupId} expense={expense} canManage={canManageReceipt} />
