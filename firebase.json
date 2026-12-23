@@ -25,6 +25,7 @@
     }
   ],
   "hosting": {
+    "site": "eevenly",
     "public": "web/dist",
     "ignore": [
       "firebase.json",
