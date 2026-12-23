@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { CategorySpend } from '@app/shared';
 import { sharePercent } from '@app/shared';
 import { Button, Card, ErrorNote, rupees, Switch } from '../../components/ui.js';
+import { hasShareSheet } from '../../lib/platform.js';
 import { SectionTitle } from '../insights/parts.js';
 
 export interface ShareCardProps {
@@ -87,6 +88,7 @@ export function ShareCard(props: ShareCardProps) {
   const [open, setOpen] = useState(false);
   const [picture, setPicture] = useState<{ file: File; url: string } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
   const what = JSON.stringify(props);
 
   // Drawn ahead of the tap: a share sheet only opens straight from one.
@@ -95,6 +97,7 @@ export function ShareCard(props: ShareCardProps) {
     let live = true;
     let url: string | null = null;
     setFailed(false);
+    setCopied(false);
     draw(JSON.parse(what) as ShareCardProps, amounts).then(
       (blob) => {
         if (!live) return;
@@ -111,14 +114,22 @@ export function ShareCard(props: ShareCardProps) {
     };
   }, [open, what, amounts]);
 
-  const canShare = picture !== null && Boolean(navigator.canShare?.({ files: [picture.file] }));
-  const send = () => {
+  const canShare = picture !== null && hasShareSheet() && Boolean(navigator.canShare?.({ files: [picture.file] }));
+  const canCopy = !canShare && typeof ClipboardItem !== 'undefined' && Boolean(navigator.clipboard?.write);
+  const share = () => {
     if (!picture) return;
-    if (canShare) {
-      // Closing the share sheet rejects too; that is not a failure.
-      navigator.share({ files: [picture.file] }).catch((error: Error) => error.name !== 'AbortError' && setFailed(true));
-      return;
-    }
+    // Closing the share sheet rejects too; that is not a failure.
+    navigator.share({ files: [picture.file] }).catch((error: Error) => error.name !== 'AbortError' && setFailed(true));
+  };
+  const copy = () => {
+    if (!picture) return;
+    navigator.clipboard.write([new ClipboardItem({ 'image/png': picture.file })]).then(
+      () => setCopied(true),
+      () => setFailed(true),
+    );
+  };
+  const save = () => {
+    if (!picture) return;
     const link = document.createElement('a');
     link.href = picture.url;
     link.download = picture.file.name;
@@ -139,10 +150,19 @@ export function ShareCard(props: ShareCardProps) {
             Show amounts
             <Switch checked={amounts} onChange={setAmounts} label="Show amounts" />
           </label>
-          <Button className="w-full" onClick={send} disabled={!picture}>
-            {canShare ? 'Share' : 'Save picture'}
-          </Button>
-          <ErrorNote>{failed && 'Could not make or share the picture. Try again.'}</ErrorNote>
+          {canShare ? (
+            <Button className="w-full" onClick={share}>Share</Button>
+          ) : (
+            <div className="flex gap-2">
+              <Button className="flex-1" onClick={save} disabled={!picture}>Save picture</Button>
+              {canCopy && (
+                <Button variant="secondary" className="flex-1" onClick={copy} disabled={!picture}>
+                  {copied ? 'Copied' : 'Copy'}
+                </Button>
+              )}
+            </div>
+          )}
+          <ErrorNote>{failed && 'That didn’t work. Try again.'}</ErrorNote>
         </div>
       )}
     </Card>

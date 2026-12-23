@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { detectPlatform, updateSteps } from './platform.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { detectPlatform, hasShareSheet, updateSteps } from './platform.js';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
@@ -16,6 +16,20 @@ describe('detectPlatform', () => {
 
   it('treats iPad as ios', () => {
     expect(detectPlatform('Mozilla/5.0 (iPad; CPU OS 17_4 like Mac OS X) AppleWebKit/605.1.15')).toBe('ios');
+  });
+});
+
+describe('hasShareSheet', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is for phones, even where a desktop browser offers one', () => {
+    vi.stubGlobal('navigator', { share: () => Promise.resolve() });
+    expect([IPHONE, ANDROID, DESKTOP].map((ua) => hasShareSheet(ua))).toEqual([true, true, false]);
+  });
+
+  it('needs the browser to have one', () => {
+    vi.stubGlobal('navigator', {});
+    expect(hasShareSheet(ANDROID)).toBe(false);
   });
 });
 

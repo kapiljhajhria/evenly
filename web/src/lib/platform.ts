@@ -8,6 +8,15 @@ export function detectPlatform(ua: string = navigator.userAgent): Platform {
   return 'desktop';
 }
 
+/**
+ * Whether to offer the system share sheet: phones and tablets only. Desktop
+ * browsers have one too, but on Windows it can open blank and leave the whole
+ * browser stuck behind it. Copying or saving does the job there.
+ */
+export function hasShareSheet(ua: string = navigator.userAgent): boolean {
+  return detectPlatform(ua) !== 'desktop' && typeof navigator.share === 'function';
+}
+
 export { isStandalonePwa };
 
 export interface UpdateSteps {

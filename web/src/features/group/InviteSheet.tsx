@@ -4,6 +4,7 @@ import { formatDateOf } from '@app/shared';
 import { useDisplayDateFormat } from '../../stores/preferences.js';
 import { Button, Card, Heading } from '../../components/ui.js';
 import { inviteUrl, whatsappShareUrl } from '../../lib/invite.js';
+import { hasShareSheet } from '../../lib/platform.js';
 import { rotateInviteToken } from './api.js';
 
 export function InviteSheet({
@@ -28,7 +29,7 @@ export function InviteSheet({
 
   const share = async () => {
     const text = `Join "${groupName}" on Evenly`;
-    if (navigator.share) {
+    if (hasShareSheet()) {
       try {
         await navigator.share({ title: groupName, text, url });
         return;
@@ -55,7 +56,7 @@ export function InviteSheet({
 
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => void share()} disabled={expired}>
-          {copied ? 'Copied' : 'Share link'}
+          {copied ? 'Copied' : hasShareSheet() ? 'Share link' : 'Copy link'}
         </Button>
         <a href={whatsappShareUrl(groupName, url)} target="_blank" rel="noreferrer">
           <Button variant="secondary" disabled={expired}>WhatsApp</Button>
